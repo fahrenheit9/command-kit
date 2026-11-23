@@ -1,16 +1,15 @@
 # Publishing Command Kit
 
-The repository is prepared for publishing, but no GitHub repository or Maven Central release
-has been created. `dev.commandkit` is a local development groupId, not a verified namespace.
+Command Kit uses the Maven groupId `ovh.fahrenheit.commandkit`. Publishing requires access
+to the verified `ovh.fahrenheit` namespace in Central Portal.
 
 ## One-time setup
 
 1. Choose the final project name and create a public GitHub repository.
 2. Set `github.owner` and `github.repository` in the root POM.
-3. Register at https://central.sonatype.com and verify a namespace, such as
-   `io.github.YOUR_USERNAME`. See https://central.sonatype.org/register/namespace/.
-4. Replace `dev.commandkit` **only in Maven groupId elements** throughout the POMs and documentation
-   dependency examples. Java package names can stay `dev.commandkit`.
+3. Register at https://central.sonatype.com and request the `ovh.fahrenheit` namespace.
+4. Add the verification TXT record to `fahrenheit.ovh` and verify the namespace in Central Portal.
+   See https://central.sonatype.org/register/namespace/#by-dns.
 5. Confirm the MIT license and copyright attribution before publishing.
 6. Generate a GPG signing key and publish its public key as required by Sonatype.
 7. Create a Central Portal user token. In the GitHub `maven-central` environment, add secrets:

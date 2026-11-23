@@ -6,7 +6,6 @@ Group related business commands in one application service. Keep transport, disp
 validation, and retry identities outside your domain.
 
 **Status:** initial development extraction; not published to Maven Central. Java 21+, Spring Boot 3.5.
-The project name and `dev.commandkit` Maven coordinates are provisional.
 
 ## A handler is a method
 
@@ -61,14 +60,14 @@ Until the first release, run `mvn install` here and use these local development 
 
 ```xml
 <dependency>
-    <groupId>dev.commandkit</groupId>
+    <groupId>ovh.fahrenheit.commandkit</groupId>
     <artifactId>command-spring</artifactId>
     <version>0.1.0-SNAPSHOT</version>
 </dependency>
 ```
 
 Use command-core alone when Spring is unnecessary. Registration is explicit; this is not an
-auto-configured Spring Boot starter. See the [working configuration](examples/spring-demo/src/main/java/dev/commandkit/example/DemoApplication.java).
+auto-configured Spring Boot starter. See the [working configuration](examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/DemoApplication.java).
 
 ## Direct HTTP dispatch
 

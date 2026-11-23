@@ -1,0 +1,192 @@
+package ovh.fahrenheit.commandkit.spring;
+
+import lombok.extern.log4j.Log4j2;
+
+import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandBus;
+import ovh.fahrenheit.commandkit.core.CommandInterceptor;
+import ovh.fahrenheit.commandkit.core.CommandPipeline;
+import ovh.fahrenheit.commandkit.core.CommandValidator;
+import ovh.fahrenheit.commandkit.core.CommandHandler;
+import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
+
+import org.springframework.aop.framework.AopProxyUtils;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.BeanCreationException;
+import org.springframework.beans.factory.BeanFactory;
+import org.springframework.beans.factory.BeanFactoryAware;
+import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.core.MethodIntrospector;
+import org.springframework.core.ResolvableType;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.util.ReflectionUtils;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Discovers annotated command handlers on eager singleton Spring beans at startup.
+ *
+ * <p>Validates handler signatures and freezes the registry after singleton
+ * initialization, rejecting duplicate command registrations. Invocation uses the
+ * final Spring proxies so that configured advice remains effective.
+ *
+ */
+@Log4j2
+public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAware,
+        SmartInitializingSingleton, CommandBus {
+
+    private final List<HandlerMethod> discoveredHandlers = new ArrayList<>();
+
+    private ConfigurableListableBeanFactory beanFactory;
+
+    private volatile CommandBus dispatcher;
+
+    @Override
+    public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
+        if (!(beanFactory instanceof ConfigurableListableBeanFactory configurable)) {
+            throw new IllegalStateException("Command handler discovery requires a configurable bean factory");
+        }
+
+        this.beanFactory = configurable;
+    }
+
+    @Override
+    public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
+        var methods = MethodIntrospector.selectMethods(
+                AopProxyUtils.ultimateTargetClass(bean),
+                (MethodIntrospector.MetadataLookup<CommandHandler>) method ->
+                        AnnotatedElementUtils.findMergedAnnotation(method, CommandHandler.class)
+        );
+
+        if (methods.isEmpty()) {
+            return bean;
+        }
+
+        if (dispatcher != null || !beanFactory.isSingleton(beanName)) {
+            throw new BeanCreationException(beanName,
+                    "Command handlers must be eager singleton beans registered before startup completes");
+        }
+
+        methods.forEach((method, annotation) -> {
+            validate(beanName, method, annotation.value());
+            discoveredHandlers.add(new HandlerMethod(beanName, method, annotation.value()));
+        });
+
+        return bean;
+    }
+
+    @Override
+    public void afterSingletonsInstantiated() {
+        var builder = CommandDispatcher.builder();
+
+        // Resolve the final beans here so invocation always goes through their Spring proxies.
+        for (var handler : discoveredHandlers) {
+            var bean = beanFactory.getBean(handler.beanName());
+
+            var method = AopUtils.selectInvocableMethod(handler.method(), bean.getClass());
+
+            ReflectionUtils.makeAccessible(method);
+            register(builder, handler.commandClass(), bean, method);
+        }
+
+        var interceptors = beanFactory.getBeanProvider(CommandInterceptor.class).orderedStream().toList();
+        List<CommandValidator<?>> validators = new ArrayList<>();
+        beanFactory.getBeanProvider(CommandValidator.class).orderedStream().forEach(validators::add);
+
+        CommandBus handlers = builder.build();
+
+        var beanValidator = beanFactory.getBeanProvider(jakarta.validation.Validator.class).getIfAvailable();
+        if (beanValidator != null) {
+            handlers = new ValidatingBus(handlers, beanValidator);
+        }
+
+        dispatcher = new CommandPipeline(handlers, interceptors, validators);
+        log.info("Command handler registry initialized with {} handlers", discoveredHandlers.size());
+        discoveredHandlers.clear();
+    }
+
+    @Override
+    public <R> R dispatch(Command<R> command) {
+        var ready = dispatcher;
+
+        if (ready == null) {
+            throw new IllegalStateException("Command handlers are not initialized yet");
+        }
+
+        return ready.dispatch(command);
+    }
+
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private void validate(String beanName, Method method, Class<? extends Command<?>> commandClass) {
+        var resultType = ResolvableType.forClass(commandClass).as(Command.class).getGeneric();
+        if (!Modifier.isPublic(method.getModifiers())
+                || Modifier.isStatic(method.getModifiers())
+                || Modifier.isAbstract(method.getModifiers())
+                || method.getParameterCount() != 1
+                || method.getParameterTypes()[0] != commandClass
+                || resultType.resolve() == null
+                || !resultType.equalsType(ResolvableType.forMethodReturnType(method))
+                || commandClass.isInterface()
+                || Modifier.isAbstract(commandClass.getModifiers())) {
+            throw new BeanCreationException(beanName,
+                    "Invalid @CommandHandler method " + method.toGenericString()
+                            + ": expected a public instance method returning " + resultType + " "
+                            + "with exactly one parameter of type "
+                            + commandClass.getName());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private <R> void register(CommandDispatcher.Builder builder, Class<? extends Command<?>> commandClass,
+                              Object bean, Method method) {
+        // Handler discovery has already checked the concrete command/result pair.
+        builder.register((Class<? extends Command<R>>) commandClass, command -> (R) invoke(bean, method, command));
+    }
+
+    private Object invoke(Object bean, Method method, Command<?> command) {
+        try {
+            return method.invoke(bean, command);
+        } catch (InvocationTargetException exception) {
+            var cause = exception.getCause();
+
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+
+            if (cause instanceof Error error) {
+                throw error;
+            }
+
+            throw new IllegalStateException(
+                    "Command handler threw a checked exception: " + method.toGenericString(), cause);
+        } catch (IllegalAccessException exception) {
+            throw new IllegalStateException(
+                    "Command handler is not accessible: " + method.toGenericString(), exception);
+        }
+    }
+
+    private record ValidatingBus(CommandBus next, jakarta.validation.Validator validator) implements CommandBus {
+        @Override
+        public <R> R dispatch(Command<R> command) {
+            var violations = validator.validate(command);
+            if (!violations.isEmpty()) {
+                throw new jakarta.validation.ConstraintViolationException(violations);
+            }
+
+            return next.dispatch(command);
+        }
+    }
+
+    private record HandlerMethod(String beanName, Method method, Class<? extends Command<?>> commandClass) {
+    }
+}
