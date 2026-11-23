@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Command Kit: typed Java command handlers, explicit Spring integration, and host-owned idempotency. Documentation and quick start.">
+    <title>Command Kit — Business commands, clearly handled</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="navigation">
+        <a class="brand" href="#main">Command Kit <span>Java / Spring</span></a>
+        <nav aria-label="Main navigation">
+            <a href="#quickstart">Quick start</a>
+            <a href="#integration">Integration</a>
+            <a href="#idempotency">Idempotency</a>
+            <a href="#releases">Releases</a>
+        </nav>
+    </header>
+    <main id="main">
+        <section class="hero">
+            <div>
+                <p class="eyebrow">Small library. Explicit boundaries.</p>
+                <h1>Business commands,<br><em>clearly handled.</em></h1>
+                <p class="lead">Group related commands in application services. Let a typed pipeline handle dispatch, validation, and interception. Keep your domain focused on business behavior.</p>
+                <div class="actions">
+                    <a class="button" href="#quickstart">Run the example <span aria-hidden="true">↗</span></a>
+                    <a class="secondary" href="#architecture">Explore the architecture →</a>
+                </div>
+                <p class="status">In development · Java 21+ · Spring Boot 3.5 · MIT license</p>
+            </div>
+            <div class="code-card">
+                <div class="code-title">GreetingApplicationService.java <span>01</span></div>
+<pre><code>public record Greet(String name)
+        implements Command&lt;Greeting&gt; {
+}
+
+public class GreetingApplicationService {
+
+    @CommandHandler(Greet.class)
+    public Greeting handle(Greet command) {
+        return new Greeting(
+                "Hello, " + command.name() + "!");
+    }
+}</code></pre>
+                <p>One service can handle several related commands.</p>
+            </div>
+        </section>
+        <section id="architecture">
+            <p class="eyebrow">01 / Architecture</p>
+            <h2>One responsibility at each boundary.</h2>
+            <div class="cards">
+                <article><span class="number">01</span><h3>Business payload</h3><p>Commands carry business data. Retry keys and transport details stay outside the domain.</p></article>
+                <article><span class="number">02</span><h3>Typed execution</h3><p>Annotated methods are discovered at startup. Invalid signatures and duplicate mappings fail early.</p></article>
+                <article><span class="number">03</span><h3>Host-owned persistence</h3><p>Your execution store commits the receipt and business result atomically. Choose your own schema and database.</p></article>
+            </div>
+            <ol class="flow" aria-label="Command processing flow">
+                <li>HTTP envelope</li><li>Strict decoder</li><li>Execution store</li><li>Pipeline + handler</li><li>Receipt</li>
+            </ol>
+            <p>The execution store wraps handler execution. A replay returns the original receipt without entering the pipeline again. Dispatch is synchronous; there is no bundled message broker or query bus.</p>
+        </section>
+        <section id="quickstart">
+            <p class="eyebrow">02 / Quick start</p>
+            <h2>From clone to first command.</h2>
+            <p>With Java 21+ and Maven 3.9+, run these commands from the repository root. No broker, database, or Docker is required.</p>
+<pre><code>mvn clean verify
+java -jar examples/spring-demo/target/spring-demo-0.1.0-SNAPSHOT.jar</code></pre>
+<pre><code>curl -i -X PUT http://localhost:8080/command \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"Greet","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'</code></pre>
+            <p>You receive HTTP 202 with a technical receipt. The handler's business result is persisted by the execution store, rather than returned by this endpoint.</p>
+<pre><code>{
+  "commandId": "&lt;server-generated UUID&gt;",
+  "idempotencyId": "8b4de272-376f-4bbd-a6ce-5adb09de7c47",
+  "type": "Greet",
+  "status": "ACCEPTED",
+  "acceptedAt": "&lt;UTC timestamp&gt;"
+}</code></pre>
+            <p>Repeat the same request to replay its receipt. Reuse the key with a different name to receive HTTP 409. Restarting the demo clears its temporary store.</p>
+        </section>
+        <section id="integration">
+            <p class="eyebrow">03 / Integration</p>
+            <h2>Explicit wiring. A small surface.</h2>
+            <p>Use <code>command-core</code> for framework-neutral contracts, or <code>command-spring</code> for Spring/Jackson integration. The latter is explicitly configured, rather than an auto-configured starter.</p>
+            <p>No release is on Maven Central yet. After <code>mvn install</code>, use these provisional local coordinates:</p>
+<pre><code>&lt;dependency&gt;
+    &lt;groupId&gt;dev.commandkit&lt;/groupId&gt;
+    &lt;artifactId&gt;command-spring&lt;/artifactId&gt;
+    &lt;version&gt;0.1.0-SNAPSHOT&lt;/version&gt;
+&lt;/dependency&gt;</code></pre>
+            <ol class="steps">
+                <li>Define business commands implementing <code>Command&lt;R&gt;</code> with a result type per command.</li>
+                <li>Register eager singleton application services with public <code>@CommandHandler</code> methods. Each takes exactly its annotated command class and returns exactly <code>R</code>.</li>
+                <li>Register a static <code>CommandHandlerScanner</code> bean. Calls use the final Spring proxy; JDK proxies must expose handler methods on their interface.</li>
+                <li>Allowlist external type names using <code>CommandTypeRegistry</code> and provide a <code>CommandDecoder</code> with your ObjectMapper.</li>
+                <li>Implement <code>CommandExecutionStore&lt;R&gt;</code>, then wire <code>IdempotentCommandGateway&lt;R&gt;</code> and <code>CommandController&lt;R&gt;</code>.</li>
+            </ol>
+            <h3>Validation and interception</h3>
+            <p>The scanner discovers ordered <code>CommandInterceptor&lt;R&gt;</code> and <code>CommandValidator&lt;?&gt;</code> beans. It applies Jakarta Bean Validation when a Validator bean exists. Interceptors wrap validation and dispatch; rejected commands never reach the business handler. Replays bypass business execution.</p>
+            <h3>Strict transport decoding</h3>
+            <p>The decoder resolves only allowlisted type names and creates canonical JSON for replay comparison. Unknown types, unexpected payload fields, and malformed payloads are rejected. The envelope uses <code>type</code>, <code>data</code>, and a UUID <code>idempotencyId</code>.</p>
+        </section>
+        <section id="idempotency">
+            <p class="eyebrow">04 / Reliability</p>
+            <h2>Retries need an explicit contract.</h2>
+            <div class="table-scroll">
+                <table>
+                    <caption>Three identities with separate responsibilities</caption>
+                    <thead><tr><th scope="col">Identity</th><th scope="col">Owner</th><th scope="col">Meaning</th></tr></thead>
+                    <tbody>
+                        <tr><td>Domain entity ID</td><td>Domain</td><td>Identifies a business entity.</td></tr>
+                        <tr><td>CommandId</td><td>Server</td><td>Identifies an accepted command execution.</td></tr>
+                        <tr><td>IdempotencyKey</td><td>Client</td><td>Identifies one intent across retries.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>The host store must atomically reserve a key, compare its type and canonical payload, execute a new handler, and persist its receipt and result in the same transaction. A handler failure must roll back the reservation. Concurrent retries must converge on the original receipt.</p>
+            <aside><strong>The demo is intentionally temporary.</strong> Its synchronized in-memory store illustrates replay behavior in one process. Production needs durable storage and transaction boundaries covering business writes. External effects generally need an outbox.</aside>
+            <h3>Host responsibilities</h3>
+            <p>Authentication, authorization, tenant/key scoping, key retention, schema migrations, durable execution storage, and HTTP error mapping belong to the application. The example maps idempotency conflicts to HTTP 409. This library does not promise exactly-once effects across independent systems.</p>
+        </section>
+        <section id="releases">
+            <p class="eyebrow">05 / Open source</p>
+            <h2>Built to be read, tested, and reused.</h2>
+            <p>The project includes tests, an executable Spring example, and workflows for Java 21/25 verification, GitHub Pages, and signed Maven Central releases. The initial release is still being prepared; the name and Maven namespace remain provisional.</p>
+            <p>Publishing requires a verified Central namespace, signing credentials, and GitHub environment secrets. Maintainers can follow <code>RELEASING.md</code> in the repository. Nothing is published automatically until those settings and a release tag are ready.</p>
+            <p>Contributions are welcome. Follow <code>CONTRIBUTING.md</code>, keep command-core independent of frameworks, and include meaningful behavior tests. Distributed under the MIT license.</p>
+            <div class="cards">
+                <article><h3>Core</h3><p>JDK-only production code. Typed routing, interceptors, validators, and idempotency contracts.</p></article>
+                <article><h3>Spring</h3><p>Proxy-aware discovery, strict JSON transport, validation, and an explicit REST adapter.</p></article>
+                <article><h3>Example</h3><p>A small application to run, inspect, and adapt. No RabbitMQ-specific business code.</p></article>
+            </div>
+        </section>
+    </main>
+    <footer><span>Command Kit</span><p>Typed Java commands. Explicit application boundaries.</p><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>
