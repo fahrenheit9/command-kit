@@ -15,7 +15,7 @@ public record Greet(String name) implements Command<Greeting> {
 
 public class GreetingApplicationService {
 
-    @CommandHandler(Greet.class)
+    @CommandHandler
     public Greeting handle(Greet command) {
         return new Greeting("Hello, " + command.name() + "!");
     }
@@ -77,8 +77,8 @@ A single `CommandBus` can return a different result type for each command. Decla
 
 Register `DirectCommandController`, `DirectCommandDecoder`, and a `DirectCommandTypeRegistry` to
 expose `POST /api/commands`. Requests carry `type` and `data`. The registry lists the exposed command
-names and selects public or authenticated access for each. The host supplies the authenticated
-principal and enforces resource-specific authorization. Results are returned with HTTP 200 and
+names and maps them to command classes. The host owns authentication and authorization and can
+enforce them in HTTP middleware, a command interceptor, or a command handler. Results are returned with HTTP 200 and
 `NoResult` with HTTP 204. The direct endpoint does not use the replay store.
 
 ## Idempotency boundary

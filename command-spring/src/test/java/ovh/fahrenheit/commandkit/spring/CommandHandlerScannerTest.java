@@ -93,9 +93,6 @@ class CommandHandlerScannerTest {
         public static final String TYPE = "Sample";
     }
 
-    public record OtherCommand(String content) implements Command<SampleResult> {
-    }
-
     public record SampleResult(String content) {
     }
 
@@ -113,7 +110,7 @@ class CommandHandlerScannerTest {
 
     public static class SuccessfulHandler implements HandlerApi {
         @Override
-        @CommandHandler(SampleCommand.class)
+        @CommandHandler
         public SampleResult handle(SampleCommand command) {
             return new SampleResult(command.content());
         }
@@ -126,21 +123,21 @@ class CommandHandlerScannerTest {
             this.failure = failure;
         }
 
-        @CommandHandler(SampleCommand.class)
+        @CommandHandler
         public SampleResult handle(SampleCommand command) {
             throw failure;
         }
     }
 
     public static class WrongParameterHandler {
-        @CommandHandler(SampleCommand.class)
-        public SampleResult handle(OtherCommand command) {
+        @CommandHandler
+        public SampleResult handle(String command) {
             return null;
         }
     }
 
     public static class WrongReturnHandler {
-        @CommandHandler(SampleCommand.class)
+        @CommandHandler
         public String handle(SampleCommand command) {
             return "Invalid";
         }
@@ -151,21 +148,21 @@ class CommandHandlerScannerTest {
         // HELPER METHODS
         ////////////////////
 
-        @CommandHandler(SampleCommand.class)
+        @CommandHandler
         private SampleResult handle(SampleCommand command) {
             return null;
         }
     }
 
     public static class StaticHandler {
-        @CommandHandler(SampleCommand.class)
+        @CommandHandler
         public static SampleResult handle(SampleCommand command) {
             return null;
         }
     }
 
     public static class NoParameterHandler {
-        @CommandHandler(SampleCommand.class)
+        @CommandHandler
         public SampleResult handle() {
             return null;
         }

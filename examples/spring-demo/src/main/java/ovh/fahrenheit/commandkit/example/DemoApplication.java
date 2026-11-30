@@ -74,7 +74,7 @@ public class DemoApplication {
 
     public static class GreetingApplicationService {
 
-        @CommandHandler(Greet.class)
+        @CommandHandler
         public Greeting handle(Greet command) {
             return new Greeting("Hello, " + command.name() + "!");
         }

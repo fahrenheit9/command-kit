@@ -38,7 +38,7 @@
 
 public class GreetingApplicationService {
 
-    @CommandHandler(Greet.class)
+    @CommandHandler
     public Greeting handle(Greet command) {
         return new Greeting(
                 "Hello, " + command.name() + "!");
@@ -91,7 +91,7 @@ java -jar examples/spring-demo/target/spring-demo-0.1.0-SNAPSHOT.jar</code></pre
 &lt;/dependency&gt;</code></pre>
             <ol class="steps">
                 <li>Define business commands implementing <code>Command&lt;R&gt;</code> with a result type per command.</li>
-                <li>Register eager singleton application services with public <code>@CommandHandler</code> methods. Each takes exactly its annotated command class and returns exactly <code>R</code>.</li>
+                <li>Register eager singleton application services with public <code>@CommandHandler</code> methods. Each takes exactly one concrete command and returns exactly <code>R</code>.</li>
                 <li>Register a static <code>CommandHandlerScanner</code> bean. Calls use the final Spring proxy; JDK proxies must expose handler methods on their interface.</li>
                 <li>Allowlist external type names using <code>CommandTypeRegistry</code> and provide a <code>CommandDecoder</code> with your ObjectMapper.</li>
                 <li>Implement <code>CommandExecutionStore&lt;R&gt;</code>, then wire <code>IdempotentCommandGateway&lt;R&gt;</code> and <code>CommandController&lt;R&gt;</code>.</li>

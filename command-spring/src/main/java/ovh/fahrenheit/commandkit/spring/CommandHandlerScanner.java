@@ -61,8 +61,8 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
     public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
         var methods = MethodIntrospector.selectMethods(
                 AopProxyUtils.ultimateTargetClass(bean),
-                (MethodIntrospector.MetadataLookup<CommandHandler>) method ->
-                        AnnotatedElementUtils.findMergedAnnotation(method, CommandHandler.class)
+                (ReflectionUtils.MethodFilter) method ->
+                        AnnotatedElementUtils.hasAnnotation(method, CommandHandler.class)
         );
 
         if (methods.isEmpty()) {
@@ -74,10 +74,10 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
                     "Command handlers must be eager singleton beans registered before startup completes");
         }
 
-        methods.forEach((method, annotation) -> {
-            validate(beanName, method, annotation.value());
-            discoveredHandlers.add(new HandlerMethod(beanName, method, annotation.value()));
-        });
+        for (var method : methods) {
+            var commandClass = validate(beanName, method);
+            discoveredHandlers.add(new HandlerMethod(beanName, method, commandClass));
+        }
 
         return bean;
     }
@@ -127,13 +127,18 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
     // HELPER METHODS
     ////////////////////
 
-    private void validate(String beanName, Method method, Class<? extends Command<?>> commandClass) {
+    private Class<?> validate(String beanName, Method method) {
+        if (method.getParameterCount() != 1 || !Command.class.isAssignableFrom(method.getParameterTypes()[0])) {
+            throw new BeanCreationException(beanName,
+                    "Invalid @CommandHandler method " + method.toGenericString()
+                            + ": expected exactly one parameter implementing " + Command.class.getName());
+        }
+
+        var commandClass = method.getParameterTypes()[0];
         var resultType = ResolvableType.forClass(commandClass).as(Command.class).getGeneric();
         if (!Modifier.isPublic(method.getModifiers())
                 || Modifier.isStatic(method.getModifiers())
                 || Modifier.isAbstract(method.getModifiers())
-                || method.getParameterCount() != 1
-                || method.getParameterTypes()[0] != commandClass
                 || resultType.resolve() == null
                 || !resultType.equalsType(ResolvableType.forMethodReturnType(method))
                 || commandClass.isInterface()
@@ -144,10 +149,12 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
                             + "with exactly one parameter of type "
                             + commandClass.getName());
         }
+
+        return commandClass;
     }
 
     @SuppressWarnings("unchecked")
-    private <R> void register(CommandDispatcher.Builder builder, Class<? extends Command<?>> commandClass,
+    private <R> void register(CommandDispatcher.Builder builder, Class<?> commandClass,
                               Object bean, Method method) {
         // Handler discovery has already checked the concrete command/result pair.
         builder.register((Class<? extends Command<R>>) commandClass, command -> (R) invoke(bean, method, command));
@@ -187,6 +194,6 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
         }
     }
 
-    private record HandlerMethod(String beanName, Method method, Class<? extends Command<?>> commandClass) {
+    private record HandlerMethod(String beanName, Method method, Class<?> commandClass) {
     }
 }

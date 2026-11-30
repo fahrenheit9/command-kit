@@ -16,7 +16,7 @@ in command-spring. No dependency on a host business model, SQL schema, or messag
 Business commands contain payload only. Keep domain identities, server CommandId, and client
 IdempotencyKey separate. The host execution store owns atomic receipt/result persistence.
 The handler registry must be immutable after startup and reject duplicates. Handler methods must
-be public, accept exactly the annotated command type, return the configured business result,
+be public, accept exactly one concrete command, return the configured business result,
 and belong to eager singleton beans. Group cohesive handlers in ApplicationService classes.
 
 Build/test the Maven reactor from the root. Keep examples excluded from Central publication.

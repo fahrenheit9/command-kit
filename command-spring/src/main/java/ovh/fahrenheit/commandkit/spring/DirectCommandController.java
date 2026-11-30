@@ -3,15 +3,11 @@ package ovh.fahrenheit.commandkit.spring;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.NoResult;
 
-import java.security.Principal;
-
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /** Executes a registered command synchronously and returns its application result. */
@@ -28,13 +24,10 @@ public final class DirectCommandController {
     }
 
     @PostMapping("${commandkit.http.path:/api/commands}")
-    public ResponseEntity<?> dispatch(@RequestBody Envelope envelope, Principal principal) {
-        var entry = types.resolve(envelope.type());
-        if (entry.access() == DirectCommandTypeRegistry.Access.AUTHENTICATED && principal == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required");
-        }
+    public ResponseEntity<?> dispatch(@RequestBody Envelope envelope) {
+        var commandType = types.resolve(envelope.type());
+        var result = commands.dispatch(decoder.decode(envelope.data(), commandType));
 
-        var result = commands.dispatch(decoder.decode(envelope.data(), entry.commandType()));
         if (result == NoResult.INSTANCE) {
             return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
         }

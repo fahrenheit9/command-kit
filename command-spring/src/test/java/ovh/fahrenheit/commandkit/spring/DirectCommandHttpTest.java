@@ -18,7 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class DirectCommandHttpTest {
     @Test
-    void returnsTypedResultsAndEnforcesAccessPerCommand() throws Exception {
+    void returnsTypedResultsWithoutRequiringAPrincipal() throws Exception {
         var mvc = mvc();
 
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
@@ -29,12 +29,11 @@ class DirectCommandHttpTest {
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.message").value("Hello Ada"));
 
-        var protectedRequest = post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+        var request = post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"type":"acknowledge","data":{}}
                         """);
-        mvc.perform(protectedRequest).andExpect(status().isUnauthorized());
-        mvc.perform(protectedRequest.principal(() -> "user")).andExpect(status().isNoContent());
+        mvc.perform(request).andExpect(status().isNoContent());
     }
 
     @Test
@@ -76,9 +75,8 @@ class DirectCommandHttpTest {
                 .register(Acknowledge.class, command -> NoResult.INSTANCE)
                 .build();
         var types = new DirectCommandTypeRegistry(Map.of(
-                "greet", new DirectCommandTypeRegistry.Entry(Greet.class, DirectCommandTypeRegistry.Access.PUBLIC),
-                "acknowledge", new DirectCommandTypeRegistry.Entry(
-                        Acknowledge.class, DirectCommandTypeRegistry.Access.AUTHENTICATED)));
+                "greet", Greet.class,
+                "acknowledge", Acknowledge.class));
         return MockMvcBuilders.standaloneSetup(
                 new DirectCommandController(types, new DirectCommandDecoder(new ObjectMapper()), bus)).build();
     }

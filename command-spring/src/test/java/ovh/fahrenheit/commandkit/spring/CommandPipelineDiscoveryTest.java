@@ -81,7 +81,7 @@ class CommandPipelineDiscoveryTest {
             this.events = events;
         }
 
-        @CommandHandler(SampleCommand.class)
+        @CommandHandler
         public String handle(SampleCommand command) {
             events.values.add("handler");
             return command.content();
