@@ -72,14 +72,15 @@ auto-configured Spring Boot starter. See the [working configuration](examples/sp
 ## Direct HTTP dispatch
 
 A single `CommandBus` can return a different result type for each command. Declare the result as
-`Command<R>` and return that type from the annotated handler. Use `Command<NoResult>` and return
-`NoResult.INSTANCE` for a successful command without a response body.
+`Command<R>` and return that type from the annotated handler. Use `Command<Void>` with a `void` handler for a
+successful command without a response body. Existing `Command<NoResult>` handlers can still return
+`NoResult.INSTANCE`.
 
 Register `DirectCommandController`, `DirectCommandDecoder`, and a `DirectCommandTypeRegistry` to
 expose `POST /api/commands`. Requests carry `type` and `data`. The registry lists the exposed command
 names and maps them to command classes. The host owns authentication and authorization and can
 enforce them in HTTP middleware, a command interceptor, or a command handler. Results are returned with HTTP 200 and
-`NoResult` with HTTP 204. The direct endpoint does not use the replay store.
+`Command<Void>` and `NoResult.INSTANCE` with HTTP 204. The direct endpoint does not use the replay store.
 
 ## Idempotency boundary
 

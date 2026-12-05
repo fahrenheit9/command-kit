@@ -9,7 +9,8 @@ import java.lang.annotation.Target;
  * Identifies a public application-service method as the handler for a business command.
  *
  * <p>The method must be an instance method accepting exactly one parameter of the
- * concrete command type and returning its exact result type.
+ * concrete command type and returning its exact result type. A handler for
+ * {@code Command<Void>} may declare a {@code void} return type.
  * Framework integration is responsible for discovery and invocation.
  */
 @Target(ElementType.METHOD)

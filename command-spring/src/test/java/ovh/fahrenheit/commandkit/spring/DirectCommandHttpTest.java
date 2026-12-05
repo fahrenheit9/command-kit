@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.Map;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,6 +35,26 @@ class DirectCommandHttpTest {
                         {"type":"acknowledge","data":{}}
                         """);
         mvc.perform(request).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void returnsNoContentForVoidWithoutChangingNullForTypedResults() throws Exception {
+        var mvc = mvc();
+
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"record-visit","data":{}}
+                                """))
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().string(""));
+
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"optional-greeting","data":{}}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(content().string(""));
     }
 
     @Test
@@ -65,6 +86,12 @@ class DirectCommandHttpTest {
     record Acknowledge() implements Command<NoResult> {
     }
 
+    record RecordVisit() implements Command<Void> {
+    }
+
+    record OptionalGreeting() implements Command<Greeting> {
+    }
+
     ////////////////////
     // HELPER METHODS
     ////////////////////
@@ -73,10 +100,14 @@ class DirectCommandHttpTest {
         var bus = CommandDispatcher.builder()
                 .register(Greet.class, command -> new Greeting("Hello " + command.name()))
                 .register(Acknowledge.class, command -> NoResult.INSTANCE)
+                .register(RecordVisit.class, command -> null)
+                .register(OptionalGreeting.class, command -> null)
                 .build();
         var types = new DirectCommandTypeRegistry(Map.of(
                 "greet", Greet.class,
-                "acknowledge", Acknowledge.class));
+                "acknowledge", Acknowledge.class,
+                "record-visit", RecordVisit.class,
+                "optional-greeting", OptionalGreeting.class));
         return MockMvcBuilders.standaloneSetup(
                 new DirectCommandController(types, new DirectCommandDecoder(new ObjectMapper()), bus)).build();
     }

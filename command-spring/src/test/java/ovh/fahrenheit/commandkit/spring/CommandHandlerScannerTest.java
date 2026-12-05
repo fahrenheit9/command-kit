@@ -34,6 +34,17 @@ class CommandHandlerScannerTest {
     }
 
     @Test
+    void invokesVoidHandlersForCommandsWithoutResults() {
+        var handler = new VoidHandler();
+        contextWith(handler).run(context -> {
+            assertThat(context).hasNotFailed();
+
+            assertThat(context.getBean(CommandBus.class).dispatch(new VoidCommand())).isNull();
+            assertThat(handler.calls).hasValue(1);
+        });
+    }
+
+    @Test
     void duplicateHandlersFailAtStartup() {
         contextWith(new SuccessfulHandler(), new SuccessfulHandler()).run(context -> {
             assertThat(context).hasFailed();
@@ -47,7 +58,7 @@ class CommandHandlerScannerTest {
     void invalidSignaturesFailAtStartup() {
         for (var invalid : new Object[] {
                 new WrongParameterHandler(), new WrongReturnHandler(), new PrivateHandler(),
-                new StaticHandler(), new NoParameterHandler()
+                new StaticHandler(), new NoParameterHandler(), new VoidHandlerForResultCommand()
         }) {
             contextWith(invalid).run(context -> {
                 assertThat(context).hasFailed();
@@ -140,6 +151,24 @@ class CommandHandlerScannerTest {
         @CommandHandler
         public String handle(SampleCommand command) {
             return "Invalid";
+        }
+    }
+
+    public record VoidCommand() implements Command<Void> {
+    }
+
+    public static class VoidHandler {
+        private final AtomicInteger calls = new AtomicInteger();
+
+        @CommandHandler
+        public void handle(VoidCommand command) {
+            calls.incrementAndGet();
+        }
+    }
+
+    public static class VoidHandlerForResultCommand {
+        @CommandHandler
+        public void handle(SampleCommand command) {
         }
     }
 

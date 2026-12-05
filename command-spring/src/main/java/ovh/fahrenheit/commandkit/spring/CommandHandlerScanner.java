@@ -136,11 +136,13 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
 
         var commandClass = method.getParameterTypes()[0];
         var resultType = ResolvableType.forClass(commandClass).as(Command.class).getGeneric();
+        boolean matchingReturnType = resultType.equalsType(ResolvableType.forMethodReturnType(method))
+                || (resultType.resolve() == Void.class && method.getReturnType() == void.class);
         if (!Modifier.isPublic(method.getModifiers())
                 || Modifier.isStatic(method.getModifiers())
                 || Modifier.isAbstract(method.getModifiers())
                 || resultType.resolve() == null
-                || !resultType.equalsType(ResolvableType.forMethodReturnType(method))
+                || !matchingReturnType
                 || commandClass.isInterface()
                 || Modifier.isAbstract(commandClass.getModifiers())) {
             throw new BeanCreationException(beanName,

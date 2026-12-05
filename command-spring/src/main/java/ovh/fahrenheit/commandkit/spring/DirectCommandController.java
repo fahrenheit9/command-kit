@@ -1,8 +1,10 @@
 package ovh.fahrenheit.commandkit.spring;
 
+import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.NoResult;
 
+import org.springframework.core.ResolvableType;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,7 +30,7 @@ public final class DirectCommandController {
         var commandType = types.resolve(envelope.type());
         var result = commands.dispatch(decoder.decode(envelope.data(), commandType));
 
-        if (result == NoResult.INSTANCE) {
+        if (result == NoResult.INSTANCE || (result == null && returnsVoid(commandType))) {
             return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
@@ -39,5 +41,13 @@ public final class DirectCommandController {
         public String toString() {
             return "Envelope[data redacted]";
         }
+    }
+
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private static boolean returnsVoid(Class<? extends Command<?>> commandType) {
+        return ResolvableType.forClass(commandType).as(Command.class).getGeneric().resolve() == Void.class;
     }
 }
