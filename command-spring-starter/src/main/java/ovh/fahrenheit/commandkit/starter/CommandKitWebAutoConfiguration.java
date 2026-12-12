@@ -1,0 +1,35 @@
+package ovh.fahrenheit.commandkit.starter;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.context.annotation.Bean;
+import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.spring.CommandController;
+import ovh.fahrenheit.commandkit.spring.CommandDecoder;
+import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
+
+/** Exposes the command endpoint only when enabled by the host. */
+@AutoConfiguration(after = CommandKitAutoConfiguration.class)
+@ConditionalOnClass(name = {"org.springframework.web.servlet.DispatcherServlet", "com.fasterxml.jackson.databind.ObjectMapper"})
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+@ConditionalOnBean(CommandKitAutoConfiguration.class)
+@ConditionalOnProperty(prefix = "commandkit.web", name = "enabled", havingValue = "true")
+public class CommandKitWebAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    CommandController commandController(CommandDecoder decoder, CommandGateway gateway) {
+        return new CommandController(decoder, gateway);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    CommandDecoder commandDecoder(ObjectMapper mapper, CommandTypeRegistry registry) {
+        return new CommandDecoder(mapper, registry);
+    }
+}

@@ -1,101 +1,188 @@
 # Command Kit
 
-**Typed command handling for Java, with explicit Spring integration and host-owned idempotency.**
+[![Verify](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Group related business commands in one application service. Keep transport, dispatching,
-validation, and retry identities outside your domain.
+**A synchronous, type-safe command bus for Java 21+.** Start with a JDK-only bus,
+discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is opt-in.
 
-**Status:** initial development extraction; not published to Maven Central. Java 21+, Spring Boot 3.5.
+[Quick start](#quick-start) · [Command flow](#command-flow) · [Examples](#try-it-locally) · [Boot settings](command-spring-starter/README.md) · [Releases](https://github.com/fahrenheit9/command-kit/releases) · [Changelog](CHANGELOG.md)
 
-## A handler is a method
+## Choose your integration
 
-```java
-public record Greet(String name) implements Command<Greeting> {
-}
+| Application | Maven artifact | How to start |
+| --- | --- | --- |
+| Plain Java | [command-core](command-core/README.md) | Build a bus with `CommandBus.builder()` |
+| Spring with explicit wiring | [command-spring](command-spring/README.md) | Add `@EnableCommandKit` to a configuration class |
+| Spring Boot 3.5 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
+| Spring MVC | Spring integration above plus MVC and Jackson | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
 
-public class GreetingApplicationService {
-
-    @CommandHandler
-    public Greeting handle(Greet command) {
-        return new Greeting("Hello, " + command.name() + "!");
-    }
-}
-```
-
-A service may handle several commands. Discovery validates method signatures and rejects duplicate
-registrations at startup. Calls go through the final Spring proxy, preserving configured AOP advice.
-
-## Modules
-
-| Module | Responsibility |
-| --- | --- |
-| command-core | Command contracts, pipeline, validation, interceptors, receipt and retry identities |
-| command-spring | Annotation discovery, strict Jackson decoding, Spring validation and REST controller |
-| examples/spring-demo | Runnable HTTP example with a deliberately temporary in-memory execution store |
-
-No RabbitMQ, PostgreSQL, application schema, or business model is bundled.
-This is synchronous command dispatch; it does not provide asynchronous delivery or a query bus.
-
-## Try it locally
-
-```sh
-mvn clean verify
-java -jar examples/spring-demo/target/spring-demo-0.1.0-SNAPSHOT.jar
-```
-
-```sh
-curl -i -X PUT http://localhost:8080/command \
-  -H 'Content-Type: application/json' \
-  -d '{"type":"Greet","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'
-```
-
-Expect HTTP 202 and a receipt containing `commandId`, `idempotencyId`, `type`, `status`, and `acceptedAt`.
-Repeat the request: the receipt remains identical and the handler is not called again.
-Change `name` while keeping the key: HTTP 409. An unknown type or invalid payload returns HTTP 400.
-Restarting the demo clears its in-memory data.
-
-## Use in another project
-
-Until the first release, run `mvn install` here and use these local development coordinates:
+For a local snapshot, run `mvn install` from the repository root. Add the dependency
+below, changing the artifact ID to match the table. For a published build, use the
+[release version](https://github.com/fahrenheit9/command-kit/releases) without its leading `v`.
 
 ```xml
 <dependency>
     <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-spring</artifactId>
+    <artifactId>command-spring-starter</artifactId>
     <version>0.1.0-SNAPSHOT</version>
 </dependency>
 ```
 
-Use command-core alone when Spring is unnecessary. Registration is explicit; this is not an
-auto-configured Spring Boot starter. See the [working configuration](examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/DemoApplication.java).
+## Quick start
 
-## Direct HTTP dispatch
+Define a command with its business result type. The command carries only the payload.
 
-A single `CommandBus` can return a different result type for each command. Declare the result as
-`Command<R>` and return that type from the annotated handler. Use `Command<Void>` with a `void` handler for a
-successful command without a response body. Existing `Command<NoResult>` handlers can still return
-`NoResult.INSTANCE`.
+```java
+public record Greet(String name) implements Command<String> {
+}
+```
 
-Register `DirectCommandController`, `DirectCommandDecoder`, and a `DirectCommandTypeRegistry` to
-expose `POST /api/commands`. Requests carry `type` and `data`. The registry lists the exposed command
-names and maps them to command classes. The host owns authentication and authorization and can
-enforce them in HTTP middleware, a command interceptor, or a command handler. Results are returned with HTTP 200 and
-`Command<Void>` and `NoResult.INSTANCE` with HTTP 204. The direct endpoint does not use the replay store.
+With **plain Java**, register a function and dispatch the command.
+
+```java
+var bus = CommandBus.builder()
+        .register(Greet.class, command -> "Hello, " + command.name() + "!")
+        .build();
+
+String greeting = bus.dispatch(new Greet("Ada"));
+```
+
+With **Spring Boot**, place an eager singleton service in your application package.
+Inject `CommandBus` into any caller and use the same `dispatch` call.
+
+```java
+@Service
+public class GreetingApplicationService {
+
+    @CommandHandler
+    public String handle(Greet command) {
+        return "Hello, " + command.name() + "!";
+    }
+}
+```
+
+The scanner checks public method signatures and rejects duplicate handlers at startup.
+One application service can handle several commands. For a command without a business
+result, use `Command<Void>` and a `void` handler. A local bus needs no controller,
+JSON registry, server, retry key or database.
+
+## Try it locally
+
+Run from the root with Java 21+ and Maven 3.9+. The first two programs print
+`Hello, Ada!` and exit. The last starts the HTTP example on port 8080.
+
+```sh
+mvn clean verify
+java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo
+java -jar examples/spring-bus/target/spring-bus-*.jar
+java -jar examples/spring-demo/target/spring-demo-*.jar
+```
+
+See [plain Java](examples/plain-java), [Spring Boot without Web](examples/spring-bus)
+and [Spring MVC with retries](examples/spring-demo). On Windows use `;` between classpath entries.
+
+```sh
+curl -i -X POST http://localhost:8080/api/commands \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'
+```
+
+Repeat this request to get the same user ID and the same `Command-Id`. Only
+`Idempotency-Replayed` changes from `false` to `true`. Change the name while
+keeping the key to receive HTTP 409. Omit the key to create a new user on each
+request. The demo clears its users and replay history on restart.
+
+## Command flow
+
+```mermaid
+flowchart TD
+    http["POST /api/commands"] --> controller["CommandController"]
+    controller --> decode["CommandDecoder · allowlist and strict JSON"]
+    decode --> gateway["CommandGateway"]
+    gateway --> policy{"Key allowed by policy?"}
+    policy -->|No| bad["400 Bad Request"]
+    policy -->|Yes| key{"idempotencyId present?"}
+    key -->|No| bus["CommandBus"]
+    key -->|Yes| store{"CommandExecutionStore"}
+    store -->|Same key, different input| conflict["409 Conflict"]
+    store -->|Same key and input| replay["Load original receipt and result"]
+    store -->|New key| reserve["Reserve key in host transaction"]
+    reserve --> bus
+    bus --> interceptors["Interceptors"]
+    interceptors --> constraints["Jakarta constraints when available"]
+    constraints --> validators["Custom validators"]
+    validators --> handler["Application service · @CommandHandler"]
+    handler --> keyed{"Keyed execution?"}
+    keyed -->|Yes| commit["Commit business changes, receipt and result"]
+    keyed -->|No| response["200 business result or 204 no content"]
+    commit --> response
+    replay --> response
+```
+
+The diagram follows successful dispatch and the retry decisions. A validation
+failure skips the handler. On a failed keyed execution the host rolls back the
+reservation and business writes. Local callers can start at `CommandGateway`
+or dispatch directly through `CommandBus` when they do not need a retry policy.
+
+## HTTP contract
+
+Enable `commandkit.web.enabled=true` with the [Boot starter](command-spring-starter/README.md)
+or use [@EnableCommandKitWeb](command-spring/README.md) in Spring MVC. Supply a
+`CommandTypeRegistry` bean to allowlist external names. Handler discovery alone
+does not publish commands. The default route is `POST /api/commands`.
+
+```json
+{
+  "type": "CreateUser",
+  "data": { "name": "Ada" },
+  "idempotencyId": "8b4de272-376f-4bbd-a6ce-5adb09de7c47"
+}
+```
+
+A successful creation returns the business `UserId` directly. An example first response follows.
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+Cache-Control: no-store
+Command-Id: 7aa7a496-97b0-41f0-b545-28250281ef68
+Idempotency-Replayed: false
+
+{"value":"7ff212b6-dd4a-45b4-bdf7-a4624b44f662"}
+```
+
+`Command<Void>` and `NoResult.INSTANCE` produce HTTP 204 with the same headers
+and an empty body. A null result of another declared type remains HTTP 200.
+A replay returns the original business result, even if the underlying state has since changed.
+
+### Idempotency policy
+
+| `commandkit.idempotency.policy` | Key omitted | Valid UUID supplied |
+| --- | --- | --- |
+| `disabled` | Dispatch | 400 |
+| `optional` | Dispatch | Execute once or replay |
+| `required` | 400 | Execute once or replay |
+
+The gateway defaults to `disabled` without a store and `optional` with one.
+Explicit `optional` or `required` needs a `CommandExecutionStore` at startup.
+Omit the field for an unkeyed call. A null, blank or malformed key returns 400.
+Use `required` when callers must provide a retry key.
 
 ## Idempotency boundary
 
-`Command` holds business data. `CommandId` identifies a server execution. `IdempotencyKey` identifies
-one client intent across retries. Neither should replace a domain entity's identifier.
+Keep the domain ID, server-generated `CommandId` and client-supplied `IdempotencyKey`
+separate. The host scopes keys to the caller or tenant, compares the type and
+canonical payload, and commits the business changes, receipt and typed result
+atomically. Concurrent retries must converge on the first successful execution.
 
-The host implements `CommandExecutionStore<R>`. It must reserve the retry key atomically, compare the
-command type and canonical payload, execute a new handler once, and commit its business result and
-receipt in the same transaction. Failures must roll back the reservation. Concurrent retries must
-resolve to the same receipt; conflicting inputs must be rejected.
+Authenticate and authorize **before** replay lookup. Replays bypass bus interceptors,
+validators and handlers. Protect stored results, define retention and use an outbox
+for external effects. The [in-memory example](examples/spring-demo) demonstrates
+the contract in one process and provides no durable transaction.
 
-The library supplies the contract, not a durable storage implementation. Atomicity applies only to
-resources covered by that transaction. Use an outbox for external effects. Authentication,
-authorization, retry-key scope and retention, HTTP error policy, and business persistence belong
-to the host application. The HTTP receipt does not expose the business result.
+See [validation, interception and testing](command-spring/README.md) and the
+[framework-free builder and store contract](command-core/README.md).
 
 ## Documentation and development
 
@@ -105,6 +192,6 @@ to the host application. The HTTP receipt does not expose the business result.
 - [Contributing](CONTRIBUTING.md), [security](SECURITY.md), [changelog](CHANGELOG.md).
 
 Preview the site: `python3 -m http.server 8000 --directory docs`.
-CI tests Java 21 and 25. No database or broker is needed.
+CI tests Java 21 and 25. No external database or broker is needed.
 
 Licensed under [MIT](LICENSE).

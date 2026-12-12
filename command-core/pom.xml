@@ -11,6 +11,8 @@
     </parent>
 
     <artifactId>command-core</artifactId>
+    <name>command-core</name>
+    <description>JDK-only command contracts, dispatch, validation and interception.</description>
 
     <dependencies>
         <dependency>

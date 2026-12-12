@@ -44,13 +44,16 @@
 
     <properties>
         <java.version>21</java.version>
-        <github.owner>YOUR_GITHUB_USERNAME</github.owner>
+        <github.owner>fahrenheit9</github.owner>
         <github.repository>command-kit</github.repository>
     </properties>
 
     <modules>
         <module>command-core</module>
         <module>command-spring</module>
+        <module>command-spring-starter</module>
+        <module>examples/plain-java</module>
+        <module>examples/spring-bus</module>
         <module>examples/spring-demo</module>
     </modules>
 

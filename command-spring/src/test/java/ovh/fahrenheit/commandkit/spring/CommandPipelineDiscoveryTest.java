@@ -14,6 +14,7 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -29,12 +30,18 @@ class CommandPipelineDiscoveryTest {
 
     @Test
     void discoversOrderedInterceptorsAndTypedValidators() {
+        // Exercise
         context().run(context -> {
+            // Verify
             assertThat(context).hasNotFailed();
 
+            // Setup
             var commands = context.getBean(CommandBus.class);
 
+            // Exercise & Verify
             assertThat(commands.dispatch(new SampleCommand("Hello"))).isEqualTo("Hello");
+
+            // Verify
             assertThat(context.getBean(Events.class).values)
                     .containsExactly("outer-before", "inner-before", "validate", "handler",
                             "inner-after", "outer-after");
@@ -43,9 +50,13 @@ class CommandPipelineDiscoveryTest {
 
     @Test
     void discoveredValidatorCanRejectBeforeHandlerExecution() {
+        // Setup
         context().run(context -> {
+            // Exercise & Verify
             assertThatThrownBy(() -> context.getBean(CommandBus.class).dispatch(new SampleCommand("reject")))
                     .isInstanceOf(CommandValidationException.class);
+
+            // Verify
             assertThat(context.getBean(Events.class).values)
                     .containsExactly("outer-before", "inner-before", "validate", "inner-after", "outer-after");
         });
@@ -53,16 +64,55 @@ class CommandPipelineDiscoveryTest {
 
     @Test
     void validatesJakartaConstraintsInsideInterceptors() {
+        // Setup
         try (var factory = Validation.buildDefaultValidatorFactory()) {
+            // Exercise
             context().withBean("beanValidator", Validator.class, factory::getValidator).run(context -> {
+                // Verify
                 assertThat(context).hasNotFailed();
 
+                // Exercise & Verify
                 assertThatThrownBy(() -> context.getBean(CommandBus.class).dispatch(new SampleCommand(" ")))
                         .isInstanceOf(ConstraintViolationException.class);
+
+                // Verify
                 assertThat(context.getBean(Events.class).values)
-                        .containsExactly("outer-before", "inner-before", "validate", "inner-after", "outer-after");
+                        .containsExactly("outer-before", "inner-before", "inner-after", "outer-after");
             });
         }
+    }
+
+    @Test
+    void infersTheValidatorTargetThroughAJdkProxy() {
+        // Setup
+        var events = new Events();
+        var factory = new ProxyFactory(new SampleValidator(events));
+        factory.setInterfaces(CommandValidator.class);
+
+        var runner = context().withBean("proxiedValidator", CommandValidator.class,
+                () -> (CommandValidator<?>) factory.getProxy());
+
+        // Exercise
+        runner.run(application -> {
+            application.getBean(CommandBus.class).dispatch(new SampleCommand("Hello"));
+
+            // Verify
+            assertThat(events.values).containsExactly("validate");
+        });
+    }
+
+    @Test
+    void erasedValidatorFailsAtStartupWithBindingInstructions() {
+        // Setup
+        CommandValidator<SampleCommand> erased = command -> {
+        };
+
+        // Exercise
+        context().withBean("unbound", CommandValidator.class, () -> erased).run(application -> {
+            // Verify
+            assertThat(application).hasFailed();
+            assertThat(application.getStartupFailure()).hasStackTraceContaining("CommandValidator.forType");
+        });
     }
 
     public record SampleCommand(@NotBlank String content) implements Command<String> {
@@ -94,11 +144,6 @@ class CommandPipelineDiscoveryTest {
 
         public SampleValidator(Events events) {
             this.events = events;
-        }
-
-        @Override
-        public Class<SampleCommand> commandType() {
-            return SampleCommand.class;
         }
 
         @Override

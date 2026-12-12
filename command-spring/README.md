@@ -1,33 +1,107 @@
-# Spring command adapter
+# Explicit Spring integration
 
-Spring/Jackson integration for `command-core`, independent of the messaging application.
+Use `ovh.fahrenheit.commandkit:command-spring` for Spring Framework applications
+or explicit configuration. Spring MVC and Jackson are optional. The
+[Boot starter](../command-spring-starter/README.md) configures the same bus automatically.
 
-- `CommandDecoder`: allowlisted type resolution, strict payload decoding, and canonical JSON submission metadata.
-- `CommandHandlerScanner`: discovers annotated methods on eager singleton beans and builds the immutable dispatcher after singleton initialization.
-- `CommandController<R>`: accepts `PUT /command` envelopes and returns separate server command IDs and client retry keys.
+## Local dispatch
 
-For idempotent submission, the host registers `CommandController<R>`, `CommandDecoder<R>`,
-`CommandTypeRegistry<R>` and an `IdempotentCommandGateway<R>` backed by a
-`CommandExecutionStore<R>`. The shared scanner and bus support commands with different result types.
-
-For direct dispatch, the host registers `DirectCommandController`, `DirectCommandDecoder` and
-`DirectCommandTypeRegistry`. The controller binds the allowlisted payload
-and returns the typed result or an empty HTTP 204. The direct endpoint defaults to
-`POST /api/commands` and uses no idempotency store.
-The host application defines authentication and authorization for HTTP dispatch and command execution.
-No implicit component scan of a host application's packages is required.
-
-Annotated methods must be public instance methods, accept exactly one concrete command,
-and return the result type declared by the command. Duplicate and invalid associations fail startup.
-Invocation uses the final Spring proxy, preserving AOP interception. With a JDK proxy the method
-must be present on the proxy interface. Runtime exceptions and errors are unwrapped; checked exceptions
-are wrapped with their cause.
-
-The controller performs no business persistence. The host decides how to map application errors such
-as `IdempotencyConflictException` to HTTP (the POC returns 409).
-
-Build and test both libraries without PostgreSQL or RabbitMQ:
-
-```sh
-mvn -pl command-spring -am test
+```java
+@Configuration(proxyBeanMethods = false)
+@EnableCommandKit
+class Commands {
+}
 ```
+
+Register your application services with Spring. Inject `CommandBus` to call
+`bus.dispatch(command)` after singleton initialization. No HTTP registry is involved.
+Keep component scanning scoped to your application. The library's controller class
+is annotated for MVC and should only be registered deliberately.
+
+Handler methods must be public instance methods of eager singleton beans, accept
+one concrete command, and return its declared result. `Command<Void>` also accepts
+a Java `void` handler. Duplicate registrations and invalid signatures fail startup.
+Dispatch uses the final Spring proxy, including transactional advice. JDK proxies
+must expose handler methods on an interface. Runtime exceptions and errors
+propagate directly. Checked exceptions are wrapped with their cause.
+
+## Validation and interception
+
+```java
+@Component
+final class RegisterUserValidator implements CommandValidator<RegisterUserCommand> {
+
+    private final UserRepository users;
+
+    RegisterUserValidator(UserRepository users) {
+        this.users = users;
+    }
+
+    @Override
+    public void validate(RegisterUserCommand command) {
+        if (users.findByEmail(command.email()).isPresent()) {
+            throw new CommandValidationException("Email address is already in use");
+        }
+    }
+}
+```
+
+Spring infers the target command from the validator class, including the target
+behind a Spring AOP proxy. Declare a concrete generic argument. When type erasure
+prevents inference, use `CommandValidator.forType(Greet.class, command -> { ... })`
+or supply `commandType()`. Unresolved targets fail startup.
+
+The first applicable interceptor wraps all later ones. Use `@Order` to determine
+the order of each group. Call `chain.proceed()` to continue. Jakarta constraints
+run inside interceptors before matching custom validators. Supply a
+`jakarta.validation.Validator` bean for constraint checks in plain Spring.
+A rejection skips the handler. Host advice determines HTTP error responses.
+
+See the [interceptor](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/infrastructure/ExampleCommandInterceptor.java)
+and [validator](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/user/RegisterUserValidator.java).
+
+## Spring MVC
+
+Add Spring MVC, Jackson Databind, an `ObjectMapper` bean and a registry.
+`@EnableCommandKitWeb` also enables the bus and gateway.
+
+```java
+@Configuration(proxyBeanMethods = false)
+@EnableCommandKitWeb
+class WebCommands {
+
+    @Bean
+    CommandTypeRegistry commandTypes() {
+        return new CommandTypeRegistry(Map.of("greet", Greet.class));
+    }
+}
+```
+
+The only route is `POST /api/commands`. Override `commandkit.web.path` to change it.
+Include an optional `CommandExecutionStore` bean to accept a UUID `idempotencyId`.
+Set `commandkit.idempotency.policy` to `disabled`, `optional` or `required` to
+override the default. Only keyed submissions canonicalize payloads for comparison.
+See the [HTTP contract](../README.md#http-contract).
+
+## Tests and migration
+
+[EnableCommandKitTest](src/test/java/ovh/fahrenheit/commandkit/spring/EnableCommandKitTest.java)
+shows how to test the annotations with isolated contexts.
+[CommandPipelineDiscoveryTest](src/test/java/ovh/fahrenheit/commandkit/spring/CommandPipelineDiscoveryTest.java)
+checks execution order. Run `mvn -pl command-spring -am test` from the root.
+
+### Migrating earlier snapshots
+
+- Replace `DirectCommandTypeRegistry` with `CommandTypeRegistry`. Keep your map of
+  command classes. Replace the two legacy controllers and decoders with
+  `new CommandController(new CommandDecoder(mapper, registry), gateway)`.
+- Replace `@EnableCommandKitWeb(Mode...)` with `@EnableCommandKitWeb`. With the starter,
+  replace `commandkit.web.mode` and the per-mode paths with `commandkit.web.enabled=true`
+  and `commandkit.web.path`. Set `commandkit.idempotency.policy=required` if the old
+  endpoint required a key. Declare MVC and Jackson explicitly if needed.
+- Change clients from `PUT /command` to `POST /api/commands`. Read the business
+  result on 200 and expect an empty body on 204. Read `Command-Id` and
+  `Idempotency-Replayed` from headers instead of parsing a 202 receipt.
+- Replace `IdempotentCommandGateway.submit` with `CommandGateway.execute`.
+  Implement the [typed store contract](../command-core/README.md#store-contract).
+  Migrate existing entries to include their original result before accepting retries.

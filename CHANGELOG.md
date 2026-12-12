@@ -2,10 +2,10 @@
 
 ## Unreleased — 0.1.0
 
-- Introduce a framework-neutral command API and a Spring integration module.
-- Include typed handler discovery, validation, interceptors, and host-owned idempotency contracts.
-- Infer the command type from the sole parameter of each `@CommandHandler` method.
-- Map HTTP command names directly to command classes and leave access policies to the host application.
-- Add a standalone example, documentation site, and verification/release workflows.
-
-No version has been published to Maven Central yet.
+- Introduce a JDK-only command bus with a fluent builder for typed and void handlers.
+- Discover Spring handlers through their final proxies with `@EnableCommandKit`.
+- Add a Spring Boot starter with a local bus by default and opt-in MVC endpoints.
+- Run Jakarta validation before custom validators and infer concrete Spring validator types.
+- Share the command registry and strict JSON decoder between direct and idempotent HTTP dispatch.
+- Support mixed result types in one gateway with host-owned receipt and result persistence.
+- Include three executable examples, a documentation site and verification and release workflows.

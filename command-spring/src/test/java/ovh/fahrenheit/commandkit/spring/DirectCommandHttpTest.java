@@ -1,13 +1,16 @@
 package ovh.fahrenheit.commandkit.spring;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import ovh.fahrenheit.commandkit.core.Command;
-import ovh.fahrenheit.commandkit.core.NoResult;
-import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandBus;
+import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.core.NoResult;
 
 import java.util.Map;
 
@@ -20,8 +23,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DirectCommandHttpTest {
     @Test
     void returnsTypedResultsWithoutRequiringAPrincipal() throws Exception {
+        // Setup
         var mvc = mvc();
 
+        // Exercise & Verify
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"greet","data":{"name":"Ada"}}
@@ -29,18 +34,28 @@ class DirectCommandHttpTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.message").value("Hello Ada"));
+    }
+
+    @Test
+    void returnsNoContentForAcknowledgement() throws Exception {
+        // Setup
+        var mvc = mvc();
 
         var request = post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"type":"acknowledge","data":{}}
                         """);
+
+        // Exercise & Verify
         mvc.perform(request).andExpect(status().isNoContent());
     }
 
     @Test
-    void returnsNoContentForVoidWithoutChangingNullForTypedResults() throws Exception {
+    void returnsNoContentForVoid() throws Exception {
+        // Setup
         var mvc = mvc();
 
+        // Exercise & Verify
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"record-visit","data":{}}
@@ -48,7 +63,14 @@ class DirectCommandHttpTest {
                 .andExpect(status().isNoContent())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(content().string(""));
+    }
 
+    @Test
+    void returnsOkForNullTypedResult() throws Exception {
+        // Setup
+        var mvc = mvc();
+
+        // Exercise & Verify
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"optional-greeting","data":{}}
@@ -57,24 +79,28 @@ class DirectCommandHttpTest {
                 .andExpect(content().string(""));
     }
 
-    @Test
-    void rejectsUnlistedCommandsAndInvalidData() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {
+        """
+        {"data":{}}
+        """,
+        """
+        {"type":"missing","data":{}}
+        """,
+        """
+        {"type":"greet","data":{"name":42}}
+        """,
+        """
+        {"type":"greet","data":{}}
+        """
+    })
+    void rejectsUnlistedCommandsAndInvalidData(String body) throws Exception {
+        // Setup
         var mvc = mvc();
 
-        for (var body : new String[] {
-                """
-                {"type":"missing","data":{}}
-                """,
-                """
-                {"type":"greet","data":{"name":42}}
-                """,
-                """
-                {"type":"greet","data":{}}
-                """
-        }) {
-            mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(body))
-                    .andExpect(status().isBadRequest());
-        }
+        // Exercise & Verify
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
     }
 
     record Greet(String name) implements Command<Greeting> {
@@ -97,18 +123,18 @@ class DirectCommandHttpTest {
     ////////////////////
 
     private MockMvc mvc() {
-        var bus = CommandDispatcher.builder()
+        var bus = CommandBus.builder()
                 .register(Greet.class, command -> new Greeting("Hello " + command.name()))
                 .register(Acknowledge.class, command -> NoResult.INSTANCE)
                 .register(RecordVisit.class, command -> null)
                 .register(OptionalGreeting.class, command -> null)
                 .build();
-        var types = new DirectCommandTypeRegistry(Map.of(
+        var types = new CommandTypeRegistry(Map.of(
                 "greet", Greet.class,
                 "acknowledge", Acknowledge.class,
                 "record-visit", RecordVisit.class,
                 "optional-greeting", OptionalGreeting.class));
         return MockMvcBuilders.standaloneSetup(
-                new DirectCommandController(types, new DirectCommandDecoder(new ObjectMapper()), bus)).build();
+                new CommandController(new CommandDecoder(new ObjectMapper(), types), new CommandGateway(bus))).build();
     }
 }

@@ -7,6 +7,9 @@ import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
 
 import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -22,31 +25,45 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CommandHandlerScannerTest {
     @Test
     void annotatedMethodsAreDiscoveredWithoutExplicitRegistrations() {
+        // Exercise
         contextWith(new SuccessfulHandler()).run(context -> {
+            // Verify
             assertThat(context).hasNotFailed();
 
+            // Setup
             var command = new SampleCommand("Hello");
 
+            // Exercise
             var receipt = context.getBean(CommandBus.class).dispatch(command);
 
+            // Verify
             assertThat(receipt.content()).isEqualTo(command.content());
         });
     }
 
     @Test
     void invokesVoidHandlersForCommandsWithoutResults() {
+        // Setup
         var handler = new VoidHandler();
+
+        // Exercise
         contextWith(handler).run(context -> {
+            // Verify
             assertThat(context).hasNotFailed();
 
+            // Exercise & Verify
             assertThat(context.getBean(CommandBus.class).dispatch(new VoidCommand())).isNull();
+
+            // Verify
             assertThat(handler.calls).hasValue(1);
         });
     }
 
     @Test
     void duplicateHandlersFailAtStartup() {
+        // Exercise
         contextWith(new SuccessfulHandler(), new SuccessfulHandler()).run(context -> {
+            // Verify
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).hasStackTraceContaining(
                     "Duplicate command handler: " + SampleCommand.class.getName()
@@ -54,45 +71,71 @@ class CommandHandlerScannerTest {
         });
     }
 
-    @Test
-    void invalidSignaturesFailAtStartup() {
-        for (var invalid : new Object[] {
-                new WrongParameterHandler(), new WrongReturnHandler(), new PrivateHandler(),
-                new StaticHandler(), new NoParameterHandler(), new VoidHandlerForResultCommand()
-        }) {
-            contextWith(invalid).run(context -> {
-                assertThat(context).hasFailed();
-                assertThat(context.getStartupFailure()).hasStackTraceContaining("Invalid @CommandHandler method");
-            });
-        }
+    @ParameterizedTest
+    @MethodSource("invalidHandlers")
+    void invalidSignaturesFailAtStartup(Object invalid) {
+        // Exercise
+        contextWith(invalid).run(context -> {
+            // Verify
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("Invalid @CommandHandler method");
+        });
     }
 
     @Test
     void applicationExceptionsAreNotWrappedInReflectionExceptions() {
+        // Setup
         var failure = new IllegalStateException("Application failure");
 
+        // Exercise
         contextWith(new FailingHandler(failure)).run(context -> {
+            // Verify
             assertThat(context).hasNotFailed();
 
+            // Setup
             var command = new SampleCommand("Hello");
 
+            // Exercise & Verify
             assertThatThrownBy(() -> context.getBean(CommandBus.class).dispatch(command))
                     .isSameAs(failure);
         });
     }
 
-    @Test
-    void jdkProxyAdviceIsPreserved() {
-        verifyProxyInvocation(false);
-    }
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void proxyAdviceIsPreserved(boolean classProxy) {
+        // Setup
+        var calls = new AtomicInteger();
 
-    @Test
-    void classProxyAdviceIsPreserved() {
-        verifyProxyInvocation(true);
+        var factory = new ProxyFactory(new SuccessfulHandler());
+
+        factory.setInterfaces(HandlerApi.class);
+        factory.setProxyTargetClass(classProxy);
+        factory.addAdvice((MethodInterceptor) invocation -> {
+            calls.incrementAndGet();
+            return invocation.proceed();
+        });
+
+        // Exercise
+        contextWith(factory.getProxy()).run(context -> {
+            // Verify
+            assertThat(context).hasNotFailed();
+
+            // Setup
+            var command = new SampleCommand("Hello");
+
+            // Exercise & Verify
+            assertThat(context.getBean(CommandBus.class).dispatch(command).content())
+                    .isEqualTo(command.content());
+
+            // Verify
+            assertThat(calls).hasValue(1);
+        });
     }
 
     @Test
     void dispatchBeforeStartupIsRejected() {
+        // Exercise & Verify
         assertThatThrownBy(() -> new CommandHandlerScanner().dispatch(
                 new SampleCommand("Hello")
         ))
@@ -201,6 +244,13 @@ class CommandHandlerScannerTest {
     // HELPER METHODS
     ////////////////////
 
+    private static Object[] invalidHandlers() {
+        return new Object[] {
+                new WrongParameterHandler(), new WrongReturnHandler(), new PrivateHandler(),
+                new StaticHandler(), new NoParameterHandler(), new VoidHandlerForResultCommand()
+        };
+    }
+
     private ApplicationContextRunner contextWith(Object... handlers) {
         var runner = new ApplicationContextRunner().withUserConfiguration(ScannerConfiguration.class);
 
@@ -211,28 +261,5 @@ class CommandHandlerScannerTest {
         }
 
         return runner;
-    }
-
-    private void verifyProxyInvocation(boolean classProxy) {
-        var calls = new AtomicInteger();
-
-        var factory = new ProxyFactory(new SuccessfulHandler());
-
-        factory.setInterfaces(HandlerApi.class);
-        factory.setProxyTargetClass(classProxy);
-        factory.addAdvice((MethodInterceptor) invocation -> {
-            calls.incrementAndGet();
-            return invocation.proceed();
-        });
-
-        contextWith(factory.getProxy()).run(context -> {
-            assertThat(context).hasNotFailed();
-
-            var command = new SampleCommand("Hello");
-
-            assertThat(context.getBean(CommandBus.class).dispatch(command).content())
-                    .isEqualTo(command.content());
-            assertThat(calls).hasValue(1);
-        });
     }
 }

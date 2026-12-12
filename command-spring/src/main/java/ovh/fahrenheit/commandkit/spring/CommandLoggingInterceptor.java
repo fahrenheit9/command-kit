@@ -4,7 +4,7 @@ import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandChain;
 import ovh.fahrenheit.commandkit.core.CommandInterceptor;
 
-import lombok.extern.log4j.Log4j2;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Logs execution outcomes without logging command payloads or business results.
@@ -13,7 +13,7 @@ import lombok.extern.log4j.Log4j2;
  * logging to selected command types. Replay attempts do not invoke this interceptor.
  *
  */
-@Log4j2
+@Slf4j
 public class CommandLoggingInterceptor implements CommandInterceptor {
 
     @Override

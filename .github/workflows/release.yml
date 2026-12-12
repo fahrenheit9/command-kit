@@ -8,11 +8,23 @@ permissions:
   contents: read
 
 concurrency:
-  group: maven-central-release
+  group: maven-central-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/check-release.py "$GITHUB_REF_NAME"
+
   publish:
+    needs: [verify, validate]
     runs-on: ubuntu-latest
     environment: maven-central
     steps:
@@ -27,15 +39,38 @@ jobs:
           server-password: MAVEN_CENTRAL_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
-      - name: Validate release configuration
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: python3 scripts/check-release.py "$RELEASE_TAG"
-      - name: Verify before signing
-        run: mvn -B -ntp clean verify
       - name: Publish signed artifacts
-        run: mvn -B -ntp -Prelease -pl command-core,command-spring -am deploy
+        run: mvn -B -ntp -Prelease -pl command-core,command-spring,command-spring-starter -am clean deploy
         env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: command-kit-github-releases
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish notes and preserve the highest stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 scripts/check-release.py "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' > "$RUNNER_TEMP/tags"
+          echo "$GITHUB_REF_NAME" >> "$RUNNER_TEMP/tags"
+          highest=$(grep -Ex 'v[0-9]+\.[0-9]+\.[0-9]+' "$RUNNER_TEMP/tags" | sort -V | tail -1)
+          latest=false
+          if [[ "$highest" == "$GITHUB_REF_NAME" ]]; then
+            latest=true
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest="$latest" \
+            --title "Command Kit $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

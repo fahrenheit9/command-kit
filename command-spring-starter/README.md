@@ -1,0 +1,76 @@
+# Spring Boot starter
+
+Add `ovh.fahrenheit.commandkit:command-spring-starter` to a Java 21+ Spring Boot 3.5
+application. Start with the [local example](../examples/spring-bus). No annotation
+or HTTP dependency is needed. The starter includes Jakarta validation support.
+
+## Defaults and overrides
+
+| Property | Default | Effect |
+| --- | --- | --- |
+| `commandkit.enabled` | `true` | Enable the starter's auto-configuration |
+| `commandkit.logging.enabled` | `false` | Register the execution logging interceptor |
+| `commandkit.web.enabled` | `false` | Expose the command endpoint in Spring MVC |
+| `commandkit.web.path` | `/api/commands` | Set the POST path |
+| `commandkit.idempotency.policy` | `optional` with a store, otherwise `disabled` | Accept, reject or require a retry key |
+
+The starter supplies
+configuration metadata for IDE completion. Use the starter or the explicit
+[Spring annotations](../command-spring/README.md) for a given integration.
+
+- A host `CommandBus` replaces the default scanner. The host then owns discovery,
+  validation and interception.
+- The starter provides a `CommandGateway` even without HTTP. Supply a
+  `CommandExecutionStore` bean for replay protection. A custom `CommandGateway`
+  replaces the default UTC gateway and owns its policy.
+- The logging option registers `CommandLoggingInterceptor` unless one already exists.
+  It records type and outcome at DEBUG and failures at WARN.
+- Web auto-configuration requires a servlet application with MVC and Jackson.
+  A host decoder or matching controller takes precedence. The starter supplies
+  no implicit command allowlist and no execution store.
+
+## Expose the HTTP endpoint
+
+Add `org.springframework.boot:spring-boot-starter-web`. For the greeting service
+from the [quick start](../README.md#quick-start), add this bean to your configuration.
+
+```java
+@Bean
+CommandTypeRegistry commandTypes() {
+    return new CommandTypeRegistry(Map.of("greet", Greet.class));
+}
+```
+
+Enable the endpoint in `application.properties`.
+
+```properties
+commandkit.web.enabled=true
+commandkit.web.path=/api/commands
+```
+
+```sh
+curl -i -X POST http://localhost:8080/api/commands \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"greet","data":{"name":"Ada"}}'
+```
+
+Expect HTTP 200 and `Hello, Ada!`. Each POST executes independently.
+
+## Enable replay protection
+
+Supply a `CommandExecutionStore` bean and send an `idempotencyId` alongside
+`type` and `data`. This UUID belongs to the envelope. By default, requests without
+a key run directly and requests with a key use the store. To require a key for
+every submission through this gateway, configure the following property.
+
+```properties
+commandkit.idempotency.policy=required
+```
+
+With `disabled`, supplied keys are rejected with HTTP 400. Explicit `optional` and
+`required` fail startup without a store. These policies apply to gateway calls
+including non-HTTP use. Direct calls to `CommandBus.dispatch` bypass the gateway.
+
+Authenticate and authorize callers before replay lookup. Scope keys to the caller
+or tenant and protect saved results. See the [web demo](../examples/spring-demo)
+and the [policy table](../README.md#idempotency-policy).

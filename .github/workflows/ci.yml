@@ -2,9 +2,10 @@ name: Verify
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'maintenance/*']
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -23,5 +24,10 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
       - run: mvn -B -ntp clean verify
+      - name: Run standalone and non-web examples
+        run: |
+          java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo | grep -Fx 'Hello, Ada!'
+          java -jar examples/spring-bus/target/spring-bus-*.jar | grep -Fx 'Hello, Ada!'
       - name: Check documentation links
         run: python3 scripts/check-docs.py
+      - run: python3 scripts/test_release.py

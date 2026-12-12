@@ -1,15 +1,6 @@
 package ovh.fahrenheit.commandkit.spring;
 
-import lombok.extern.log4j.Log4j2;
-
-import ovh.fahrenheit.commandkit.core.Command;
-import ovh.fahrenheit.commandkit.core.CommandBus;
-import ovh.fahrenheit.commandkit.core.CommandInterceptor;
-import ovh.fahrenheit.commandkit.core.CommandPipeline;
-import ovh.fahrenheit.commandkit.core.CommandValidator;
-import ovh.fahrenheit.commandkit.core.CommandHandler;
-import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
-
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.BeansException;
@@ -23,6 +14,14 @@ import org.springframework.core.MethodIntrospector;
 import org.springframework.core.ResolvableType;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.util.ReflectionUtils;
+import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandBus;
+import ovh.fahrenheit.commandkit.core.CommandChain;
+import ovh.fahrenheit.commandkit.core.CommandHandler;
+import ovh.fahrenheit.commandkit.core.CommandInterceptor;
+import ovh.fahrenheit.commandkit.core.CommandPipeline;
+import ovh.fahrenheit.commandkit.core.CommandValidator;
+import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -38,7 +37,7 @@ import java.util.List;
  * final Spring proxies so that configured advice remains effective.
  *
  */
-@Log4j2
+@Slf4j
 public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAware,
         SmartInitializingSingleton, CommandBus {
 
@@ -96,18 +95,20 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
             register(builder, handler.commandClass(), bean, method);
         }
 
-        var interceptors = beanFactory.getBeanProvider(CommandInterceptor.class).orderedStream().toList();
-        List<CommandValidator<?>> validators = new ArrayList<>();
-        beanFactory.getBeanProvider(CommandValidator.class).orderedStream().forEach(validators::add);
-
-        CommandBus handlers = builder.build();
-
+        var interceptors = new ArrayList<>(beanFactory.getBeanProvider(CommandInterceptor.class)
+                .orderedStream().toList());
         var beanValidator = beanFactory.getBeanProvider(jakarta.validation.Validator.class).getIfAvailable();
+
         if (beanValidator != null) {
-            handlers = new ValidatingBus(handlers, beanValidator);
+            // The innermost interceptor checks constraints before any custom validator.
+            interceptors.add(new BeanValidationInterceptor(beanValidator));
         }
 
-        dispatcher = new CommandPipeline(handlers, interceptors, validators);
+        List<CommandValidator<?>> validators = new ArrayList<>();
+        beanFactory.getBeanProvider(CommandValidator.class).orderedStream()
+                .forEach(validator -> validators.add(bindValidator((CommandValidator<?>) validator)));
+
+        dispatcher = new CommandPipeline(builder.build(), interceptors, validators);
         log.info("Command handler registry initialized with {} handlers", discoveredHandlers.size());
         discoveredHandlers.clear();
     }
@@ -126,6 +127,24 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
     ////////////////////
     // HELPER METHODS
     ////////////////////
+
+    @SuppressWarnings("unchecked")
+    private <C extends Command<?>> CommandValidator<C> bindValidator(CommandValidator<C> validator) {
+        if (validator.commandType() != null) {
+            return validator;
+        }
+
+        var target = AopProxyUtils.ultimateTargetClass(validator);
+        var type = ResolvableType.forClass(target).as(CommandValidator.class).resolveGeneric(0);
+
+        if (type == null || !Command.class.isAssignableFrom(type) || type.isInterface()
+                || Modifier.isAbstract(type.getModifiers())) {
+            throw new BeanCreationException("Cannot infer command type for " + target.getName()
+                    + ". Bind the validator with CommandValidator.forType");
+        }
+
+        return CommandValidator.forType((Class<C>) type, validator);
+    }
 
     private Class<?> validate(String beanName, Method method) {
         if (method.getParameterCount() != 1 || !Command.class.isAssignableFrom(method.getParameterTypes()[0])) {
@@ -184,15 +203,16 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
         }
     }
 
-    private record ValidatingBus(CommandBus next, jakarta.validation.Validator validator) implements CommandBus {
+    private record BeanValidationInterceptor(jakarta.validation.Validator validator) implements CommandInterceptor {
+
         @Override
-        public <R> R dispatch(Command<R> command) {
+        public <R> R intercept(Command<R> command, CommandChain<R> chain) {
             var violations = validator.validate(command);
             if (!violations.isEmpty()) {
                 throw new jakarta.validation.ConstraintViolationException(violations);
             }
 
-            return next.dispatch(command);
+            return chain.proceed();
         }
     }
 

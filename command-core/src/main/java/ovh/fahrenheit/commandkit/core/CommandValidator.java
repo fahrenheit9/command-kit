@@ -1,5 +1,7 @@
 package ovh.fahrenheit.commandkit.core;
 
+import java.util.Objects;
+
 /**
  * Validates one exact command type before its handler is invoked.
  *
@@ -8,9 +10,31 @@ package ovh.fahrenheit.commandkit.core;
  *
  * @param <C> the command type to validate
  */
+@FunctionalInterface
 public interface CommandValidator<C extends Command<?>> {
 
-    Class<C> commandType();
-
     void validate(C command);
+
+    /** Spring infers the target type when no explicit binding is supplied. */
+    default Class<C> commandType() {
+        return null;
+    }
+
+    /** Explicit binding for lambdas and validators whose generic type is erased. */
+    static <C extends Command<?>> CommandValidator<C> forType(Class<C> type, CommandValidator<C> validator) {
+        Objects.requireNonNull(type, "Command type is required");
+        Objects.requireNonNull(validator, "Validator is required");
+
+        return new CommandValidator<>() {
+            @Override
+            public Class<C> commandType() {
+                return type;
+            }
+
+            @Override
+            public void validate(C command) {
+                validator.validate(command);
+            }
+        };
+    }
 }

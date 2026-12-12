@@ -1,18 +1,15 @@
 package ovh.fahrenheit.commandkit.spring;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import ovh.fahrenheit.commandkit.core.*;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.http.HttpStatus;
+import ovh.fahrenheit.commandkit.core.*;
 
 import java.time.Instant;
 import java.util.Map;
@@ -20,7 +17,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class CommandHttpTest {
@@ -28,83 +25,113 @@ class CommandHttpTest {
 
     private final UUID commandId = UUID.randomUUID();
 
-    private IdempotentCommandGateway<String> gateway;
+    private CommandGateway gateway;
 
     private MockMvc mvc;
 
     @BeforeEach
-    @SuppressWarnings("unchecked")
     void setup() {
-        gateway = mock(IdempotentCommandGateway.class);
+        gateway = mock(CommandGateway.class);
 
-        var decoder = new CommandDecoder<>(new ObjectMapper(), new CommandTypeRegistry<>(Map.of("Example", Example.class)));
+        var decoder = new CommandDecoder(new ObjectMapper(), new CommandTypeRegistry(Map.of("Example", Example.class)));
 
-        mvc = MockMvcBuilders.standaloneSetup(new CommandController<>(decoder, gateway))
-                .setControllerAdvice(new ConflictAdvice()).build();
+        mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway)).build();
     }
 
     @Test
     void responseSeparatesServerCommandIdFromClientRetryKey() throws Exception {
-        when(gateway.submit(any())).thenReturn(new CommandReceipt(new CommandId(commandId),
-                new IdempotencyKey(key), "Example", Instant.EPOCH));
+        // Setup
+        when(gateway.execute(any())).thenReturn(new CommandExecution<>(
+                new CommandReceipt(new CommandId(commandId), new IdempotencyKey(key), "Example", Instant.EPOCH),
+                "Hello"));
 
-        mvc.perform(put("/command").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", "{\"content\":\"Hello\"}")))
-                .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.commandId").value(commandId.toString()))
-                .andExpect(jsonPath("$.idempotencyId").value(key.toString()));
+        // Exercise & Verify
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", "{\"content\":\"Hello\"}")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Command-Id", commandId.toString()))
+                .andExpect(header().string("Idempotency-Replayed", "false"))
+                .andExpect(content().string("Hello"));
 
-        var captured = ArgumentCaptor.forClass(CommandSubmission.class);
+        // Verify
+        ArgumentCaptor<CommandSubmission<?>> captured = ArgumentCaptor.captor();
 
-        verify(gateway).submit(captured.capture());
+        verify(gateway).execute(captured.capture());
         assertThat(captured.getValue().command()).isEqualTo(new Example("Hello"));
         assertThat(captured.getValue().idempotencyKey().value()).isEqualTo(key);
     }
 
-    @Test
-    void unknownTypesAndMalformedPayloadsNeverReachGateway() throws Exception {
-        for (var data : new String[] {"null", "[]", "{}", "{\"content\":42}", "{\"content\":\"Hello\",\"extra\":1}"}) {
-            mvc.perform(put("/command").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", data)))
-                    .andExpect(status().isBadRequest());
-        }
-
-        mvc.perform(put("/command").contentType(MediaType.APPLICATION_JSON).content(envelope("java.lang.Runtime", "{}")))
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "[]", "{}", "{\"content\":42}", "{\"content\":\"Hello\",\"extra\":1}"})
+    void malformedPayloadNeverReachesGateway(String data) throws Exception {
+        // Exercise & Verify
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", data)))
                 .andExpect(status().isBadRequest());
+
+        // Verify
         verifyNoInteractions(gateway);
     }
 
     @Test
-    void missingRetryKeyIsRejected() throws Exception {
-        mvc.perform(put("/command").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\":\"Example\",\"data\":{\"content\":\"Hello\"}}"))
+    void unknownTypeNeverReachesGateway() throws Exception {
+        // Exercise & Verify
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("java.lang.Runtime", "{}")))
                 .andExpect(status().isBadRequest());
+
+        // Verify
         verifyNoInteractions(gateway);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "42", "\"\"", "\"not-a-uuid\"", "\"1-2-3-4-5\""})
+    void malformedRetryKeysNeverFallBackToDirectDispatch(String keyValue) throws Exception {
+        // Setup
+        var body = """
+                {"type":"Example","data":{"content":"Hello"},"idempotencyId":%s}
+                """.formatted(keyValue);
+
+        // Exercise & Verify
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+
+        // Verify
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void policyViolationsAreBadRequests() throws Exception {
+        // Setup
+        when(gateway.execute(any())).thenThrow(new IdempotencyPolicyException("Key required"));
+
+        // Exercise & Verify
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"Example","data":{"content":"Hello"}}
+                                """))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
     void businessPayloadCannotOverrideTheRetryKey() throws Exception {
-        mvc.perform(put("/command").contentType(MediaType.APPLICATION_JSON)
+        // Exercise & Verify
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                         .content(envelope("Example", "{\"content\":\"Hello\",\"idempotencyId\":null}")))
                 .andExpect(status().isBadRequest());
+
+        // Verify
         verifyNoInteractions(gateway);
     }
 
     @Test
-    void idempotencyConflictPropagatesToHttpAdvice() throws Exception {
-        when(gateway.submit(any())).thenThrow(new IdempotencyConflictException());
+    void conflictingRetryReturnsConflict() throws Exception {
+        // Setup
+        when(gateway.execute(any())).thenThrow(new IdempotencyConflictException());
 
-        mvc.perform(put("/command").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", "{\"content\":\"Hello\"}")))
+        // Exercise & Verify
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", "{\"content\":\"Hello\"}")))
                 .andExpect(status().isConflict());
     }
 
     public record Example(String content) implements Command<String> {
-    }
-
-    @RestControllerAdvice
-    public static class ConflictAdvice {
-        @ExceptionHandler(IdempotencyConflictException.class)
-        @ResponseStatus(HttpStatus.CONFLICT)
-        public void conflict() {
-        }
     }
 
     ////////////////////

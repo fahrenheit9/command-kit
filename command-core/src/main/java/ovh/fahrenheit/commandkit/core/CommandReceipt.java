@@ -10,7 +10,7 @@ import java.util.Objects;
  * and acceptance time.
  *
  * @param commandId the server-generated execution identity
- * @param idempotencyKey the client-supplied retry key
+ * @param idempotencyKey the client-supplied retry key, or null for unkeyed execution
  * @param type the external command type name
  * @param acceptedAt the time the execution was accepted
  */
@@ -18,7 +18,6 @@ public record CommandReceipt(CommandId commandId, IdempotencyKey idempotencyKey,
                              String type, Instant acceptedAt) {
     public CommandReceipt {
         Objects.requireNonNull(commandId, "Command ID is required");
-        Objects.requireNonNull(idempotencyKey, "Idempotency key is required");
         Objects.requireNonNull(type, "Command type is required");
         Objects.requireNonNull(acceptedAt, "Acceptance time is required");
     }

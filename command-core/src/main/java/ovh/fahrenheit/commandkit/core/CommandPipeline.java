@@ -24,6 +24,12 @@ public final class CommandPipeline implements CommandBus {
         this.commands = Objects.requireNonNull(commands, "Command bus is required");
         this.interceptors = List.copyOf(interceptors);
         this.validators = List.copyOf(validators);
+
+        for (var validator : this.validators) {
+            if (validator.commandType() == null) {
+                throw new IllegalArgumentException("Bind the validator with CommandValidator.forType");
+            }
+        }
     }
 
     @Override

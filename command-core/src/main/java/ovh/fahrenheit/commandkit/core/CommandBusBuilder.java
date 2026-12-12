@@ -1,0 +1,54 @@
+package ovh.fahrenheit.commandkit.core;
+
+import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/** Builds immutable buses from explicit, type-safe registrations in plain Java. */
+public final class CommandBusBuilder {
+
+    private final CommandDispatcher.Builder handlers = CommandDispatcher.builder();
+
+    private final List<CommandInterceptor> interceptors = new ArrayList<>();
+
+    private final List<CommandValidator<?>> validators = new ArrayList<>();
+
+    CommandBusBuilder() {
+    }
+
+    public <R, C extends Command<R>> CommandBusBuilder register(Class<C> type, Function<? super C, R> handler) {
+        handlers.register(type, handler);
+
+        return this;
+    }
+
+    public <C extends Command<Void>> CommandBusBuilder registerVoid(Class<C> type, Consumer<? super C> handler) {
+        Objects.requireNonNull(handler, "Handler is required");
+
+        return register(type, command -> {
+            handler.accept(command);
+
+            return null;
+        });
+    }
+
+    public CommandBusBuilder interceptor(CommandInterceptor interceptor) {
+        interceptors.add(Objects.requireNonNull(interceptor, "Interceptor is required"));
+
+        return this;
+    }
+
+    public <C extends Command<?>> CommandBusBuilder validator(Class<C> type, CommandValidator<C> validator) {
+        validators.add(CommandValidator.forType(type, validator));
+
+        return this;
+    }
+
+    public CommandBus build() {
+        return new CommandPipeline(handlers.build(), interceptors, validators);
+    }
+}

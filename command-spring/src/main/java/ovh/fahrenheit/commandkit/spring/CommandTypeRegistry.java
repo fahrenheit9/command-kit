@@ -1,5 +1,7 @@
 package ovh.fahrenheit.commandkit.spring;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import ovh.fahrenheit.commandkit.core.Command;
 
 import java.util.Map;
@@ -10,10 +12,11 @@ import java.util.Map;
  * <p>Copies registrations at construction so the mapping remains immutable.
  * Unknown type names are rejected during resolution.
  */
-public class CommandTypeRegistry<R> {
-    private final Map<String, Class<? extends Command<R>>> commandTypes;
+public final class CommandTypeRegistry {
 
-    public CommandTypeRegistry(Map<String, Class<? extends Command<R>>> commandTypes) {
+    private final Map<String, Class<? extends Command<?>>> commandTypes;
+
+    public CommandTypeRegistry(Map<String, Class<? extends Command<?>>> commandTypes) {
         for (var entry : commandTypes.entrySet()) {
             if (entry.getKey().isBlank() || !Command.class.isAssignableFrom(entry.getValue())) {
                 throw new IllegalArgumentException("Invalid command type registration: " + entry.getKey());
@@ -23,11 +26,11 @@ public class CommandTypeRegistry<R> {
         this.commandTypes = Map.copyOf(commandTypes);
     }
 
-    public Class<? extends Command<R>> resolve(String type) {
-        var commandClass = commandTypes.get(type);
+    public Class<? extends Command<?>> resolve(String type) {
+        var commandClass = type == null ? null : commandTypes.get(type);
 
         if (commandClass == null) {
-            throw new IllegalArgumentException("Unknown command type: " + type);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown command type");
         }
 
         return commandClass;
