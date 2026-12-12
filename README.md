@@ -25,7 +25,7 @@ below, changing the artifact ID to match the table. For a published build, use t
 <dependency>
     <groupId>ovh.fahrenheit.commandkit</groupId>
     <artifactId>command-spring-starter</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
 </dependency>
 ```
 
