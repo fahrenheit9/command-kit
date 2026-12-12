@@ -28,7 +28,40 @@ maintained minor series, such as `maintenance/0.1`. Limit patch releases to
 compatible fixes. Announce breaking changes in the changelog and increment
 the major version, or the minor version during initial 0.x development.
 
-## Publish from main
+## Prepare a release in GitHub Actions
+
+The workflow must exist on the default branch and on the selected branch.
+Repository rules must allow the built-in `GITHUB_TOKEN` to push the branch and
+create the tag (`contents: write`) and start workflows (`actions: write`).
+No personal token is needed. If branch rules require pull requests, use the
+manual procedure below and keep the protections in place.
+
+1. Open **Actions → Prepare Release → Run workflow** and select the source branch.
+   The release must match its current snapshot. Enter the version without a leading `v`.
+
+   | Branch | Current version | Release version | Next development version |
+   | --- | --- | --- | --- |
+   | `main` | `0.1.0-SNAPSHOT` | `0.1.0` | `0.2.0-SNAPSHOT` |
+   | `maintenance/0.1` | `0.1.1-SNAPSHOT` | `0.1.1` | `0.1.2-SNAPSHOT` |
+
+2. Leave **Preview and test only** checked. Review the notes in the run summary
+   and the diff in the logs. The preview verifies the stable build and validates
+   the next snapshot without pushing changes. Edit the Unreleased section in
+   `CHANGELOG.md` before publication if needed. An empty section uses non-merge
+   commit subjects since the most recent reachable stable tag, excluding release chores.
+3. Run again with the same inputs and **uncheck the preview** to publish.
+   After verification, the workflow pushes the stable commit and annotated tag
+   atomically. Avoid merging other changes until the release finishes.
+4. Follow **Publish Maven Central** from the run summary. Preparation starts this
+   second workflow explicitly on the tag because of GitHub's
+   [workflow trigger rules](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+   Approve the `maven-central` environment if prompted. Check this second run
+   for the publication result.
+5. After Central publication and GitHub Release creation, the workflow commits
+   the next snapshot and a new Unreleased section to the selected branch.
+   Releases from `main` also trigger the documentation workflow.
+
+## Publish manually from main
 
 1. On a release preparation branch, run `python3 scripts/set-version.py 0.1.0`.
    This updates all reactor POMs and both installation examples.
@@ -69,20 +102,27 @@ git fetch origin --tags
 git switch -c maintenance/0.1 v0.1.0
 git push -u origin maintenance/0.1
 git switch -c fix/0.1-replay
-python3 scripts/set-version.py 0.1.1-SNAPSHOT
+python3 scripts/prepare-release.py advance maintenance/0.1 0.1.0 0.1.1-SNAPSHOT
 ```
 
 Cherry-pick the relevant fix with `git cherry-pick -x <commit>` or implement it
 with a regression test. Review the change against `maintenance/0.1`. Forward-port
-any applicable fix to main separately. Repeat the publication steps on that line
-with `origin/maintenance/0.1`, version `0.1.1` and tag `v0.1.1`. Advance the branch
-to `0.1.2-SNAPSHOT` afterwards. Reuse the branch for subsequent patches.
+any applicable fix to main separately. After merging the fix, run **Prepare Release**
+on `maintenance/0.1` with the versions in the table above. Reuse the branch for subsequent patches.
 
 ## Recovery
+
+If the tag was pushed but dispatch failed, check for an existing publication run
+for that tag. If none started, rerun only the failed dispatch job.
 
 Inspect Central Portal before retrying a failed or timed-out deployment. Published
 versions are immutable. If Central succeeded and GitHub failed, rerun only the
 failed GitHub job. If the artifact needs a correction, publish a new patch.
+
+If the branch moved after publication, apply the snapshot update on a new branch
+from its latest commit and submit a pull request. For example, run
+`python3 scripts/prepare-release.py advance main 0.1.0 0.2.0-SNAPSHOT`
+if the reactor still has version `0.1.0`. Keep the published tag unchanged.
 
 See [Central requirements](https://central.sonatype.org/publish/requirements/)
 and the [publishing plugin](https://central.sonatype.org/publish/publish-portal-maven/).

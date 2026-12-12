@@ -1,6 +1,10 @@
 """Exercise release checks against a temporary Maven reactor."""
 
 import runpy
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,6 +57,83 @@ class ReleaseTest(unittest.TestCase):
             self.log.write_text(content)
             with self.assertRaisesRegex(ValueError, "changelog"):
                 validate(self.root, "v1.2.3", ["origin/main"])
+
+
+class PreparationTest(unittest.TestCase):
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+
+        for name in ("pom.xml", "README.md", "docs/index.html", "scripts/set-version.py",
+                     "scripts/check-release.py", "scripts/prepare-release.py"):
+            self.copy(name)
+
+        for module in ET.parse(self.root / "pom.xml").findall("{*}modules/{*}module"):
+            self.copy(f"{module.text}/pom.xml")
+
+        self.log = self.root / "CHANGELOG.md"
+        self.log.write_text("# Changelog\n\n## Unreleased — 1.2.3\n\n### Fixed\n\n- Replay\n\n## 1.2.2\n\nOlder\n")
+        self.script = [sys.executable, "scripts/prepare-release.py"]
+        self.run_command(sys.executable, "scripts/set-version.py", "1.2.3-SNAPSHOT")
+        self.run_command("git", "init", "-q", "-b", "main")
+        self.run_command("git", "config", "user.name", "Release test")
+        self.run_command("git", "config", "user.email", "test@example.invalid")
+        self.run_command("git", "add", ".")
+        self.run_command("git", "commit", "-qm", "fix: restore replay")
+
+    def test_release_and_advance_an_entire_reactor(self):
+        self.run_command(*self.script, "prepare", "main", "1.2.3", "1.3.0-SNAPSHOT")
+        self.assertEqual(validate(self.root, "v1.2.3", ["origin/main"]), "### Fixed\n\n- Replay")
+
+        self.run_command(*self.script, "advance", "main", "1.2.3", "1.3.0-SNAPSHOT")
+        self.assertIn("## Unreleased — 1.3.0\n\n## 1.2.3", self.log.read_text())
+        self.assertIn("## 1.2.2\n\nOlder", self.log.read_text())
+        for path in [*self.root.rglob("pom.xml"), self.root / "README.md", self.root / "docs/index.html"]:
+            self.assertIn("1.3.0-SNAPSHOT", path.read_text())
+
+    def test_backport_generates_notes_since_last_release(self):
+        self.run_command("git", "tag", "v1.2.2")
+        self.run_command("git", "commit", "--allow-empty", "-qm", "fix: handle retries")
+        self.log.write_text("# Changelog\n\n## Unreleased\n\n## 1.2.2\n\nOlder\n")
+
+        self.run_command(*self.script, "prepare", "maintenance/1.2", "1.2.3", "1.2.4-SNAPSHOT")
+
+        self.assertEqual(validate(self.root, "v1.2.3", ["origin/maintenance/1.2"]), "- fix: handle retries")
+
+    def test_rejects_existing_tag_without_changing_files(self):
+        self.run_command("git", "tag", "v1.2.3")
+        result = self.run_command(*self.script, "prepare", "main", "1.2.3", "1.3.0-SNAPSHOT", check=False)
+
+        self.assertIn("already exists", result.stderr)
+        self.assertEqual(self.run_command("git", "status", "--porcelain").stdout, "")
+
+    def test_rejects_wrong_line_or_version_before_editing(self):
+        cases = [
+            ("feature/test", "1.2.3", "1.3.0-SNAPSHOT"),
+            ("maintenance/1.1", "1.2.3", "1.2.4-SNAPSHOT"),
+            ("maintenance/1.2", "1.2.3", "1.3.0-SNAPSHOT"),
+            ("main", "1.2.4", "1.3.0-SNAPSHOT"),
+            ("main", "1.2.3", "1.2.3-SNAPSHOT"),
+            ("main", "1.2.3", "1.2.2-SNAPSHOT"),
+            ("main", "1.2.3", "1.3.0"),
+            ("main", "v1.2.3", "1.3.0-SNAPSHOT"),
+        ]
+        for branch, release, upcoming in cases:
+            with self.subTest(branch=branch, release=release, upcoming=upcoming):
+                result = self.run_command(*self.script, "prepare", branch, release, upcoming, check=False)
+
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.run_command("git", "status", "--porcelain").stdout, "")
+
+    def copy(self, name):
+        target = self.root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(__file__).resolve().parents[1] / name, target)
+
+    def run_command(self, *args, check=True):
+        return subprocess.run(args, cwd=self.root, capture_output=True, text=True, check=check)
 
 
 if __name__ == "__main__":

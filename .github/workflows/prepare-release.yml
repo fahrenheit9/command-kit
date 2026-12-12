@@ -1,0 +1,96 @@
+name: Prepare Release
+run-name: Prepare v${{ inputs.release_version }} on ${{ github.ref_name }}${{ inputs.dry_run && ' (preview)' || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: Release version matching the current snapshot (e.g. 0.1.0)
+        required: true
+        type: string
+      next_version:
+        description: Next development version (e.g. 0.2.0-SNAPSHOT)
+        required: true
+        type: string
+      dry_run:
+        description: Preview and test only, without pushing or publishing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASE: ${{ inputs.release_version }}
+  NEXT_VERSION: ${{ inputs.next_version }}
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare and inspect the release
+        run: |
+          test "$GITHUB_REF_TYPE" = branch
+          python3 scripts/prepare-release.py prepare "$GITHUB_REF_NAME" "$RELEASE" "$NEXT_VERSION"
+          python3 scripts/check-release.py "v$RELEASE" >> "$GITHUB_STEP_SUMMARY"
+          git diff --check
+          git diff
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Verify the stable reactor
+        run: |
+          mvn -B -ntp clean verify
+          python3 scripts/check-docs.py
+          python3 scripts/test_release.py
+      - name: Check the next development version
+        run: |
+          python3 scripts/prepare-release.py advance "$GITHUB_REF_NAME" "$RELEASE" "$NEXT_VERSION"
+          git diff --check
+          mvn -B -ntp validate
+
+  tag:
+    if: ${{ !inputs.dry_run }}
+    needs: preview
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Push the release commit and annotated tag together
+        run: |
+          test "$(git rev-parse "refs/remotes/origin/$GITHUB_REF_NAME")" = "$GITHUB_SHA"
+          python3 scripts/prepare-release.py prepare "$GITHUB_REF_NAME" "$RELEASE" "$NEXT_VERSION"
+          python3 scripts/check-release.py "v$RELEASE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(release): prepare version $RELEASE"
+          git tag -a "v$RELEASE" -m "Command Kit $RELEASE"
+          git push --atomic origin "HEAD:$GITHUB_REF" "refs/tags/v$RELEASE"
+
+  dispatch:
+    needs: tag
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Start publication on the tag with the built-in token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "v$RELEASE" \
+            -f source_branch="$GITHUB_REF_NAME" -f next_version="$NEXT_VERSION"
+          echo "Follow [Publish Maven Central]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/release.yml) for v$RELEASE." >> "$GITHUB_STEP_SUMMARY"

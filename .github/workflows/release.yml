@@ -1,6 +1,16 @@
 name: Publish Maven Central
 
 on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Branch to advance after publication (from Prepare Release)
+        required: true
+        type: string
+      next_version:
+        description: Next development version (from Prepare Release)
+        required: true
+        type: string
   push:
     tags: ['v*']
 
@@ -13,6 +23,7 @@ concurrency:
 
 jobs:
   verify:
+    needs: validate
     uses: ./.github/workflows/ci.yml
 
   validate:
@@ -21,7 +32,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: python3 scripts/check-release.py "$GITHUB_REF_NAME"
+          persist-credentials: false
+      - name: Validate the tag and release notes
+        run: |
+          test "$GITHUB_REF_TYPE" = tag
+          python3 scripts/check-release.py "$GITHUB_REF_NAME"
+      - name: Validate the development branch before publishing
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          NEXT_VERSION: ${{ inputs.next_version }}
+        run: |
+          python3 scripts/prepare-release.py advance "$SOURCE_BRANCH" "${GITHUB_REF_NAME#v}" "$NEXT_VERSION"
+          test "$(git rev-parse "refs/remotes/origin/$SOURCE_BRANCH")" = "$(git rev-parse HEAD)"
 
   publish:
     needs: [verify, validate]
@@ -74,3 +97,41 @@ jobs:
           fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest="$latest" \
             --title "Command Kit $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+
+  advance:
+    needs: github-release
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Start the next development cycle on the original branch
+        env:
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          NEXT_VERSION: ${{ inputs.next_version }}
+        run: |
+          python3 scripts/prepare-release.py advance "$SOURCE_BRANCH" "${GITHUB_REF_NAME#v}" "$NEXT_VERSION"
+          if [[ "$(git rev-parse "refs/remotes/origin/$SOURCE_BRANCH")" != "$(git rev-parse HEAD)" ]]; then
+            echo "::error::The branch advanced during publication. Apply the snapshot update on its latest commit."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(release): start $NEXT_VERSION"
+          git push origin "HEAD:refs/heads/$SOURCE_BRANCH"
+
+  documentation:
+    needs: advance
+    if: inputs.source_branch == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Refresh the installation examples on GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
