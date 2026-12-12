@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased — 0.2.0
+
 ## 0.1.0
 
 - Introduce a JDK-only command bus with a fluent builder for typed and void handlers.
