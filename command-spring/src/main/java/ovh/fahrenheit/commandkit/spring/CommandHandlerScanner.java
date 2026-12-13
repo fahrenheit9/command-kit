@@ -27,7 +27,10 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Discovers annotated command handlers on eager singleton Spring beans at startup.
@@ -42,6 +45,8 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
         SmartInitializingSingleton, CommandBus {
 
     private final List<HandlerMethod> discoveredHandlers = new ArrayList<>();
+
+    private final Set<Class<?>> unmatchedCommands = new HashSet<>();
 
     private ConfigurableListableBeanFactory beanFactory;
 
@@ -58,10 +63,11 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
 
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
+        var targetClass = AopProxyUtils.ultimateTargetClass(bean);
         var methods = MethodIntrospector.selectMethods(
-                AopProxyUtils.ultimateTargetClass(bean),
+                targetClass,
                 (ReflectionUtils.MethodFilter) method ->
-                        AnnotatedElementUtils.hasAnnotation(method, CommandHandler.class)
+                        AnnotatedElementUtils.findMergedAnnotation(method, CommandHandler.class) != null
         );
 
         if (methods.isEmpty()) {
@@ -74,11 +80,15 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
         }
 
         for (var method : methods) {
-            var commandClass = validate(beanName, method);
+            var commandClass = validate(beanName, method, targetClass);
             discoveredHandlers.add(new HandlerMethod(beanName, method, commandClass));
         }
 
         return bean;
+    }
+
+    void checkExposedCommands(Collection<Class<? extends Command<?>>> commandClasses) {
+        unmatchedCommands.addAll(commandClasses);
     }
 
     @Override
@@ -89,11 +99,23 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
         for (var handler : discoveredHandlers) {
             var bean = beanFactory.getBean(handler.beanName());
 
-            var method = AopUtils.selectInvocableMethod(handler.method(), bean.getClass());
+            if (AopUtils.isCglibProxy(bean) && Modifier.isFinal(handler.method().getModifiers())) {
+                throw new BeanCreationException(handler.beanName(),
+                        "A class proxy cannot advise final @CommandHandler method " + handler.method());
+            }
+
+            var method = invocableMethod(handler.method(), bean);
 
             ReflectionUtils.makeAccessible(method);
             register(builder, handler.commandClass(), bean, method);
+            unmatchedCommands.remove(handler.commandClass());
         }
+
+        for (var commandClass : unmatchedCommands) {
+            log.warn("No handler found for command {}", commandClass.getName());
+        }
+
+        unmatchedCommands.clear();
 
         var interceptors = new ArrayList<>(beanFactory.getBeanProvider(CommandInterceptor.class)
                 .orderedStream().toList());
@@ -128,6 +150,22 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
     // HELPER METHODS
     ////////////////////
 
+    private Method invocableMethod(Method method, Object bean) {
+        if (AopUtils.isJdkDynamicProxy(bean)) {
+            var targetClass = AopProxyUtils.ultimateTargetClass(bean);
+
+            // A specialized implementation may only expose the erased signature on the interface.
+            for (var candidate : bean.getClass().getMethods()) {
+                if (candidate.getName().equals(method.getName())
+                        && AopUtils.getMostSpecificMethod(candidate, targetClass).equals(method)) {
+                    return candidate;
+                }
+            }
+        }
+
+        return AopUtils.selectInvocableMethod(method, bean.getClass());
+    }
+
     @SuppressWarnings("unchecked")
     private <C extends Command<?>> CommandValidator<C> bindValidator(CommandValidator<C> validator) {
         if (validator.commandType() != null) {
@@ -146,16 +184,21 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
         return CommandValidator.forType((Class<C>) type, validator);
     }
 
-    private Class<?> validate(String beanName, Method method) {
-        if (method.getParameterCount() != 1 || !Command.class.isAssignableFrom(method.getParameterTypes()[0])) {
+    private Class<?> validate(String beanName, Method method, Class<?> targetClass) {
+        var commandClass = method.getParameterCount() == 1
+                ? ResolvableType.forMethodParameter(method, 0, targetClass).resolve()
+                : null;
+
+        if (commandClass == null || !Command.class.isAssignableFrom(commandClass)) {
             throw new BeanCreationException(beanName,
                     "Invalid @CommandHandler method " + method.toGenericString()
                             + ": expected exactly one parameter implementing " + Command.class.getName());
         }
 
-        var commandClass = method.getParameterTypes()[0];
         var resultType = ResolvableType.forClass(commandClass).as(Command.class).getGeneric();
-        boolean matchingReturnType = resultType.equalsType(ResolvableType.forMethodReturnType(method))
+        var returnType = ResolvableType.forMethodReturnType(method, targetClass);
+        boolean matchingReturnType = (resultType.resolve() == returnType.resolve()
+                && resultType.isAssignableFrom(returnType) && returnType.isAssignableFrom(resultType))
                 || (resultType.resolve() == Void.class && method.getReturnType() == void.class);
         if (!Modifier.isPublic(method.getModifiers())
                 || Modifier.isStatic(method.getModifiers())

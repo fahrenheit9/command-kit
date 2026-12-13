@@ -1,6 +1,6 @@
 # Spring Boot starter
 
-Add `ovh.fahrenheit.commandkit:command-spring-starter` to a Java 21+ Spring Boot 3.5
+Add `ovh.fahrenheit.commandkit:command-spring-starter` to a Java 21+ Spring Boot 4.2
 application. Start with the [local example](../examples/spring-bus). No annotation
 or HTTP dependency is needed. The starter includes Jakarta validation support.
 
@@ -11,7 +11,7 @@ or HTTP dependency is needed. The starter includes Jakarta validation support.
 | `commandkit.enabled` | `true` | Enable the starter's auto-configuration |
 | `commandkit.logging.enabled` | `false` | Register the execution logging interceptor |
 | `commandkit.web.enabled` | `false` | Expose the command endpoint in Spring MVC |
-| `commandkit.web.path` | `/api/commands` | Set the POST path |
+| `commandkit.web.path` | `/api/commands` | Set the POST path starting with `/` |
 | `commandkit.idempotency.policy` | `optional` with a store, otherwise `disabled` | Accept, reject or require a retry key |
 
 The starter supplies
@@ -25,13 +25,13 @@ configuration metadata for IDE completion. Use the starter or the explicit
   replaces the default UTC gateway and owns its policy.
 - The logging option registers `CommandLoggingInterceptor` unless one already exists.
   It records type and outcome at DEBUG and failures at WARN.
-- Web auto-configuration requires a servlet application with MVC and Jackson.
+- Web auto-configuration requires a servlet application with MVC and Jackson 3.
   A host decoder or matching controller takes precedence. The starter supplies
   no implicit command allowlist and no execution store.
 
 ## Expose the HTTP endpoint
 
-Add `org.springframework.boot:spring-boot-starter-web`. For the greeting service
+Add `org.springframework.boot:spring-boot-starter-webmvc`. For the greeting service
 from the [quick start](../README.md#quick-start), add this bean to your configuration.
 
 ```java
@@ -74,3 +74,15 @@ including non-HTTP use. Direct calls to `CommandBus.dispatch` bypass the gateway
 Authenticate and authorize callers before replay lookup. Scope keys to the caller
 or tenant and protect saved results. See the [web demo](../examples/spring-demo)
 and the [policy table](../README.md#idempotency-policy).
+
+## Compatibility
+
+The reactor tests Spring Boot 4.2.0 on Java 21 and 25. MVC uses Jackson 3.
+
+### Native images
+
+JVM support does not establish native-image compatibility. Handler discovery
+inspects methods at runtime, JDK proxies need their interface sets, and Jackson
+needs access to application payload and result types. Assess AOT hints against
+the host registry and exercise both dispatch and HTTP in a native executable
+before claiming support. Native images are outside the verified matrix.

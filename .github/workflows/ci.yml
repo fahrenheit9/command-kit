@@ -28,6 +28,18 @@ jobs:
         run: |
           java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo | grep -Fx 'Hello, Ada!'
           java -jar examples/spring-bus/target/spring-bus-*.jar | grep -Fx 'Hello, Ada!'
+      - name: Check the packaged MVC endpoint and replay
+        run: |
+          java -jar examples/spring-demo/target/spring-demo-*.jar --server.address=127.0.0.1 --server.port=18080 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:18080/users -o /dev/null
+          for replay in false true; do
+            curl -fsS -D "$RUNNER_TEMP/headers.txt" -o /dev/null http://127.0.0.1:18080/api/commands \
+              -H 'Content-Type: application/json' \
+              -d '{"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'
+            grep -i "^Idempotency-Replayed: $replay" "$RUNNER_TEMP/headers.txt"
+          done
       - name: Check documentation links
         run: python3 scripts/check-docs.py
       - run: python3 scripts/test_release.py

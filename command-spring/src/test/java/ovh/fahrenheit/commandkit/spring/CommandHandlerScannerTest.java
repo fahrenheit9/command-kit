@@ -2,8 +2,8 @@ package ovh.fahrenheit.commandkit.spring;
 
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
+import ovh.fahrenheit.commandkit.core.CommandHandlerNotFoundException;
 import ovh.fahrenheit.commandkit.core.Command;
-import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
 
 import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.Test;
@@ -15,8 +15,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.time.Instant;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -141,6 +139,71 @@ class CommandHandlerScannerTest {
         ))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("not initialized");
+    }
+
+    @Test
+    void rejectsLateHandlersAndPreservesTheFrozenBus() {
+        new ApplicationContextRunner().withUserConfiguration(ScannerConfiguration.class)
+                .withBean("lateHandler", SuccessfulHandler.class, SuccessfulHandler::new,
+                        definition -> definition.setLazyInit(true))
+                .run(context -> {
+                    assertThatThrownBy(() -> context.getBean("lateHandler"))
+                            .hasStackTraceContaining("eager singleton");
+                    assertThatThrownBy(() -> context.getBean(CommandBus.class).dispatch(new SampleCommand("test")))
+                            .isInstanceOf(CommandHandlerNotFoundException.class);
+                });
+    }
+
+    @Test
+    void rejectsNonSingletonHandlers() {
+        new ApplicationContextRunner().withUserConfiguration(ScannerConfiguration.class)
+                .withBean("prototype", SuccessfulHandler.class, SuccessfulHandler::new,
+                        definition -> definition.setScope("prototype"))
+                .run(context -> assertThatThrownBy(() -> context.getBean("prototype"))
+                        .hasStackTraceContaining("eager singleton"));
+    }
+
+    @Test
+    void rejectsFinalHandlersOnClassProxies() {
+        var factory = new ProxyFactory(new FinalMethodService());
+        factory.setProxyTargetClass(true);
+
+        contextWith(factory.getProxy()).run(context -> {
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("cannot advise final");
+        });
+    }
+
+    static class FinalMethodService {
+
+        @CommandHandler
+        public final void handle(VoidCommand command) {
+        }
+    }
+
+    @Test
+    void invokesGenericInterfaceThroughItsErasedJdkProxyMethod() {
+        var factory = new ProxyFactory(new GenericService());
+
+        contextWith(factory.getProxy()).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(CommandBus.class).dispatch(new SampleCommand("hello")))
+                    .isEqualTo(new SampleResult("hello"));
+        });
+    }
+
+    interface GenericApi<C extends Command<SampleResult>> {
+
+        @CommandHandler
+        SampleResult handle(C command);
+    }
+
+    static class GenericService implements GenericApi<SampleCommand> {
+
+        @Override
+        public SampleResult handle(SampleCommand command) {
+            return new SampleResult(command.content());
+        }
     }
 
     public record SampleCommand(String content) implements Command<SampleResult> {

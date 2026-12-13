@@ -34,6 +34,15 @@ class CommandTypeRegistryTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void rejectsAbstractPayloadsEvenWithCustomRouting() {
+        assertThatThrownBy(() -> new CommandTypeRegistry(Map.of("abstract", AbstractCommand.class)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    interface AbstractCommand extends Command<Void> {
+    }
+
     record Create() implements Command<String> {
     }
 

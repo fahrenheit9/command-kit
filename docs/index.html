@@ -28,7 +28,7 @@
                     <a class="button" href="#quickstart">Run the example <span aria-hidden="true">↗</span></a>
                     <a class="secondary" href="#architecture">Explore the architecture →</a>
                 </div>
-                <p class="status">Java 21+ · Spring Boot 3.5 · MIT license</p>
+                <p class="status">Java 21+ · Spring Boot 4.2 · MIT license</p>
             </div>
             <div class="code-card">
                 <div class="code-title">GreetingApplicationService.java <span>01</span></div>
@@ -96,7 +96,7 @@ java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
                 <li>Inject <code>CommandBus</code> and call <code>bus.dispatch(new Greet("Ada"))</code>. Spring invokes the final proxy. JDK proxies must expose the handler on their interface.</li>
             </ol>
             <h3>Optional MVC endpoint</h3>
-            <p>Add <code>spring-boot-starter-web</code> and a <code>CommandTypeRegistry</code> bean mapping external names to allowed commands. Set <code>commandkit.web.enabled=true</code> to expose POST /api/commands. Use <code>commandkit.web.path</code> to customize the path. See the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter">starter settings</a>.</p>
+            <p>Add <code>spring-boot-starter-webmvc</code> and a <code>CommandTypeRegistry</code> bean mapping external names to allowed commands. Set <code>commandkit.web.enabled=true</code> to expose POST /api/commands. Use <code>commandkit.web.path</code> to customize the path. See the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter">starter settings</a>.</p>
             <h3>Validation and interception</h3>
             <p>The scanner discovers ordered <code>CommandInterceptor</code> and <code>CommandValidator&lt;?&gt;</code> beans. Interceptors wrap Jakarta Bean Validation when available, then matching custom validators and the handler. Spring infers the target type of a concrete validator. Rejected commands skip the handler. Replays bypass business execution.</p>
             <h3>Strict transport decoding</h3>

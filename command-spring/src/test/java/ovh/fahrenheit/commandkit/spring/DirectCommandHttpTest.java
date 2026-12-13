@@ -1,6 +1,6 @@
 package ovh.fahrenheit.commandkit.spring;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -101,6 +101,24 @@ class DirectCommandHttpTest {
         // Exercise & Verify
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void missingHandlerReturnsAnEmptyServerError() throws Exception {
+        // Setup
+        var types = new CommandTypeRegistry(Map.of("greet", Greet.class));
+        var decoder = new CommandDecoder(new ObjectMapper(), types);
+        var gateway = new CommandGateway(CommandBus.builder().build());
+        var mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway)).build();
+
+        // Exercise & Verify
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"greet","data":{"name":"Ada"}}
+                                """))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().string(""))
+                .andExpect(header().doesNotExist("Command-Id"));
     }
 
     record Greet(String name) implements Command<Greeting> {

@@ -1,10 +1,10 @@
 package ovh.fahrenheit.commandkit.example;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -84,7 +84,7 @@ class DemoApplicationTest {
 
         // Verify
         var commandId = first.getHeader("Command-Id");
-        var userId = mapper.readTree(first.getContentAsString()).required("value").asText();
+        var userId = mapper.readTree(first.getContentAsString()).required("value").asString();
         assertThat(commandId).isNotBlank().isNotEqualTo(key);
         assertThat(userId).isNotBlank().isNotIn(key, commandId);
 
@@ -119,7 +119,7 @@ class DemoApplicationTest {
         var users = mapper.readTree(mvc.perform(get("/users")).andReturn().getResponse().getContentAsString());
 
         // Verify
-        var matches = users.valueStream().filter(user -> user.path("name").asText().equals(name)).toList();
+        var matches = users.valueStream().filter(user -> user.path("name").asString().equals(name)).toList();
         assertThat(matches).hasSize(1);
 
         // Setup
@@ -177,7 +177,7 @@ class DemoApplicationTest {
         return submit(body);
     }
 
-    private org.springframework.test.web.servlet.ResultActions submit(com.fasterxml.jackson.databind.JsonNode body) throws Exception {
+    private org.springframework.test.web.servlet.ResultActions submit(tools.jackson.databind.JsonNode body) throws Exception {
         return mvc.perform(post("/api/commands")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(body)));

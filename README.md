@@ -14,8 +14,8 @@ discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is
 | --- | --- | --- |
 | Plain Java | [command-core](command-core/README.md) | Build a bus with `CommandBus.builder()` |
 | Spring with explicit wiring | [command-spring](command-spring/README.md) | Add `@EnableCommandKit` to a configuration class |
-| Spring Boot 3.5 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
-| Spring MVC | Spring integration above plus MVC and Jackson | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
+| Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
+| Spring MVC | Spring integration above plus MVC and Jackson 3 | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
 
 For a local snapshot, run `mvn install` from the repository root. Add the dependency
 below, changing the artifact ID to match the table. For a published build, use the
@@ -154,6 +154,10 @@ Idempotency-Replayed: false
 
 `Command<Void>` and `NoResult.INSTANCE` produce HTTP 204 with the same headers
 and an empty body. A null result of another declared type remains HTTP 200.
+
+An unknown public type returns HTTP 400. If a valid, allowlisted command
+reaches dispatch without a handler, the endpoint returns HTTP 500 with an
+empty body. The default Spring scanner warns at startup for each such class.
 A replay returns the original business result, even if the underlying state has since changed.
 
 ### Idempotency policy

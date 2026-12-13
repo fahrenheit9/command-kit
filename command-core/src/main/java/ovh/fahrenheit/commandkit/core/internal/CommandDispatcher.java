@@ -2,6 +2,7 @@ package ovh.fahrenheit.commandkit.core.internal;
 
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
+import ovh.fahrenheit.commandkit.core.CommandHandlerNotFoundException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -22,7 +23,7 @@ public final class CommandDispatcher implements CommandBus {
 
         var handler = handlers.get(command.getClass());
         if (handler == null) {
-            throw new IllegalArgumentException("No handler registered for " + command.getClass().getName());
+            throw new CommandHandlerNotFoundException(command.getClass());
         }
 
         // Builder registration ties each command class to its declared result type.

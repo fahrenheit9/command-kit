@@ -22,7 +22,16 @@ Handler methods must be public instance methods of eager singleton beans, accept
 one concrete command, and return its declared result. `Command<Void>` also accepts
 a Java `void` handler. Duplicate registrations and invalid signatures fail startup.
 Dispatch uses the final Spring proxy, including transactional advice. JDK proxies
-must expose handler methods on an interface. Runtime exceptions and errors
+must expose handler methods on an interface. Generic base methods must resolve
+to a concrete command and its declared result on the target class. Class proxies
+cannot advise final handler methods. Late and prototype handlers are rejected
+when instantiated. With the default gateway and scanner, each exposed command
+class without a handler triggers one startup warning, even with multiple aliases.
+The scanner does not search the classpath for internal command classes.
+Dispatch without a handler throws `CommandHandlerNotFoundException`.
+The MVC endpoint maps this exception to an empty HTTP 500 response.
+An unknown public command type still returns HTTP 400.
+Runtime exceptions and errors
 propagate directly. Checked exceptions are wrapped with their cause.
 
 ## Validation and interception
@@ -62,7 +71,7 @@ and [validator](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/
 
 ## Spring MVC
 
-Add Spring MVC, Jackson Databind, an `ObjectMapper` bean and a registry.
+Add Spring MVC, Jackson 3 Databind, a `tools.jackson.databind.ObjectMapper` bean and a registry.
 `@EnableCommandKitWeb` also enables the bus and gateway.
 
 ```java

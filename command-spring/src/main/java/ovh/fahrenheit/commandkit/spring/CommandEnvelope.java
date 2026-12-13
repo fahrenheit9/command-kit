@@ -1,16 +1,14 @@
 package ovh.fahrenheit.commandkit.spring;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
-import java.io.IOException;
 import java.util.UUID;
 
 /** A command payload with an optional retry UUID. Omit the field for direct dispatch. */
@@ -25,12 +23,12 @@ public record CommandEnvelope(
     }
 
     /** Prevent Jackson from silently coercing a supplied empty key to an unkeyed request. */
-    static final class RetryKeyDeserializer extends JsonDeserializer<UUID> {
+    static final class RetryKeyDeserializer extends ValueDeserializer<UUID> {
 
         @Override
-        public UUID deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+        public UUID deserialize(JsonParser parser, DeserializationContext context) {
             if (parser.hasToken(JsonToken.VALUE_STRING)) {
-                var value = parser.getText();
+                var value = parser.getString();
 
                 try {
                     var uuid = UUID.fromString(value);
@@ -47,7 +45,7 @@ public record CommandEnvelope(
         }
 
         @Override
-        public UUID getNullValue(DeserializationContext context) throws JsonMappingException {
+        public UUID getNullValue(DeserializationContext context) {
             return context.reportInputMismatch(UUID.class, "Omit idempotencyId or provide a UUID");
         }
 

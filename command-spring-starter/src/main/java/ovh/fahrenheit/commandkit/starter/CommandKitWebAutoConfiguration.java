@@ -1,6 +1,6 @@
 package ovh.fahrenheit.commandkit.starter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -15,7 +15,7 @@ import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 
 /** Exposes the command endpoint only when enabled by the host. */
 @AutoConfiguration(after = CommandKitAutoConfiguration.class)
-@ConditionalOnClass(name = {"org.springframework.web.servlet.DispatcherServlet", "com.fasterxml.jackson.databind.ObjectMapper"})
+@ConditionalOnClass(name = {"org.springframework.web.servlet.DispatcherServlet", "tools.jackson.databind.ObjectMapper"})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnBean(CommandKitAutoConfiguration.class)
 @ConditionalOnProperty(prefix = "commandkit.web", name = "enabled", havingValue = "true")
