@@ -4,6 +4,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import ovh.fahrenheit.commandkit.core.Command;
 
+import java.lang.reflect.Modifier;
+import java.util.Collection;
 import java.util.Map;
 
 /**
@@ -18,12 +20,17 @@ public final class CommandTypeRegistry {
 
     public CommandTypeRegistry(Map<String, Class<? extends Command<?>>> commandTypes) {
         for (var entry : commandTypes.entrySet()) {
-            if (entry.getKey().isBlank() || !Command.class.isAssignableFrom(entry.getValue())) {
+            if (entry.getKey().isBlank() || !Command.class.isAssignableFrom(entry.getValue())
+                    || Modifier.isAbstract(entry.getValue().getModifiers())) {
                 throw new IllegalArgumentException("Invalid command type registration: " + entry.getKey());
             }
         }
 
         this.commandTypes = Map.copyOf(commandTypes);
+    }
+
+    Collection<Class<? extends Command<?>>> commandClasses() {
+        return commandTypes.values();
     }
 
     public Class<? extends Command<?>> resolve(String type) {

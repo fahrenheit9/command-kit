@@ -1,19 +1,20 @@
 package ovh.fahrenheit.commandkit.spring;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.cfg.CoercionAction;
-import com.fasterxml.jackson.databind.cfg.CoercionInputShape;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.type.LogicalType;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.cfg.CoercionInputShape;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.type.LogicalType;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.IdempotencyKey;
-
-import java.io.IOException;
 
 /**
  * Decodes registered JSON command types and prepares canonical payloads for replay comparison.
@@ -29,13 +30,23 @@ public class CommandDecoder {
     private final CommandTypeRegistry registry;
 
     public CommandDecoder(ObjectMapper mapper, CommandTypeRegistry registry) {
-        this.mapper = mapper.copy();
+        this.mapper = mapper.rebuild()
+                .withCoercionConfig(LogicalType.Textual, config -> config
+                        .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+                        .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+                        .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
+                .withCoercionConfig(LogicalType.Enum, config ->
+                        config.setCoercion(CoercionInputShape.Integer, CoercionAction.Fail))
+                .build();
         this.registry = registry;
+    }
 
-        this.mapper.coercionConfigFor(LogicalType.Textual)
-                .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
-                .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
-                .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail);
+    // A host gateway or bus can route commands without local handler metadata.
+    @Autowired(required = false)
+    void checkMappings(CommandGatewayConfiguration defaults, CommandBus bus) {
+        if (bus instanceof CommandHandlerScanner scanner) {
+            scanner.checkExposedCommands(registry.commandClasses());
+        }
     }
 
     /** Canonicalizes the decoded payload only when a retry key is present. */
@@ -59,7 +70,7 @@ public class CommandDecoder {
 
             return new CommandSubmission<>(command, envelope.type(), new IdempotencyKey(envelope.idempotencyId()),
                     mapper.writeValueAsString(canonical));
-        } catch (IOException | IllegalArgumentException exception) {
+        } catch (JacksonException | IllegalArgumentException exception) {
             throw badRequest("Invalid command data");
         }
     }
@@ -75,15 +86,14 @@ public class CommandDecoder {
             throw badRequest("Command data must be a JSON object");
         }
 
-        try (var parser = object.traverse(mapper)) {
+        try {
             return mapper.readerFor(commandClass)
                     .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                     .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                     .with(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
                     .with(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
-                    .with(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS)
-                    .readValue(parser);
-        } catch (IOException | IllegalArgumentException exception) {
+                    .readValue(object);
+        } catch (JacksonException | IllegalArgumentException exception) {
             throw badRequest("Invalid command data");
         }
     }
@@ -92,9 +102,7 @@ public class CommandDecoder {
         if (node.isObject()) {
             var canonical = mapper.createObjectNode();
 
-            var names = new java.util.ArrayList<String>();
-
-            node.fieldNames().forEachRemaining(names::add);
+            var names = new java.util.ArrayList<>(node.propertyNames());
             java.util.Collections.sort(names);
             names.forEach(name -> canonical.set(name, canonicalPayload(node.get(name))));
 

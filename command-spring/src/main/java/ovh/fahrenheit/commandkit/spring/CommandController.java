@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.core.CommandHandlerNotFoundException;
 import ovh.fahrenheit.commandkit.core.IdempotencyConflictException;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicyException;
 import ovh.fahrenheit.commandkit.core.NoResult;
@@ -43,6 +44,11 @@ public final class CommandController {
                 .header("Command-Id", execution.receipt().commandId().value().toString())
                 .header("Idempotency-Replayed", Boolean.toString(execution.replayed()))
                 .body(status == HttpStatus.NO_CONTENT ? null : result);
+    }
+
+    @ExceptionHandler(CommandHandlerNotFoundException.class)
+    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
+    public void missingCommandHandler() {
     }
 
     @ExceptionHandler(IdempotencyPolicyException.class)

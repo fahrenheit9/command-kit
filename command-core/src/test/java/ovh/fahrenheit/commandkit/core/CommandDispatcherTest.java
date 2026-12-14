@@ -40,7 +40,8 @@ class CommandDispatcherTest {
 
         // Exercise & Verify
         assertThatThrownBy(() -> empty.dispatch(new ExampleCommand("Hello")))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(CommandHandlerNotFoundException.class)
+                .hasMessage("No handler found for command " + ExampleCommand.class.getName());
         assertThat(builder.build().dispatch(new ExampleCommand("Hello"))).isEqualTo("Hello");
     }
 

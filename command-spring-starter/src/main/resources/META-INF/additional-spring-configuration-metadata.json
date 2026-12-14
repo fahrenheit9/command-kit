@@ -1,0 +1,25 @@
+{
+  "properties": [
+    {
+      "name": "commandkit.idempotency.policy",
+      "type": "ovh.fahrenheit.commandkit.core.IdempotencyPolicy",
+      "description": "Defaults to optional with a store or disabled without one."
+    }
+  ],
+  "hints": [
+    {
+      "name": "commandkit.idempotency.policy",
+      "values": [
+        {
+          "value": "disabled"
+        },
+        {
+          "value": "optional"
+        },
+        {
+          "value": "required"
+        }
+      ]
+    }
+  ]
+}

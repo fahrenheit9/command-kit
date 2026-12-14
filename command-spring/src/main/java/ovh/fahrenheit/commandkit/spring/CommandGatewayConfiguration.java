@@ -24,7 +24,14 @@ public final class CommandGatewayConfiguration {
             return new CommandGateway(commands, store, Clock.systemUTC());
         }
 
-        return new CommandGateway(commands, store, Clock.systemUTC(),
-                IdempotencyPolicy.valueOf(policy.strip().toUpperCase(Locale.ROOT)));
+        IdempotencyPolicy configured;
+        try {
+            configured = IdempotencyPolicy.valueOf(policy.strip().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "commandkit.idempotency.policy must be disabled, optional or required");
+        }
+
+        return new CommandGateway(commands, store, Clock.systemUTC(), configured);
     }
 }

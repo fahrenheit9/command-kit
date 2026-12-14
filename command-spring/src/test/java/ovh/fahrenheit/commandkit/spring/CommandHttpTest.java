@@ -1,6 +1,6 @@
 package ovh.fahrenheit.commandkit.spring;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,7 +33,8 @@ class CommandHttpTest {
     void setup() {
         gateway = mock(CommandGateway.class);
 
-        var decoder = new CommandDecoder(new ObjectMapper(), new CommandTypeRegistry(Map.of("Example", Example.class)));
+        var decoder = new CommandDecoder(new ObjectMapper(), new CommandTypeRegistry(Map.of(
+                "Example", Example.class, "Change", Change.class)));
 
         mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway)).build();
     }
@@ -129,6 +130,22 @@ class CommandHttpTest {
         // Exercise & Verify
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", "{\"content\":\"Hello\"}")))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void rejectsNumericEnumValues() throws Exception {
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope("Change", "{\"mode\":0}")))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(gateway);
+    }
+
+    enum Mode {
+        ENABLED, DISABLED
+    }
+
+    record Change(Mode mode) implements Command<Void> {
     }
 
     public record Example(String content) implements Command<String> {
