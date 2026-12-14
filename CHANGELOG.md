@@ -2,6 +2,8 @@
 
 ## Unreleased — 0.2.0
 
+- Support one optional `CommandMetadataProvider` to capture host attributes
+  once per root command before retry lookup, including on replay.
 - Propagate immutable host-defined attributes through synchronous dispatch,
   nested calls and store lookup.
 - Accept and return a correlation UUID on MVC success while preserving original

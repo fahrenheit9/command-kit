@@ -18,5 +18,6 @@ decision can precede its implementation.
 | [0006](0006-optional-spring-boot.md) | Make Spring Boot configuration optional | Modular bus and Boot starter |
 | [0007](0007-spring-handler-discovery.md) | Discover Spring handlers on target classes and invoke through proxies | Spring proxy and discovery checks |
 | [0008](0008-host-defined-idempotency-scope.md) | Keep command context generic and let the host define idempotency scope | Command context and idempotency scope |
+| [0009](0009-single-command-metadata-provider.md) | Use one optional metadata provider per root command | Automatic host attributes |
 
-All eight decisions are accepted.
+All listed decisions are accepted.

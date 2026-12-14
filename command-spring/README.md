@@ -111,6 +111,10 @@ takes precedence. The controller leaves attributes empty by default, even
 for authenticated requests. It never copies the request principal or
 arbitrary headers into metadata.
 
+Both `@EnableCommandKit` and `@EnableCommandKitWeb` support one optional
+[`CommandMetadataProvider` bean](../command-spring-starter/README.md#provide-command-metadata).
+It supplies fresh attributes for each root, including non-HTTP commands.
+
 Hosts can wrap the synchronous entry point with
 [`CommandContext.withMetadata`](../command-core/README.md#supply-trusted-metadata)
 to share application-defined attributes. Authorization and retry isolation

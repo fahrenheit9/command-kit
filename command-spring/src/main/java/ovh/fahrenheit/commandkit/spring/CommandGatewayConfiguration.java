@@ -6,6 +6,7 @@ import org.springframework.core.env.Environment;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
 import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
 
@@ -17,7 +18,8 @@ public final class CommandGatewayConfiguration {
 
     @Bean
     CommandGateway commandGateway(CommandBus commands, ObjectProvider<CommandExecutionStore> stores,
-                                  ObjectProvider<IdempotencyScopeResolver> resolvers, Environment environment) {
+                                  ObjectProvider<IdempotencyScopeResolver> resolvers,
+                                  ObjectProvider<CommandMetadataProvider> metadata, Environment environment) {
         var store = stores.getIfAvailable();
         var policy = environment.getProperty("commandkit.idempotency.policy");
 
@@ -25,7 +27,8 @@ public final class CommandGatewayConfiguration {
                 ? (store == null ? IdempotencyPolicy.DISABLED : IdempotencyPolicy.OPTIONAL)
                 : parsePolicy(policy);
 
-        return new CommandGateway(commands, store, Clock.systemUTC(), configured, resolvers.getIfAvailable());
+        return new CommandGateway(commands, store, Clock.systemUTC(), configured, resolvers.getIfAvailable(),
+                metadata.getIfAvailable());
     }
 
     ////////////////////

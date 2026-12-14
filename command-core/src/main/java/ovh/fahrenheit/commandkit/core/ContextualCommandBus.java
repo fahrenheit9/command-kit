@@ -9,7 +9,16 @@ public abstract class ContextualCommandBus implements CommandBus {
 
     @Override
     public <R> R dispatch(Command<R> command) {
-        return CommandContext.dispatch(command, () -> dispatchInContext(command));
+        return CommandContext.dispatch(command, metadataProvider(), () -> dispatchInContext(command));
+    }
+
+    /** Optional host provider used when this bus starts a root command. */
+    protected CommandMetadataProvider metadataProvider() {
+        return null;
+    }
+
+    static CommandMetadataProvider providerOf(CommandBus bus) {
+        return bus instanceof ContextualCommandBus contextual ? contextual.metadataProvider() : null;
     }
 
     /** Invoked with the attempt already bound to the calling thread. */

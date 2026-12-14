@@ -19,6 +19,7 @@ import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandChain;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.core.CommandInterceptor;
+import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
 import ovh.fahrenheit.commandkit.core.CommandPipeline;
 import ovh.fahrenheit.commandkit.core.CommandValidator;
 import ovh.fahrenheit.commandkit.core.ContextualCommandBus;
@@ -52,6 +53,8 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
     private ConfigurableListableBeanFactory beanFactory;
 
     private volatile CommandBus dispatcher;
+
+    private volatile CommandMetadataProvider metadataProvider;
 
     @Override
     public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
@@ -131,9 +134,15 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
         beanFactory.getBeanProvider(CommandValidator.class).orderedStream()
                 .forEach(validator -> validators.add(bindValidator((CommandValidator<?>) validator)));
 
+        metadataProvider = beanFactory.getBeanProvider(CommandMetadataProvider.class).getIfAvailable();
         dispatcher = new CommandPipeline(builder.build(), interceptors, validators);
         log.info("Command handler registry initialized with {} handlers", discoveredHandlers.size());
         discoveredHandlers.clear();
+    }
+
+    @Override
+    protected CommandMetadataProvider metadataProvider() {
+        return metadataProvider;
     }
 
     @Override

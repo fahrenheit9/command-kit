@@ -75,6 +75,39 @@ Authenticate and authorize callers before replay lookup. Scope keys to the calle
 or tenant and protect saved results. See the [web demo](../examples/spring-demo)
 and the [policy table](../README.md#idempotency-policy).
 
+## Provide command metadata
+
+Declare one optional bean to combine infrastructure details and current
+user information. In this example, `CurrentUser` is a host service whose
+`id()` returns an `Optional<String>` based on authenticated server state.
+It returns an empty value for anonymous or scheduled work.
+
+```java
+@Bean
+CommandMetadataProvider commandMetadataProvider(
+        @Value("${HOSTNAME:unknown}") String hostname, CurrentUser user) {
+
+    return () -> {
+        var attributes = new HashMap<String, String>();
+        attributes.put("hostname", hostname);
+        user.id().ifPresent(id -> attributes.put("userId", id));
+
+        return attributes;
+    };
+}
+```
+
+Keep the bean stateless. Read the user inside the lambda and create a fresh
+map on each call. The default bus and gateway invoke it once per root command,
+including new submissions served by replay. Nested commands inherit the same
+snapshot. A scheduled command needs no HTTP request.
+
+The provider preserves `Correlation-Id`. Avoid reusing keys supplied through
+`CommandContext.withMetadata`. Duplicate names or a provider failure stop the
+command before lookup. Adding `userId` does not automatically isolate retries.
+See [ADR 0009](../docs/adr/0009-single-command-metadata-provider.md) for the
+single-provider decision.
+
 ## Isolate retry keys
 
 Retry keys are global by default. For workspace isolation, register a

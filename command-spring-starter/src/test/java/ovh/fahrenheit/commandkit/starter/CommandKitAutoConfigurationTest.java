@@ -15,6 +15,7 @@ import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
 import ovh.fahrenheit.commandkit.core.IdempotencyScope;
 import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
 import ovh.fahrenheit.commandkit.spring.CommandController;
@@ -41,6 +42,20 @@ class CommandKitAutoConfigurationTest {
 
     private final WebApplicationContextRunner web = mvc
             .withBean(CommandTypeRegistry.class, () -> new CommandTypeRegistry(Map.of()));
+
+    @Test
+    void ambiguousMetadataProvidersFailStartup() {
+        // Arrange
+        var context = local.withBean("first", CommandMetadataProvider.class, () -> Map::of)
+                .withBean("second", CommandMetadataProvider.class, () -> Map::of);
+
+        // Act
+        context.run(application -> {
+            // Assert
+            assertThat(application).hasFailed();
+            assertThat(application.getStartupFailure()).hasStackTraceContaining("CommandMetadataProvider");
+        });
+    }
 
     @Test
     void startsWithoutWebOrJackson() {

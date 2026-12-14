@@ -78,10 +78,10 @@ public record CommandContext(CommandId commandId, CommandId causationId, Command
         }
     }
 
-    static <R> R dispatch(Command<R> command, Supplier<R> action) {
+    static <R> R dispatch(Command<R> command, CommandMetadataProvider provider, Supplier<R> action) {
         var attempt = CURRENT.get();
         if (attempt == null || command == null || attempt.forwarded != command) {
-            return execute(context -> action.get());
+            return execute(provider, context -> action.get());
         }
 
         // Hide the handoff during nested dispatch, then restore it for a possible proxy retry.
@@ -93,12 +93,13 @@ public record CommandContext(CommandId commandId, CommandId causationId, Command
         }
     }
 
-    static <T> T execute(Function<CommandContext, T> action) {
+    static <T> T execute(CommandMetadataProvider provider, Function<CommandContext, T> action) {
         var parent = CURRENT.get();
-        var metadata = parent == null ? OPERATION.get() : parent.context.metadata();
+        var metadata = parent == null
+                ? CommandMetadata.forRoot(OPERATION.get(), provider)
+                : parent.context.metadata();
 
-        var context = new CommandContext(CommandId.random(), parent == null ? null : parent.context.commandId(),
-                metadata == null ? new CommandMetadata() : metadata);
+        var context = new CommandContext(CommandId.random(), parent == null ? null : parent.context.commandId(), metadata);
 
         CURRENT.set(new Attempt(context));
         try {

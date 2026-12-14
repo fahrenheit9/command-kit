@@ -102,6 +102,7 @@ var operation = context.correlationId();
 var attempt = context.commandId();
 var parent = context.causationId();</code></pre>
             <p>See the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-core#command-context">core guide</a> for host metadata and the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring">Spring guide</a> for proxy and handler requirements.</p>
+            <p>Register one optional <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter#provide-command-metadata"><code>CommandMetadataProvider</code> bean</a> to attach the pod name or current user. Each root command gets a fresh snapshot before replay lookup. Read it with <code>context.metadata().attributes()</code>. Child commands inherit the snapshot.</p>
             <h3>Optional MVC endpoint</h3>
             <p>Add <code>spring-boot-starter-webmvc</code> and a <code>CommandTypeRegistry</code> bean mapping external names to allowed commands. Set <code>commandkit.web.enabled=true</code> to expose POST /api/commands. Use <code>commandkit.web.path</code> to customize the path. See the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter">starter settings</a>.</p>
             <h3>Validation and interception</h3>

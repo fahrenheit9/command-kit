@@ -17,6 +17,8 @@ public class CommandGateway {
 
     private final IdempotencyScopeResolver scopeResolver;
 
+    private final CommandMetadataProvider metadataProvider;
+
     public CommandGateway(CommandBus commands) {
         this(commands, null, Clock.systemUTC());
     }
@@ -32,6 +34,14 @@ public class CommandGateway {
     /** A non-null resolver requires a store that explicitly supports scoped keys. */
     public CommandGateway(CommandBus commands, CommandExecutionStore executions, Clock clock,
                           IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver) {
+        this(commands, executions, clock, policy, scopeResolver, null);
+    }
+
+    /** An explicit provider takes precedence over the bus provider for gateway calls. */
+    public CommandGateway(CommandBus commands, CommandExecutionStore executions, Clock clock,
+                          IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver,
+                          CommandMetadataProvider metadataProvider) {
+        this.metadataProvider = metadataProvider;
         this.commands = Objects.requireNonNull(commands, "Command bus is required");
         this.clock = Objects.requireNonNull(clock, "Clock is required");
         this.policy = Objects.requireNonNull(policy, "Idempotency policy is required");
@@ -48,7 +58,9 @@ public class CommandGateway {
     }
 
     public <R> CommandExecution<R> execute(CommandSubmission<R> submission) {
-        return CommandContext.execute(context -> executeInContext(submission, context));
+        var provider = metadataProvider == null ? ContextualCommandBus.providerOf(commands) : metadataProvider;
+
+        return CommandContext.execute(provider, context -> executeInContext(submission, context));
     }
 
     ////////////////////

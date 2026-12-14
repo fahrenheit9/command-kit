@@ -131,6 +131,9 @@ A handler, validator, interceptor or execution store can read
 `CommandContext.current()` during a synchronous call. The payload and handler
 signature stay unchanged. Each nested command gets its own server ID, shares
 the operation's correlation UUID and records the immediate parent's command ID.
+To attach the current pod or authenticated user, register one optional
+[`CommandMetadataProvider` bean](command-spring-starter/README.md#provide-command-metadata).
+It runs once per root command, including replay attempts.
 See [context and trusted metadata](command-core/README.md#command-context)
 for host integration, replay semantics and thread boundaries.
 

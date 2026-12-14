@@ -19,8 +19,16 @@ public final class CommandPipeline extends ContextualCommandBus {
 
     private final List<CommandValidator<?>> validators;
 
+    private final CommandMetadataProvider metadataProvider;
+
     public CommandPipeline(CommandBus commands, List<CommandInterceptor> interceptors,
                            List<CommandValidator<?>> validators) {
+        this(commands, interceptors, validators, ContextualCommandBus.providerOf(commands));
+    }
+
+    CommandPipeline(CommandBus commands, List<CommandInterceptor> interceptors,
+                    List<CommandValidator<?>> validators, CommandMetadataProvider metadataProvider) {
+        this.metadataProvider = metadataProvider;
         this.commands = Objects.requireNonNull(commands, "Command bus is required");
         this.interceptors = List.copyOf(interceptors);
         this.validators = List.copyOf(validators);
@@ -30,6 +38,11 @@ public final class CommandPipeline extends ContextualCommandBus {
                 throw new IllegalArgumentException("Bind the validator with CommandValidator.forType");
             }
         }
+    }
+
+    @Override
+    protected CommandMetadataProvider metadataProvider() {
+        return metadataProvider;
     }
 
     @Override

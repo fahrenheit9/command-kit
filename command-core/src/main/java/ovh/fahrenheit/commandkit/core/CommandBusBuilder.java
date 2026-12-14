@@ -17,6 +17,8 @@ public final class CommandBusBuilder {
 
     private final List<CommandValidator<?>> validators = new ArrayList<>();
 
+    private CommandMetadataProvider metadataProvider;
+
     CommandBusBuilder() {
     }
 
@@ -48,7 +50,17 @@ public final class CommandBusBuilder {
         return this;
     }
 
+    /** Configures one provider shared by direct dispatch and gateways using this bus. */
+    public CommandBusBuilder metadataProvider(CommandMetadataProvider provider) {
+        if (metadataProvider != null) {
+            throw new IllegalStateException("Only one command metadata provider is supported");
+        }
+
+        metadataProvider = Objects.requireNonNull(provider, "Metadata provider is required");
+        return this;
+    }
+
     public CommandBus build() {
-        return new CommandPipeline(handlers.build(), interceptors, validators);
+        return new CommandPipeline(handlers.build(), interceptors, validators, metadataProvider);
     }
 }

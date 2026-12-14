@@ -6,12 +6,14 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandContext;
+import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -20,6 +22,24 @@ class EnableCommandKitTest {
 
     private final ApplicationContextRunner context = new ApplicationContextRunner()
             .withBean(GreetingApplicationService.class);
+
+    @Test
+    void localDispatchUsesOneProviderWithoutWebConfiguration() {
+        // Arrange
+        var calls = new AtomicInteger();
+        context.withUserConfiguration(Local.class)
+                .withBean(CommandMetadataProvider.class, () -> () -> Map.of("pod", "pod-" + calls.incrementAndGet()))
+                .run(application -> {
+                    var bus = application.getBean(CommandBus.class);
+
+                    // Act
+                    var result = bus.dispatch(new Inspect());
+
+                    // Assert
+                    assertThat(result.metadata().attributes()).containsEntry("pod", "pod-1");
+                    assertThat(calls).hasValue(1);
+                });
+    }
 
     @Test
     void localBusDispatchesWithoutHttpBeans() {

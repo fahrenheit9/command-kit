@@ -15,7 +15,8 @@ the user ID with HTTP 200. Rename and delete return HTTP 204. Use `GET /users` t
 
 The anonymous demo uses a global namespace. The same store supports isolated
 keys when the host configures a resolver. [ScopedReplayTest](src/test/java/ovh/fahrenheit/commandkit/example/ScopedReplayTest.java)
-shows how a host bean can use the server principal to isolate retries
+shows how a host metadata provider reads the current server principal.
+A separate scope resolver uses the resulting attribute to isolate retries
 when two users supply the same UUID.
 
 The store reserves the scope and key before invoking the handler. A nested

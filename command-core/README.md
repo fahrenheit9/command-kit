@@ -80,6 +80,29 @@ Passing through a pipeline layer keeps the same attempt. Each child inherits
 the operation metadata. Supply retry keys explicitly on individual
 submissions. A parent key never becomes a child key.
 
+### Provide attributes automatically
+
+Configure one provider on the bus builder. The same provider applies to
+direct dispatch and to a gateway constructed with this bus.
+
+```java
+var bus = CommandBus.builder()
+        .metadataProvider(() -> Map.of("pod", System.getenv().getOrDefault("HOSTNAME", "unknown")))
+        .register(Greet.class, command -> "Hello, " + command.name() + "!")
+        .build();
+```
+
+Read attributes through `CommandContext.current().orElseThrow().metadata().attributes()`.
+Each root gets a fresh immutable snapshot before scope resolution and storage.
+Children inherit it. A replay sees current attributes and the original receipt.
+A provider must return a non-null map. Exceptions propagate before dispatch.
+Read host state directly inside the provider to avoid recursively starting
+another command.
+
+For a custom bus or proxy, the six-argument gateway constructor accepts a
+provider as its last argument. An explicit provider takes precedence for
+gateway submissions. A custom bus owns its standalone dispatch behavior.
+
 ### Supply trusted metadata
 
 Use `CommandContext.withMetadata` to share host-defined attributes across
@@ -95,7 +118,9 @@ The constructor copies the map and rejects nulls, blank keys or values and
 control characters. Keep unverified client data out of host attributes.
 Correlation IDs are for tracing only.
 
-The callback can issue multiple root commands with the same metadata.
+The callback can issue multiple roots with the same explicit metadata.
+Each root adds a fresh provider snapshot. Duplicate keys between the two
+maps raise `IllegalArgumentException`. The original map stays unchanged.
 `currentMetadata()` is available throughout the callback, while `current()`
 is empty between commands. Replacing an active scope raises
 `IllegalStateException`. Each synchronous call restores the previous context

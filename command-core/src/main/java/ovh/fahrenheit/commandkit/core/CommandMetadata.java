@@ -1,5 +1,6 @@
 package ovh.fahrenheit.commandkit.core;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -27,6 +28,26 @@ public record CommandMetadata(UUID correlationId, Map<String, String> attributes
     /** Starts an operation with empty attributes. */
     public CommandMetadata() {
         this(null, Map.of());
+    }
+
+    static CommandMetadata forRoot(CommandMetadata explicit, CommandMetadataProvider provider) {
+        if (provider == null) {
+            return explicit == null ? new CommandMetadata() : explicit;
+        }
+
+        var supplied = Objects.requireNonNull(provider.provide(), "Metadata provider must return a map");
+        if (explicit == null || explicit.attributes().isEmpty()) {
+            return new CommandMetadata(explicit == null ? null : explicit.correlationId(), supplied);
+        }
+
+        var merged = new HashMap<>(explicit.attributes());
+        supplied.forEach((key, value) -> {
+            if (merged.putIfAbsent(key, value) != null) {
+                throw new IllegalArgumentException("Duplicate command metadata attribute");
+            }
+        });
+
+        return new CommandMetadata(explicit.correlationId(), merged);
     }
 
     @Override
