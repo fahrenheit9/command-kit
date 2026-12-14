@@ -5,6 +5,11 @@ on:
     branches: [main, 'maintenance/*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_snapshot:
+        description: Publish the verified snapshot from main
+        type: boolean
+        default: false
   workflow_call:
 
 permissions:
@@ -45,3 +50,50 @@ jobs:
       - name: Check documentation links
         run: python3 scripts/check-docs.py
       - run: python3 scripts/test_release.py
+
+  snapshot:
+    name: Publish Maven snapshot
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_snapshot))
+    runs-on: ubuntu-latest
+    environment: maven-snapshots
+    concurrency:
+      group: maven-snapshots-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          server-id: central
+          server-username: MAVEN_CENTRAL_USERNAME
+          server-password: MAVEN_CENTRAL_PASSWORD
+      - name: Check the version and current main commit
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import xml.etree.ElementTree as ET; print(ET.parse("pom.xml").findtext("{*}version"))')
+          if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT$ ]]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            if [[ "$head" == "$GITHUB_SHA" ]]; then
+              echo "version=$version" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "Skipping publication because this is not the current main snapshot." >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy parent and library modules to Central Portal Snapshots
+        if: steps.candidate.outputs.version != ''
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+        run: |
+          mvn -B -ntp -pl command-core,command-spring,command-spring-starter -am clean deploy \
+            -DdeployAtEnd=true \
+            -DaltSnapshotDeploymentRepository=central::https://central.sonatype.com/repository/maven-snapshots/
+          echo "Published $VERSION from $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"

@@ -10,28 +10,31 @@ import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
-import org.springframework.core.MethodIntrospector;
 import org.springframework.core.ResolvableType;
-import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.util.ClassUtils;
 import org.springframework.util.ReflectionUtils;
 import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandChain;
-import ovh.fahrenheit.commandkit.core.CommandHandler;
+import ovh.fahrenheit.commandkit.core.CommandHandlerNotFoundException;
 import ovh.fahrenheit.commandkit.core.CommandInterceptor;
 import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
 import ovh.fahrenheit.commandkit.core.CommandPipeline;
 import ovh.fahrenheit.commandkit.core.CommandValidator;
 import ovh.fahrenheit.commandkit.core.ContextualCommandBus;
 import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
+import ovh.fahrenheit.commandkit.spring.internal.CommandMethods;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -46,6 +49,10 @@ import java.util.Set;
 public class CommandHandlerScanner extends ContextualCommandBus implements BeanPostProcessor,
         BeanFactoryAware, SmartInitializingSingleton {
 
+    private static final CommandAuthorizer PUBLIC = command -> {
+        // Unannotated handlers inherit the application's entry point policy.
+    };
+
     private final List<HandlerMethod> discoveredHandlers = new ArrayList<>();
 
     private final Set<Class<?>> unmatchedCommands = new HashSet<>();
@@ -53,6 +60,8 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
     private ConfigurableListableBeanFactory beanFactory;
 
     private volatile CommandBus dispatcher;
+
+    private volatile CommandAuthorizer authorizer;
 
     private volatile CommandMetadataProvider metadataProvider;
 
@@ -68,11 +77,7 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
         var targetClass = AopProxyUtils.ultimateTargetClass(bean);
-        var methods = MethodIntrospector.selectMethods(
-                targetClass,
-                (ReflectionUtils.MethodFilter) method ->
-                        AnnotatedElementUtils.findMergedAnnotation(method, CommandHandler.class) != null
-        );
+        var methods = CommandMethods.declaredHandlers(targetClass, beanName);
 
         if (methods.isEmpty()) {
             return bean;
@@ -84,7 +89,7 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
         }
 
         for (var method : methods) {
-            var commandClass = validate(beanName, method, targetClass);
+            var commandClass = validate(beanName, method);
             discoveredHandlers.add(new HandlerMethod(beanName, method, commandClass));
         }
 
@@ -98,6 +103,7 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
     @Override
     public void afterSingletonsInstantiated() {
         var builder = CommandDispatcher.builder();
+        var rules = new HashMap<Class<?>, CommandAuthorizer>();
 
         // Resolve the final beans here so invocation always goes through their Spring proxies.
         for (var handler : discoveredHandlers) {
@@ -113,6 +119,17 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
             ReflectionUtils.makeAccessible(method);
             register(builder, handler.commandClass(), bean, method);
             unmatchedCommands.remove(handler.commandClass());
+
+            var annotation = handler.method().getDeclaredAnnotation(CommandAuthorize.class);
+            if (annotation == null) {
+                rules.put(handler.commandClass(), PUBLIC);
+            } else {
+                if (!securityAvailable(beanFactory.getBeanClassLoader())) {
+                    throw new BeanCreationException(handler.beanName(), "@CommandAuthorize requires spring-security-core");
+                }
+
+                rules.put(handler.commandClass(), SpringCommandSecurity.compile(annotation.value(), beanFactory));
+            }
         }
 
         for (var commandClass : unmatchedCommands) {
@@ -135,9 +152,23 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
                 .forEach(validator -> validators.add(bindValidator((CommandValidator<?>) validator)));
 
         metadataProvider = beanFactory.getBeanProvider(CommandMetadataProvider.class).getIfAvailable();
+        authorizer = accessPolicy(Map.copyOf(rules));
         dispatcher = new CommandPipeline(builder.build(), interceptors, validators);
         log.info("Command handler registry initialized with {} handlers", discoveredHandlers.size());
         discoveredHandlers.clear();
+    }
+
+    @Override
+    public CommandAuthorizer authorizer() {
+        if (dispatcher == null) {
+            throw new IllegalStateException("Command handlers are not initialized yet");
+        }
+
+        return authorizer;
+    }
+
+    static boolean securityAvailable(ClassLoader loader) {
+        return ClassUtils.isPresent("org.springframework.security.core.context.SecurityContextHolder", loader);
     }
 
     @Override
@@ -159,6 +190,19 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
     ////////////////////
     // HELPER METHODS
     ////////////////////
+
+    private CommandAuthorizer accessPolicy(Map<Class<?>, CommandAuthorizer> rules) {
+        return command -> {
+            var rule = rules.get(command.getClass());
+
+            if (rule == null) {
+                // A removed handler must not silently turn its old private results public.
+                throw new CommandHandlerNotFoundException(command.getClass());
+            }
+
+            rule.authorize(command);
+        };
+    }
 
     private Method invocableMethod(Method method, Object bean) {
         if (AopUtils.isJdkDynamicProxy(bean)) {
@@ -194,9 +238,9 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
         return CommandValidator.forType((Class<C>) type, validator);
     }
 
-    private Class<?> validate(String beanName, Method method, Class<?> targetClass) {
+    private Class<?> validate(String beanName, Method method) {
         var commandClass = method.getParameterCount() == 1
-                ? ResolvableType.forMethodParameter(method, 0, targetClass).resolve()
+                ? method.getParameterTypes()[0]
                 : null;
 
         if (commandClass == null || !Command.class.isAssignableFrom(commandClass)) {
@@ -206,7 +250,7 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
         }
 
         var resultType = ResolvableType.forClass(commandClass).as(Command.class).getGeneric();
-        var returnType = ResolvableType.forMethodReturnType(method, targetClass);
+        var returnType = ResolvableType.forMethodReturnType(method);
         boolean matchingReturnType = (resultType.resolve() == returnType.resolve()
                 && resultType.isAssignableFrom(returnType) && returnType.isAssignableFrom(resultType))
                 || (resultType.resolve() == Void.class && method.getReturnType() == void.class);

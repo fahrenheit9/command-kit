@@ -21,6 +21,21 @@ to the verified `ovh.fahrenheit` namespace in Central Portal.
 9. In Settings → Pages, select GitHub Actions as the source. Run Documentation manually
    for the first deployment. The static site needs no paid hosting or custom domain.
 
+## Snapshot publishing
+
+1. Enable snapshot publishing for the verified namespace in the
+   [Central Portal namespace settings](https://central.sonatype.org/publish/publish-portal-snapshots/).
+2. Create a GitHub environment named `maven-snapshots`. Allow deployments from
+   the `main` branch only. Add Central token secrets `MAVEN_CENTRAL_USERNAME`
+   and `MAVEN_CENTRAL_PASSWORD`. Keep signing keys in the tag-only release environment.
+3. On a push to `main`, Verify runs the Java matrix before deploying the parent and
+   three libraries. The job skips stale commits and stable versions. The release
+   workflow explicitly dispatches Verify after advancing `main` to the next snapshot.
+4. To retry, run Verify on `main` with **Publish the verified snapshot from main**
+   checked. Inspect the deployment summary and the
+   [starter metadata](https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/commandkit/command-spring-starter/maven-metadata.xml).
+   Snapshots are mutable and expire. See the [consumer configuration](README.md#development-snapshots).
+
 ## Version policy
 
 Use stable tags `vMAJOR.MINOR.PATCH`. Develop on `main`. Keep one branch per

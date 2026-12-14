@@ -84,6 +84,13 @@ class CommandProxyTest {
                         // Assert
                         verifyNoInteractions(manager);
 
+                        // Act & Assert
+                        assertThatThrownBy(() -> bus.dispatch(new Cancel()))
+                                .isInstanceOf(CommandAccessDeniedException.class);
+
+                        // Assert
+                        verifyNoInteractions(manager);
+
                         // Arrange
                         authenticate("WRITE");
 
@@ -261,36 +268,27 @@ class CommandProxyTest {
 
     interface Messages<C extends Command<R>, R> {
 
-        @CommandHandler
-        @PreAuthorize("hasAuthority('WRITE')")
-        @Transactional
         R send(C command);
 
-        @CommandHandler
-        @Transactional
         void cancel(Cancel command);
     }
 
-    static abstract class BaseService<C extends Command<R>, R> implements Messages<C, R> {
+    static class MessageApplicationService implements Messages<Send, String> {
 
         @Override
-        public R send(C command) {
-            return result(command);
+        @CommandHandler
+        @PreAuthorize("hasAuthority('WRITE')")
+        @Transactional
+        public String send(Send command) {
+            return command.message();
         }
 
-        abstract R result(C command);
-
         @Override
+        @CommandHandler
+        @CommandAuthorize("hasAuthority('WRITE')")
+        @Transactional
         public void cancel(Cancel command) {
             throw new IllegalStateException("Cancellation rejected");
-        }
-    }
-
-    static class MessageApplicationService extends BaseService<Send, String> {
-
-        @Override
-        String result(Send command) {
-            return command.message();
         }
     }
 

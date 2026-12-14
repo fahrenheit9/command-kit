@@ -62,6 +62,17 @@ public record CommandContext(CommandId commandId, CommandId causationId, Command
         }
     }
 
+    static void authorize(CommandAuthorizer authorizer, Command<?> command) {
+        var attempt = CURRENT.get();
+
+        // A gateway and its delegate share a decision only within this attempt.
+        if (authorizer != null && (attempt.authorizer != authorizer || attempt.authorizedCommand != command)) {
+            authorizer.authorize(command);
+            attempt.authorizer = authorizer;
+            attempt.authorizedCommand = command;
+        }
+    }
+
     static <R> R forward(CommandBus bus, Command<R> command) {
         var attempt = CURRENT.get();
         if (attempt == null) {
@@ -118,6 +129,10 @@ public record CommandContext(CommandId commandId, CommandId causationId, Command
         private final CommandContext context;
 
         private Command<?> forwarded;
+
+        private CommandAuthorizer authorizer;
+
+        private Command<?> authorizedCommand;
 
         private Attempt(CommandContext context) {
             this.context = context;

@@ -41,6 +41,11 @@ public final class CommandPipeline extends ContextualCommandBus {
     }
 
     @Override
+    public CommandAuthorizer authorizer() {
+        return commands.authorizer();
+    }
+
+    @Override
     protected CommandMetadataProvider metadataProvider() {
         return metadataProvider;
     }

@@ -203,15 +203,82 @@ class CommandHandlerScannerTest {
         });
     }
 
-    interface GenericApi<C extends Command<SampleResult>> {
+    @ParameterizedTest
+    @MethodSource("inheritedDeclarations")
+    void rejectsAnnotationsOutsideTheConcreteService(Object service) {
+        // Act
+        contextWith(service).run(context -> {
+            // Assert
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasStackTraceContaining("directly on the concrete service method");
+        });
+    }
+
+    interface AnnotatedApi {
 
         @CommandHandler
+        SampleResult handle(SampleCommand command);
+    }
+
+    static class InterfaceHandler implements AnnotatedApi {
+
+        @Override
+        public SampleResult handle(SampleCommand command) {
+            return new SampleResult(command.content());
+        }
+    }
+
+    interface Restricted {
+
+        @CommandAuthorize("hasRole('ADMIN')")
+        SampleResult handle(SampleCommand command);
+    }
+
+    interface Authenticated {
+
+        @CommandAuthorize("isAuthenticated()")
+        SampleResult handle(SampleCommand command);
+    }
+
+    static class InheritedHandler extends SuccessfulHandler {
+    }
+
+    static class InheritedImplementation extends SuccessfulHandler implements Restricted {
+    }
+
+    static class ConflictingRules implements Restricted, Authenticated {
+
+        @Override
+        @CommandHandler
+        public SampleResult handle(SampleCommand command) {
+            return new SampleResult(command.content());
+        }
+    }
+
+    static abstract class AbstractService {
+
+        @CommandAuthorize("hasRole('ADMIN')")
+        public abstract SampleResult handle(SampleCommand command);
+    }
+
+    static class OverridingService extends AbstractService {
+
+        @Override
+        @CommandHandler
+        public SampleResult handle(SampleCommand command) {
+            return new SampleResult(command.content());
+        }
+    }
+
+    interface GenericApi<C extends Command<SampleResult>> {
+
         SampleResult handle(C command);
     }
 
     static class GenericService implements GenericApi<SampleCommand> {
 
         @Override
+        @CommandHandler
         public SampleResult handle(SampleCommand command) {
             return new SampleResult(command.content());
         }
@@ -317,6 +384,13 @@ class CommandHandlerScannerTest {
     ////////////////////
     // HELPER METHODS
     ////////////////////
+
+    private static Object[] inheritedDeclarations() {
+        return new Object[] {
+                new InterfaceHandler(), new InheritedHandler(), new InheritedImplementation(),
+                new ConflictingRules(), new OverridingService()
+        };
+    }
 
     private static Object[] invalidHandlers() {
         return new Object[] {

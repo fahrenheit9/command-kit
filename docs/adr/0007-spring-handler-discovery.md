@@ -14,7 +14,10 @@ and a method that the final bean actually exposes.
 Resolve handler metadata against the concrete target class. Validate the
 public instance method and its resolved command and result types. Register
 an invocation through the final Spring bean. A JDK proxy must expose the
-method on its interface.
+method on its interface. Leave the interface signature unannotated, including
+for generic interfaces. Declare both command annotations on the concrete
+implementation when access is restricted. Public handlers need only
+`@CommandHandler`. See [ADR 0011](0011-optional-spring-security.md).
 
 Use eager singleton beans so the registry can be frozen after initialization.
 Reject invalid signatures and duplicate registrations. Reject late handler

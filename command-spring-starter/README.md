@@ -19,7 +19,8 @@ configuration metadata for IDE completion. Use the starter or the explicit
 [Spring annotations](../command-spring/README.md) for a given integration.
 
 - A host `CommandBus` replaces the default scanner. The host then owns discovery,
-  validation and interception.
+  validation and interception. The starter rejects annotated `@CommandAuthorize`
+  methods when the default scanner is absent.
 - The starter provides a `CommandGateway` even without HTTP. Supply a
   `CommandExecutionStore` bean for replay protection. A custom `CommandGateway`
   replaces the default UTC gateway and owns its policy.
@@ -107,6 +108,31 @@ The provider preserves `Correlation-Id`. Avoid reusing keys supplied through
 command before lookup. Adding `userId` does not automatically isolate retries.
 See [ADR 0009](../docs/adr/0009-single-command-metadata-provider.md) for the
 single-provider decision.
+
+## Spring Security
+
+Add `spring-boot-starter-security` and configure authentication in the host.
+Command Kit leaves the filter chain unchanged. See [handler rules](../command-spring/README.md#command-authorization)
+for `@CommandAuthorize`. The default gateway warns when Spring Security is on
+the classpath and keyed requests use global scope. To isolate private results,
+provide a `ScopedCommandExecutionStore` and this bean.
+
+```java
+@Bean
+IdempotencyScopeResolver idempotencyScopeResolver() {
+    return SpringSecurityIdempotencyScopeResolver.byPrincipal();
+}
+```
+
+The scope uses `Authentication.getName()`. Use it only when names are stable
+and unique across all issuers and tenants. Otherwise use
+`SpringSecurityIdempotencyScopeResolver.by(auth -> IdempotencyScope.of(tenant.requireId(), auth.getName()))`
+with a trusted host tenant service. Both factories reject anonymous keyed calls,
+including public commands. Unkeyed calls skip the resolver.
+
+**Changing the scope can execute old retries again.** Migrate records with
+verified ownership or drain the retry window first. Never fall back to a
+global record on a scoped miss.
 
 ## Isolate retry keys
 

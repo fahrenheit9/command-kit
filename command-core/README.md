@@ -99,8 +99,8 @@ A provider must return a non-null map. Exceptions propagate before dispatch.
 Read host state directly inside the provider to avoid recursively starting
 another command.
 
-For a custom bus or proxy, the six-argument gateway constructor accepts a
-provider as its last argument. An explicit provider takes precedence for
+For a custom bus or proxy, pass `new CommandGateway.Extensions(provider, authorizer)`
+as the sixth constructor argument. Either extension may be null. An explicit provider takes precedence for
 gateway submissions. A custom bus owns its standalone dispatch behavior.
 
 ### Supply trusted metadata
@@ -151,6 +151,26 @@ CommandExecution<String> replay = gateway.execute(submission);
 Only `replay.replayed()` is true. Without a store use `new CommandGateway(bus)`.
 Pass `IdempotencyPolicy.REQUIRED` as a fourth constructor argument to require keys.
 A missing or forbidden key raises `IdempotencyPolicyException`.
+
+## Authorize submissions
+
+Supply a `CommandAuthorizer` to check trusted application state on every attempt.
+Here `permissions` is a host service that throws to deny access.
+
+```java
+CommandAuthorizer policy = command -> permissions.requireAccess(command);
+var extensions = new CommandGateway.Extensions(null, policy);
+var gateway = new CommandGateway(bus, store, Clock.systemUTC(),
+        IdempotencyPolicy.OPTIONAL, null, extensions);
+```
+
+Without a store use `new CommandGateway(bus, policy)`. The gateway binds the
+context, checks its own policy and then checks `bus.authorizer()` before key
+validation, scope resolution or store access. A denial propagates to the caller.
+Direct bus calls bypass gateway-only rules. A custom `ContextualCommandBus`
+can override `authorizer()` with a stable policy instance to protect both paths.
+A wrapper should forward the delegate policy. Each child and each retry gets
+a fresh check. Protect any additional result-specific permissions in the store.
 
 ## Scoped retry keys
 

@@ -1,8 +1,11 @@
 package ovh.fahrenheit.commandkit.spring;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
+import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
@@ -14,12 +17,15 @@ import java.time.Clock;
 import java.util.Locale;
 
 /** Shared gateway defaults for explicit MVC configuration and the Boot starter. */
+@Slf4j
 public final class CommandGatewayConfiguration {
 
     @Bean
     CommandGateway commandGateway(CommandBus commands, ObjectProvider<CommandExecutionStore> stores,
                                   ObjectProvider<IdempotencyScopeResolver> resolvers,
-                                  ObjectProvider<CommandMetadataProvider> metadata, Environment environment) {
+                                  ObjectProvider<CommandMetadataProvider> metadata,
+                                  ObjectProvider<CommandAuthorizer> authorizers,
+                                  ConfigurableListableBeanFactory beans, Environment environment) {
         var store = stores.getIfAvailable();
         var policy = environment.getProperty("commandkit.idempotency.policy");
 
@@ -27,8 +33,17 @@ public final class CommandGatewayConfiguration {
                 ? (store == null ? IdempotencyPolicy.DISABLED : IdempotencyPolicy.OPTIONAL)
                 : parsePolicy(policy);
 
-        return new CommandGateway(commands, store, Clock.systemUTC(), configured, resolvers.getIfAvailable(),
-                metadata.getIfAvailable());
+        var resolver = resolvers.getIfAvailable();
+        var extensions = new CommandGateway.Extensions(metadata.getIfAvailable(), authorizers.getIfAvailable());
+        var gateway = new CommandGateway(commands, store, Clock.systemUTC(), configured, resolver, extensions);
+
+        if (configured != IdempotencyPolicy.DISABLED && resolver == null
+                && CommandHandlerScanner.securityAvailable(beans.getBeanClassLoader())) {
+            log.warn("Global idempotency with Spring Security on the classpath may share results across users. "
+                    + "Consider an IdempotencyScopeResolver.");
+        }
+
+        return gateway;
     }
 
     ////////////////////
