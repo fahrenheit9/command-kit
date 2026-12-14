@@ -13,29 +13,30 @@ class CommandTypeRegistryTest {
 
     @Test
     void mixedResultTypesUseAnImmutableSnapshot() {
-        // Setup
+        // Arrange
         var types = new HashMap<String, Class<? extends Command<?>>>();
         types.put("create", Create.class);
         types.put("delete", Delete.class);
 
-        // Exercise
+        // Act
         var registry = new CommandTypeRegistry(types);
         types.clear();
 
-        // Exercise & Verify
+        // Act & Assert
         assertThat(registry.resolve("create")).isEqualTo(Create.class);
         assertThat(registry.resolve("delete")).isEqualTo(Delete.class);
     }
 
     @Test
     void blankNamesAreRejectedAtRegistration() {
-        // Exercise & Verify
+        // Act & Assert
         assertThatThrownBy(() -> new CommandTypeRegistry(Map.of(" ", Delete.class)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void rejectsAbstractPayloadsEvenWithCustomRouting() {
+        // Act & Assert
         assertThatThrownBy(() -> new CommandTypeRegistry(Map.of("abstract", AbstractCommand.class)))
                 .isInstanceOf(IllegalArgumentException.class);
     }

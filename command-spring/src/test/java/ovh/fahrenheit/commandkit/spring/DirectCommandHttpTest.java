@@ -23,10 +23,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class DirectCommandHttpTest {
     @Test
     void returnsTypedResultsWithoutRequiringAPrincipal() throws Exception {
-        // Setup
+        // Arrange
         var mvc = mvc();
 
-        // Exercise & Verify
+        // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"greet","data":{"name":"Ada"}}
@@ -38,7 +38,7 @@ class DirectCommandHttpTest {
 
     @Test
     void returnsNoContentForAcknowledgement() throws Exception {
-        // Setup
+        // Arrange
         var mvc = mvc();
 
         var request = post("/api/commands").contentType(MediaType.APPLICATION_JSON)
@@ -46,16 +46,16 @@ class DirectCommandHttpTest {
                         {"type":"acknowledge","data":{}}
                         """);
 
-        // Exercise & Verify
+        // Act & Assert
         mvc.perform(request).andExpect(status().isNoContent());
     }
 
     @Test
     void returnsNoContentForVoid() throws Exception {
-        // Setup
+        // Arrange
         var mvc = mvc();
 
-        // Exercise & Verify
+        // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"record-visit","data":{}}
@@ -67,10 +67,10 @@ class DirectCommandHttpTest {
 
     @Test
     void returnsOkForNullTypedResult() throws Exception {
-        // Setup
+        // Arrange
         var mvc = mvc();
 
-        // Exercise & Verify
+        // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"optional-greeting","data":{}}
@@ -95,23 +95,23 @@ class DirectCommandHttpTest {
         """
     })
     void rejectsUnlistedCommandsAndInvalidData(String body) throws Exception {
-        // Setup
+        // Arrange
         var mvc = mvc();
 
-        // Exercise & Verify
+        // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void missingHandlerReturnsAnEmptyServerError() throws Exception {
-        // Setup
+        // Arrange
         var types = new CommandTypeRegistry(Map.of("greet", Greet.class));
         var decoder = new CommandDecoder(new ObjectMapper(), types);
         var gateway = new CommandGateway(CommandBus.builder().build());
         var mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway)).build();
 
-        // Exercise & Verify
+        // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"greet","data":{"name":"Ada"}}

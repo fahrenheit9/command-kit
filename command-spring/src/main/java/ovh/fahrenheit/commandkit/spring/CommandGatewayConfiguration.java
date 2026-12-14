@@ -6,7 +6,9 @@ import org.springframework.core.env.Environment;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
+import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
 
 import java.time.Clock;
 import java.util.Locale;
@@ -16,22 +18,29 @@ public final class CommandGatewayConfiguration {
 
     @Bean
     CommandGateway commandGateway(CommandBus commands, ObjectProvider<CommandExecutionStore> stores,
-                                  Environment environment) {
+                                  ObjectProvider<IdempotencyScopeResolver> resolvers,
+                                  ObjectProvider<CommandMetadataProvider> metadata, Environment environment) {
         var store = stores.getIfAvailable();
         var policy = environment.getProperty("commandkit.idempotency.policy");
 
-        if (policy == null) {
-            return new CommandGateway(commands, store, Clock.systemUTC());
-        }
+        var configured = policy == null
+                ? (store == null ? IdempotencyPolicy.DISABLED : IdempotencyPolicy.OPTIONAL)
+                : parsePolicy(policy);
 
-        IdempotencyPolicy configured;
+        return new CommandGateway(commands, store, Clock.systemUTC(), configured, resolvers.getIfAvailable(),
+                metadata.getIfAvailable());
+    }
+
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private IdempotencyPolicy parsePolicy(String policy) {
         try {
-            configured = IdempotencyPolicy.valueOf(policy.strip().toUpperCase(Locale.ROOT));
+            return IdempotencyPolicy.valueOf(policy.strip().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException exception) {
             throw new IllegalArgumentException(
                     "commandkit.idempotency.policy must be disabled, optional or required");
         }
-
-        return new CommandGateway(commands, store, Clock.systemUTC(), configured);
     }
 }

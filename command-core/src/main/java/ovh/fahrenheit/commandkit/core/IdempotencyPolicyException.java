@@ -1,6 +1,6 @@
 package ovh.fahrenheit.commandkit.core;
 
-/** The presence or absence of a retry key violates the gateway policy. */
+/** The retry key or its resolved scope violates the gateway policy. */
 public final class IdempotencyPolicyException extends IllegalArgumentException {
 
     public IdempotencyPolicyException(String message) {

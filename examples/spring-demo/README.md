@@ -13,6 +13,17 @@ the user ID with HTTP 200. Rename and delete return HTTP 204. Use `GET /users` t
 | RenameUser | `{"id":{"value":"<user UUID>"},"name":"Grace"}` | `void` |
 | DeleteUser | `{"id":{"value":"<user UUID>"}}` | `void` |
 
+The anonymous demo uses a global namespace. The same store supports isolated
+keys when the host configures a resolver. [ScopedReplayTest](src/test/java/ovh/fahrenheit/commandkit/example/ScopedReplayTest.java)
+shows how a host metadata provider reads the current server principal.
+A separate scope resolver uses the resulting attribute to isolate retries
+when two users supply the same UUID.
+
+The store reserves the scope and key before invoking the handler. A nested
+command that tries to reuse the same pair while the first call is running
+raises `IllegalStateException`. If the handler fails, the reservation is
+released for a later retry. The demo cannot roll back business writes.
+
 ## Try a replay
 
 Run this request twice, then list the users.

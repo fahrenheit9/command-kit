@@ -19,8 +19,10 @@ import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandChain;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.core.CommandInterceptor;
+import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
 import ovh.fahrenheit.commandkit.core.CommandPipeline;
 import ovh.fahrenheit.commandkit.core.CommandValidator;
+import ovh.fahrenheit.commandkit.core.ContextualCommandBus;
 import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
 
 import java.lang.reflect.InvocationTargetException;
@@ -41,8 +43,8 @@ import java.util.Set;
  *
  */
 @Slf4j
-public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAware,
-        SmartInitializingSingleton, CommandBus {
+public class CommandHandlerScanner extends ContextualCommandBus implements BeanPostProcessor,
+        BeanFactoryAware, SmartInitializingSingleton {
 
     private final List<HandlerMethod> discoveredHandlers = new ArrayList<>();
 
@@ -51,6 +53,8 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
     private ConfigurableListableBeanFactory beanFactory;
 
     private volatile CommandBus dispatcher;
+
+    private volatile CommandMetadataProvider metadataProvider;
 
     @Override
     public void setBeanFactory(BeanFactory beanFactory) throws BeansException {
@@ -130,20 +134,26 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
         beanFactory.getBeanProvider(CommandValidator.class).orderedStream()
                 .forEach(validator -> validators.add(bindValidator((CommandValidator<?>) validator)));
 
+        metadataProvider = beanFactory.getBeanProvider(CommandMetadataProvider.class).getIfAvailable();
         dispatcher = new CommandPipeline(builder.build(), interceptors, validators);
         log.info("Command handler registry initialized with {} handlers", discoveredHandlers.size());
         discoveredHandlers.clear();
     }
 
     @Override
-    public <R> R dispatch(Command<R> command) {
+    protected CommandMetadataProvider metadataProvider() {
+        return metadataProvider;
+    }
+
+    @Override
+    protected <R> R dispatchInContext(Command<R> command) {
         var ready = dispatcher;
 
         if (ready == null) {
             throw new IllegalStateException("Command handlers are not initialized yet");
         }
 
-        return ready.dispatch(command);
+        return forward(ready, command);
     }
 
     ////////////////////

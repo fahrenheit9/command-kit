@@ -34,6 +34,17 @@ An unknown public command type still returns HTTP 400.
 Runtime exceptions and errors
 propagate directly. Checked exceptions are wrapped with their cause.
 
+### Synchronous retries on the bus
+
+If Spring advice retries a forwarded `dispatch` call on the same thread
+with the same command instance, both invocations share the gateway's
+`CommandId`. A dispatch initiated by a handler creates a child command,
+even when it reuses that instance.
+
+Command Kit does not enable automatic retries. A retry can run the handler
+again within the same store reservation. The host must ensure that repeating
+the business operation is safe.
+
 ## Validation and interception
 
 ```java
@@ -91,6 +102,26 @@ Include an optional `CommandExecutionStore` bean to accept a UUID `idempotencyId
 Set `commandkit.idempotency.policy` to `disabled`, `optional` or `required` to
 override the default. Only keyed submissions canonicalize payloads for comparison.
 See the [HTTP contract](../README.md#http-contract).
+
+### Request context
+
+The MVC endpoint accepts one optional `Correlation-Id` UUID and returns the
+effective correlation ID on success. A pre-existing host metadata scope
+takes precedence. The controller leaves attributes empty by default, even
+for authenticated requests. It never copies the request principal or
+arbitrary headers into metadata.
+
+Both `@EnableCommandKit` and `@EnableCommandKitWeb` support one optional
+[`CommandMetadataProvider` bean](../command-spring-starter/README.md#provide-command-metadata).
+It supplies fresh attributes for each root, including non-HTTP commands.
+
+Hosts can wrap the synchronous entry point with
+[`CommandContext.withMetadata`](../command-core/README.md#supply-trusted-metadata)
+to share application-defined attributes. Authorization and retry isolation
+remain host responsibilities.
+
+With `@EnableCommandKitWeb`, the shared gateway picks up an optional
+`IdempotencyScopeResolver` bean. See the [Spring configuration example](../command-spring-starter/README.md#isolate-retry-keys).
 
 ## Tests and migration
 

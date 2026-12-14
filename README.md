@@ -125,6 +125,18 @@ failure skips the handler. On a failed keyed execution the host rolls back the
 reservation and business writes. Local callers can start at `CommandGateway`
 or dispatch directly through `CommandBus` when they do not need a retry policy.
 
+## Command context
+
+A handler, validator, interceptor or execution store can read
+`CommandContext.current()` during a synchronous call. The payload and handler
+signature stay unchanged. Each nested command gets its own server ID, shares
+the operation's correlation UUID and records the immediate parent's command ID.
+To attach the current pod or authenticated user, register one optional
+[`CommandMetadataProvider` bean](command-spring-starter/README.md#provide-command-metadata).
+It runs once per root command, including replay attempts.
+See [context and trusted metadata](command-core/README.md#command-context)
+for host integration, replay semantics and thread boundaries.
+
 ## HTTP contract
 
 Enable `commandkit.web.enabled=true` with the [Boot starter](command-spring-starter/README.md)
@@ -147,6 +159,7 @@ HTTP/1.1 200 OK
 Content-Type: application/json
 Cache-Control: no-store
 Command-Id: 7aa7a496-97b0-41f0-b545-28250281ef68
+Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72
 Idempotency-Replayed: false
 
 {"value":"7ff212b6-dd4a-45b4-bdf7-a4624b44f662"}
@@ -154,6 +167,12 @@ Idempotency-Replayed: false
 
 `Command<Void>` and `NoResult.INSTANCE` produce HTTP 204 with the same headers
 and an empty body. A null result of another declared type remains HTTP 200.
+
+Send an optional `Correlation-Id` header with one canonical UUID. The server
+generates one when omitted. Invalid or repeated values return HTTP 400.
+On replay, `Command-Id` identifies the original execution and `Correlation-Id`
+identifies the current operation. Correlation is untrusted and has no effect
+on idempotency or authorization.
 
 An unknown public type returns HTTP 400. If a valid, allowlisted command
 reaches dispatch without a handler, the endpoint returns HTTP 500 with an
@@ -176,9 +195,14 @@ Use `required` when callers must provide a retry key.
 ## Idempotency boundary
 
 Keep the domain ID, server-generated `CommandId` and client-supplied `IdempotencyKey`
-separate. The host scopes keys to the caller or tenant, compares the type and
-canonical payload, and commits the business changes, receipt and typed result
-atomically. Concurrent retries must converge on the first successful execution.
+separate. The host compares the type and canonical payload and commits the
+business changes, receipt and typed result atomically. Concurrent retries
+must converge on the first successful execution.
+
+Retry keys are global by default. To isolate callers, register a
+[scope resolver](command-spring-starter/README.md#isolate-retry-keys)
+and a `ScopedCommandExecutionStore`. The resolver reads trusted host data.
+A failed resolution stops the request before lookup or execution.
 
 Authenticate and authorize **before** replay lookup. Replays bypass bus interceptors,
 validators and handlers. Protect stored results, define retention and use an outbox
@@ -190,6 +214,7 @@ See [validation, interception and testing](command-spring/README.md) and the
 
 ## Documentation and development
 
+- [Architecture decision records](docs/adr/README.md)
 - [Documentation website source](docs/index.html): overview, integration, lifecycle and boundaries.
 - [Core API](command-core/README.md) and [Spring integration](command-spring/README.md).
 - [Publishing to Maven Central and GitHub Pages](RELEASING.md).

@@ -75,6 +75,64 @@ Authenticate and authorize callers before replay lookup. Scope keys to the calle
 or tenant and protect saved results. See the [web demo](../examples/spring-demo)
 and the [policy table](../README.md#idempotency-policy).
 
+## Provide command metadata
+
+Declare one optional bean to combine infrastructure details and current
+user information. In this example, `CurrentUser` is a host service whose
+`id()` returns an `Optional<String>` based on authenticated server state.
+It returns an empty value for anonymous or scheduled work.
+
+```java
+@Bean
+CommandMetadataProvider commandMetadataProvider(
+        @Value("${HOSTNAME:unknown}") String hostname, CurrentUser user) {
+
+    return () -> {
+        var attributes = new HashMap<String, String>();
+        attributes.put("hostname", hostname);
+        user.id().ifPresent(id -> attributes.put("userId", id));
+
+        return attributes;
+    };
+}
+```
+
+Keep the bean stateless. Read the user inside the lambda and create a fresh
+map on each call. The default bus and gateway invoke it once per root command,
+including new submissions served by replay. Nested commands inherit the same
+snapshot. A scheduled command needs no HTTP request.
+
+The provider preserves `Correlation-Id`. Avoid reusing keys supplied through
+`CommandContext.withMetadata`. Duplicate names or a provider failure stop the
+command before lookup. Adding `userId` does not automatically isolate retries.
+See [ADR 0009](../docs/adr/0009-single-command-metadata-provider.md) for the
+single-provider decision.
+
+## Isolate retry keys
+
+Retry keys are global by default. For workspace isolation, register a
+`ScopedCommandExecutionStore` and one resolver bean. In this example,
+`CurrentWorkspace` is an application service that returns a verified
+workspace ID or throws if the workspace is unavailable.
+
+```java
+@Bean
+IdempotencyScopeResolver idempotencyScopeResolver(CurrentWorkspace workspace) {
+    return () -> IdempotencyScope.of("workspace", workspace.requireId());
+}
+```
+
+The default gateway uses the bean with or without MVC. No property or
+command metadata is required. The resolver runs once per permitted keyed
+submission. If it fails, the gateway stops before lookup or execution.
+Unkeyed requests follow the configured policy. A custom gateway
+owns its own configuration. See [scope and storage requirements](../command-core/README.md#scoped-retry-keys).
+
+When using Spring transactions on a scoped store, put `@Transactional` on
+the public `executeScoped` implementation. The gateway calls that method
+through the store proxy for both global and custom scopes. Ensure the
+business writes, receipt and result participate in the same transaction.
+
 ## Compatibility
 
 The reactor tests Spring Boot 4.2.0 on Java 21 and 25. MVC uses Jackson 3.

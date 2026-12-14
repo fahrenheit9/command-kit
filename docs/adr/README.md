@@ -1,0 +1,23 @@
+# Architecture decision records
+
+These records follow the development history of Command Kit. The early
+decisions were documented retrospectively. Within the initial implementation,
+the records move from project scope to dispatch and persistence.
+
+Each record explains a design choice and its consequences. The
+[project guide](../../README.md) describes the current API. An accepted
+decision can precede its implementation.
+
+| ADR | Decision | Development milestone |
+| --- | --- | --- |
+| [0001](0001-project-scope.md) | Keep Command Kit small and focused on commands | Initial implementation |
+| [0002](0002-command-identities.md) | Keep business commands payload-only | Initial implementation |
+| [0003](0003-typed-dispatch.md) | Dispatch synchronously to one typed handler | Initial implementation |
+| [0004](0004-host-owned-storage.md) | Let the host persist keyed executions atomically | Initial implementation |
+| [0005](0005-http-exposure.md) | Make HTTP exposure explicit and leave authorization to the host | HTTP authorization delegated to the host |
+| [0006](0006-optional-spring-boot.md) | Make Spring Boot configuration optional | Modular bus and Boot starter |
+| [0007](0007-spring-handler-discovery.md) | Discover Spring handlers on target classes and invoke through proxies | Spring proxy and discovery checks |
+| [0008](0008-host-defined-idempotency-scope.md) | Keep command context generic and let the host define idempotency scope | Command context and idempotency scope |
+| [0009](0009-single-command-metadata-provider.md) | Use one optional metadata provider per root command | Automatic host attributes |
+
+All listed decisions are accepted.

@@ -5,6 +5,8 @@ import java.util.function.Supplier;
 /**
  * Coordinates idempotent command execution and atomic persistence in the host application.
  *
+ * <p>Implement {@link ScopedCommandExecutionStore} to support host-defined retry namespaces.
+ *
  * <p>Implementations must arbitrate concurrent submissions sharing a retry key and
  * persist a new receipt together with the handler result in one transaction.
  * A replay with the same type and payload returns the original receipt and result without

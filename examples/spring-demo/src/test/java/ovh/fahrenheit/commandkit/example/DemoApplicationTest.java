@@ -33,14 +33,14 @@ class DemoApplicationTest {
     @Test
     @ExtendWith(OutputCaptureExtension.class)
     void interceptorLogsOnlyTheCommandTypeOnceAcrossRetries(CapturedOutput output) throws Exception {
-        // Setup
+        // Arrange
         var key = UUID.randomUUID().toString();
 
-        // Exercise & Verify
+        // Act & Assert
         send(key, "Ada").andExpect(status().isOk());
         send(key, "Ada").andExpect(status().isOk());
 
-        // Verify
+        // Assert
         var messages = output.getAll().lines()
                 .filter(line -> line.contains("Dispatching command type="))
                 .map(line -> line.substring(line.indexOf("Dispatching command type=")))
@@ -51,115 +51,121 @@ class DemoApplicationTest {
 
     @Test
     void unkeyedRequestsExecuteIndependentlyEvenWithAStore() throws Exception {
-        // Setup
+        // Arrange
         var request = mapper.createObjectNode();
         request.put("type", "CreateUser");
         request.putObject("data").put("name", "Unkeyed");
 
-        // Exercise & Verify
+        // Act & Assert
         var first = submit(request).andExpect(status().isOk())
                 .andExpect(header().string("Idempotency-Replayed", "false"))
                 .andReturn().getResponse();
 
-        // Exercise & Verify
+        // Act & Assert
         var second = submit(request).andExpect(status().isOk())
                 .andExpect(header().string("Idempotency-Replayed", "false"))
                 .andReturn().getResponse();
 
-        // Verify
+        // Assert
         assertThat(first.getHeader("Command-Id")).isNotEqualTo(second.getHeader("Command-Id"));
         assertThat(first.getContentAsString()).isNotEqualTo(second.getContentAsString());
     }
 
     @Test
     void repeatedIntentReturnsOriginalResultAndConflictingPayloadIsRejected() throws Exception {
-        // Setup
+        // Arrange
         var key = UUID.randomUUID().toString();
 
-        // Exercise & Verify
+        // Act & Assert
         var first = send(key, "Ada")
                 .andExpect(status().isOk())
                 .andExpect(header().string("Idempotency-Replayed", "false"))
                 .andReturn().getResponse();
 
-        // Verify
+        // Assert
         var commandId = first.getHeader("Command-Id");
+        var correlation = first.getHeader("Correlation-Id");
+        assertThat(correlation).isNotBlank().isNotIn(key, commandId);
         var userId = mapper.readTree(first.getContentAsString()).required("value").asString();
         assertThat(commandId).isNotBlank().isNotEqualTo(key);
         assertThat(userId).isNotBlank().isNotIn(key, commandId);
 
-        // Exercise & Verify
-        send(key, "Ada")
+        // Act & Assert
+        var replay = send(key, "Ada")
                 .andExpect(status().isOk())
                 .andExpect(header().string("Idempotency-Replayed", "true"))
                 .andExpect(header().string("Command-Id", commandId))
-                .andExpect(content().json(first.getContentAsString()));
+                .andExpect(content().json(first.getContentAsString()))
+                .andReturn().getResponse();
 
-        // Exercise & Verify
+        // Assert
+        assertThat(replay.getHeader("Correlation-Id")).isNotBlank().isNotEqualTo(correlation);
+
+        // Act & Assert
         send(key, "Grace").andExpect(status().isConflict());
     }
 
     @Test
     void invalidBusinessPayloadIsRejected() throws Exception {
-        // Exercise & Verify
+        // Act & Assert
         send(UUID.randomUUID().toString(), "").andExpect(status().isBadRequest());
     }
 
     @Test
     void retriesDoNotCreateAnotherUserOrRepeatADeletion() throws Exception {
-        // Setup
+        // Arrange
         var key = UUID.randomUUID().toString();
         var name = "User-" + key;
 
-        // Exercise & Verify
+        // Act & Assert
         send(key, name).andExpect(status().isOk());
         send(key, name).andExpect(status().isOk());
 
-        // Exercise
+        // Act
         var users = mapper.readTree(mvc.perform(get("/users")).andReturn().getResponse().getContentAsString());
 
-        // Verify
+        // Assert
         var matches = users.valueStream().filter(user -> user.path("name").asString().equals(name)).toList();
         assertThat(matches).hasSize(1);
 
-        // Setup
+        // Arrange
         var id = matches.getFirst().get("id");
         var rename = mapper.createObjectNode();
         rename.put("type", "RenameUser");
         rename.put("idempotencyId", key);
         rename.putObject("data").put("name", "Grace").set("id", id);
 
-        // Exercise & Verify
+        // Act & Assert
         submit(rename).andExpect(status().isConflict());
 
-        // Setup
+        // Arrange
         rename.put("idempotencyId", UUID.randomUUID().toString());
 
-        // Exercise & Verify
+        // Act & Assert
         submit(rename).andExpect(status().isNoContent());
         mvc.perform(get("/users")).andExpect(content().string(org.hamcrest.Matchers.containsString("Grace")));
 
-        // Setup
+        // Arrange
         var delete = mapper.createObjectNode();
         delete.put("type", "DeleteUser");
         delete.put("idempotencyId", UUID.randomUUID().toString());
         delete.putObject("data").set("id", id);
 
-        // Exercise & Verify
+        // Act & Assert
         var firstDelete = submit(delete).andExpect(status().isNoContent())
                 .andExpect(header().string("Idempotency-Replayed", "false"))
                 .andReturn().getResponse();
 
-        // Exercise & Verify
+        // Act & Assert
         submit(delete).andExpect(status().isNoContent())
                 .andExpect(header().string("Idempotency-Replayed", "true"))
                 .andExpect(header().string("Command-Id", firstDelete.getHeader("Command-Id")))
                 .andExpect(content().string(""));
 
-        // Setup
+        // Arrange
         delete.put("idempotencyId", UUID.randomUUID().toString());
 
-        // Exercise & Verify
+        // Act & Assert
         submit(delete).andExpect(status().isNotFound());
     }
 

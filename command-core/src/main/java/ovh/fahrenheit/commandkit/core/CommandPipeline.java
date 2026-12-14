@@ -11,7 +11,7 @@ import java.util.Objects;
  * execution and propagates through the enclosing interceptors.
  *
  */
-public final class CommandPipeline implements CommandBus {
+public final class CommandPipeline extends ContextualCommandBus {
 
     private final CommandBus commands;
 
@@ -19,8 +19,16 @@ public final class CommandPipeline implements CommandBus {
 
     private final List<CommandValidator<?>> validators;
 
+    private final CommandMetadataProvider metadataProvider;
+
     public CommandPipeline(CommandBus commands, List<CommandInterceptor> interceptors,
                            List<CommandValidator<?>> validators) {
+        this(commands, interceptors, validators, ContextualCommandBus.providerOf(commands));
+    }
+
+    CommandPipeline(CommandBus commands, List<CommandInterceptor> interceptors,
+                    List<CommandValidator<?>> validators, CommandMetadataProvider metadataProvider) {
+        this.metadataProvider = metadataProvider;
         this.commands = Objects.requireNonNull(commands, "Command bus is required");
         this.interceptors = List.copyOf(interceptors);
         this.validators = List.copyOf(validators);
@@ -33,7 +41,12 @@ public final class CommandPipeline implements CommandBus {
     }
 
     @Override
-    public <R> R dispatch(Command<R> command) {
+    protected CommandMetadataProvider metadataProvider() {
+        return metadataProvider;
+    }
+
+    @Override
+    protected <R> R dispatchInContext(Command<R> command) {
         Objects.requireNonNull(command, "Command is required");
 
         CommandChain<R> chain = () -> {
@@ -41,7 +54,7 @@ public final class CommandPipeline implements CommandBus {
                 validate(validator, command);
             }
 
-            return commands.dispatch(command);
+            return forward(commands, command);
         };
 
         for (int index = interceptors.size() - 1; index >= 0; index--) {
