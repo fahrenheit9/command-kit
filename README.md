@@ -1,5 +1,7 @@
 # Command Kit
 
+[![MvnRepository](https://badges.mvnrepository.com/badge/ovh.fahrenheit.commandkit/command-kit-parent/badge.svg?label=MvnRepository)](https://mvnrepository.com/artifact/ovh.fahrenheit.commandkit/command-kit-parent)
+[![Published snapshot](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fovh%2Ffahrenheit%2Fcommandkit%2Fcommand-spring-starter%2Fmaven-metadata.xml&query=%2Fmetadata%2Fversioning%2Fversions%2Fversion%5Blast%28%29%5D&label=Snapshot&color=1d4ed8)](#development-snapshots)
 [![Verify](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -17,9 +19,28 @@ discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is
 | Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
 | Spring MVC | Spring integration above plus MVC and Jackson 3 | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
 
-For a local snapshot, run `mvn install` from the repository root. Add the dependency
-below, changing the artifact ID to match the table. For a published build, use the
-[release version](https://github.com/fahrenheit9/command-kit/releases) without its leading `v`.
+For stable builds, use the [published version](https://mvnrepository.com/artifact/ovh.fahrenheit.commandkit/command-kit-parent)
+and the documentation at its matching Git tag. This guide follows `main`.
+
+### Development snapshots
+
+For local development, run `mvn install` from the repository root. To use the
+[published snapshot](https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/commandkit/command-spring-starter/maven-metadata.xml) instead, add this repository to your application's POM.
+
+```xml
+<repositories>
+    <repository>
+        <id>central-snapshots</id>
+        <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+        <releases><enabled>false</enabled></releases>
+        <snapshots><enabled>true</enabled></snapshots>
+    </repository>
+</repositories>
+```
+
+Add the dependency below, changing the artifact ID to match the table.
+Run `mvn -U verify` to refresh a cached snapshot. The snapshot badge reads the
+starter metadata and may be unavailable before the first deployment or after expiry.
 
 ```xml
 <dependency>

@@ -135,3 +135,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  snapshot:
+    needs: advance
+    if: inputs.source_branch == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      # Pushes made with GITHUB_TOKEN do not start a push workflow.
+      - name: Verify and publish the next main snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_snapshot=true

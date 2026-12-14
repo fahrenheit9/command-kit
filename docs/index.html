@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Command Kit: typed Java command handlers, explicit Spring integration, and host-owned idempotency. Documentation and quick start.">
-    <title>Command Kit — Business commands, clearly handled</title>
+    <title>Command Kit — Java and Spring documentation</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -13,22 +13,26 @@
         <a class="brand" href="#main">Command Kit <span>Java / Spring</span></a>
         <nav aria-label="Main navigation">
             <a href="#quickstart">Quick start</a>
-            <a href="#integration">Integration</a>
-            <a href="#idempotency">Idempotency</a>
+            <a href="#contents">Documentation</a>
+            <a href="#http">HTTP API</a>
             <a href="#releases">Releases</a>
         </nav>
     </header>
     <main id="main">
         <section class="hero">
             <div>
-                <p class="eyebrow">Small library. Explicit boundaries.</p>
+                <p class="eyebrow">Developer guide</p>
                 <h1>Business commands,<br><em>clearly handled.</em></h1>
                 <p class="lead">Group related commands in application services. Let a typed pipeline handle dispatch, validation, and interception. Keep your domain focused on business behavior.</p>
                 <div class="actions">
-                    <a class="button" href="#quickstart">Run the example <span aria-hidden="true">↗</span></a>
+                    <a class="button" href="#quickstart">Get started <span aria-hidden="true">↗</span></a>
                     <a class="secondary" href="#architecture">Explore the architecture →</a>
                 </div>
-                <p class="status">Java 21+ · Spring Boot 4.2 · MIT license</p>
+                <p class="status">Java 21+ · Maven Central · MIT license</p>
+                <div class="badges">
+                    <a href="https://mvnrepository.com/artifact/ovh.fahrenheit.commandkit/command-kit-parent"><img src="https://badges.mvnrepository.com/badge/ovh.fahrenheit.commandkit/command-kit-parent/badge.svg?label=MvnRepository" alt="Stable version on MvnRepository" height="20"></a>
+                    <a href="#snapshots"><img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fovh%2Ffahrenheit%2Fcommandkit%2Fcommand-spring-starter%2Fmaven-metadata.xml&amp;query=%2Fmetadata%2Fversioning%2Fversions%2Fversion%5Blast%28%29%5D&amp;label=Snapshot&amp;color=1d4ed8" alt="Published snapshot" height="20"></a>
+                </div>
             </div>
             <div class="code-card">
                 <div class="code-title">GreetingApplicationService.java <span>01</span></div>
@@ -47,6 +51,55 @@ public class GreetingApplicationService {
                 <p>One service can handle several related commands.</p>
             </div>
         </section>
+        <section id="quickstart">
+            <p class="eyebrow">Quick start / Maven Central</p>
+            <h2>Run your first command.</h2>
+            <p>In a Java 21+ Maven project, add <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/0.1.0">command-core 0.1.0</a> to the dependencies in <code>pom.xml</code>. Maven downloads the library from Central using its default configuration.</p>
+<pre><code>&lt;dependency&gt;
+    &lt;groupId&gt;ovh.fahrenheit.commandkit&lt;/groupId&gt;
+    &lt;artifactId&gt;command-core&lt;/artifactId&gt;
+    &lt;version&gt;0.1.0&lt;/version&gt;
+&lt;/dependency&gt;</code></pre>
+            <p>Save this class as <code>src/main/java/Hello.java</code>. The command declares its result type, and the bus routes it to the registered function.</p>
+<pre><code>import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandBus;
+
+public class Hello {
+
+    record Greet(String name) implements Command&lt;String&gt; {
+    }
+
+    public static void main(String[] args) {
+        var bus = CommandBus.builder()
+                .register(Greet.class, command -&gt; "Hello, " + command.name() + "!")
+                .build();
+
+        String greeting = bus.dispatch(new Greet("Ada"));
+        System.out.println(greeting);
+    }
+}</code></pre>
+            <p>Run <code>Hello.main</code> in your IDE or execute the following command from your project root. Expect <strong>Hello, Ada!</strong></p>
+<pre><code>mvn compile exec:java -Dexec.mainClass=Hello</code></pre>
+            <h3>Using Spring Boot 3.5?</h3>
+            <p>Change the artifact ID to <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.1.0">command-spring-starter</a> and keep version <code>0.1.0</code>. Register the service shown at the top of this page, inject <code>CommandBus</code> and call <code>bus.dispatch(new Greet("Ada"))</code>. See the <a href="https://github.com/fahrenheit9/command-kit/tree/v0.1.0">0.1.0 documentation</a> for the released API and examples.</p>
+        </section>
+        <nav class="contents" id="contents" aria-label="Documentation contents">
+            <strong>Development guide</strong>
+            <p>This guide follows <a href="https://github.com/fahrenheit9/command-kit/tree/main">main</a> and targets Spring Boot 4.2. The context API, scoped retries and Jackson 3 integration described below require the development build. For the published version, use the <a href="#quickstart">Maven quick start</a>.</p>
+            <a href="#architecture">Architecture</a>
+            <a href="#examples">Run local examples</a>
+            <a href="#integration">Installation</a>
+            <a href="#java">Plain Java</a>
+            <a href="#spring">Spring handlers</a>
+            <a href="#boot">Boot properties</a>
+            <a href="#pipeline">Validation and interceptors</a>
+            <a href="#context">Context and metadata</a>
+            <a href="#http">HTTP API</a>
+            <a href="#idempotency">Gateway and retries</a>
+            <a href="#storage">Storage and scopes</a>
+            <a href="#security">Access control</a>
+            <a href="#releases">Examples and releases</a>
+        </nav>
         <section id="architecture">
             <p class="eyebrow">01 / Architecture</p>
             <h2>One responsibility at each boundary.</h2>
@@ -59,12 +112,15 @@ public class GreetingApplicationService {
                 <li>HTTP envelope</li><li>Strict decoder</li><li>Gateway + optional store</li><li>Pipeline + handler</li><li>Business result</li>
             </ol>
             <p>The gateway routes keyed requests through the store. Local dispatch starts at the pipeline. A replay returns the original result without entering the pipeline again.</p>
+            <a class="return" href="#contents">Back to contents ↑</a>
         </section>
-        <section id="quickstart">
-            <p class="eyebrow">02 / Quick start</p>
+        <section id="examples">
+            <p class="eyebrow">02 / Local examples</p>
             <h2>From clone to first command.</h2>
-            <p>With Java 21+ and Maven 3.9+, run these commands from the repository root. No broker, external database, or Docker is required.</p>
-<pre><code>mvn clean verify
+            <p>With Java 21+ and Maven 3.9+, build the repository and run the two local examples. No broker, external database, or Docker is required.</p>
+<pre><code>git clone https://github.com/fahrenheit9/command-kit.git
+cd command-kit
+mvn clean verify
 java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo
 java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
             <p>Both examples print <code>Hello, Ada!</code> and exit. On Windows use a semicolon between classpath entries. For the HTTP example, start the server and send a command from a second terminal.</p>
@@ -75,6 +131,7 @@ java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
             <p>You receive HTTP 200 with the new user ID. Read the original execution ID from <code>Command-Id</code> and the current operation UUID from <code>Correlation-Id</code>. Supply one optional <code>Correlation-Id</code> UUID to correlate requests.</p>
 <pre><code>{"value":"7ff212b6-dd4a-45b4-bdf7-a4624b44f662"}</code></pre>
             <p>Repeat the same request to receive the same result and <code>Idempotency-Replayed: true</code>. Reusing the key with a different name returns 409. Omit the key to run a fresh command. Void handlers return 204. Restarting clears the demo store.</p>
+            <a class="return" href="#contents">Back to contents ↑</a>
         </section>
         <section id="integration">
             <p class="eyebrow">03 / Integration</p>
@@ -84,36 +141,172 @@ java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
                 <article><h3>Spring</h3><p>Use <code>command-spring</code> with <code>@EnableCommandKit</code> for local dispatch. Enable the HTTP endpoint with <code>@EnableCommandKitWeb</code>.</p></article>
                 <article><h3>Spring Boot</h3><p>Use <code>command-spring-starter</code> and inject <code>CommandBus</code>. HTTP endpoints are off by default.</p></article>
             </div>
-            <p>For a local build, run <code>mvn install</code> and use the coordinates below. For published builds, use the version from <a href="#releases">Releases</a> without the leading v.</p>
+            <h3 id="snapshots">Use a development snapshot</h3>
+            <p>Check the <a href="https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/commandkit/command-spring-starter/maven-metadata.xml">published snapshot versions</a> before selecting a build. The snapshot badge reads this list and may be unavailable before the first deployment or after expiry. For a remote snapshot, add the following repository to your Maven project.</p>
+<pre><code>&lt;repositories&gt;
+    &lt;repository&gt;
+        &lt;id&gt;central-snapshots&lt;/id&gt;
+        &lt;url&gt;https://central.sonatype.com/repository/maven-snapshots/&lt;/url&gt;
+        &lt;releases&gt;&lt;enabled&gt;false&lt;/enabled&gt;&lt;/releases&gt;
+        &lt;snapshots&gt;&lt;enabled&gt;true&lt;/enabled&gt;&lt;/snapshots&gt;
+    &lt;/repository&gt;
+&lt;/repositories&gt;</code></pre>
+            <p>Run <code>mvn -U verify</code> to refresh an existing snapshot. Alternatively, build locally with <code>mvn install</code> at the repository root. Use the dependency below and change its artifact ID to select another module.</p>
 <pre><code>&lt;dependency&gt;
     &lt;groupId&gt;ovh.fahrenheit.commandkit&lt;/groupId&gt;
     &lt;artifactId&gt;command-spring-starter&lt;/artifactId&gt;
     &lt;version&gt;0.2.0-SNAPSHOT&lt;/version&gt;
 &lt;/dependency&gt;</code></pre>
-            <ol class="steps">
-                <li>Define business commands implementing <code>Command&lt;R&gt;</code> with a result type per command.</li>
-                <li>Register eager singleton application services with public <code>@CommandHandler</code> methods. Each takes one concrete command and returns its declared result. A <code>Command&lt;Void&gt;</code> handler can return <code>void</code>.</li>
-                <li>Inject <code>CommandBus</code> and call <code>bus.dispatch(new Greet("Ada"))</code>. Spring invokes the final proxy. JDK proxies must expose the handler on their interface.</li>
-            </ol>
-            <h3>Command context</h3>
+            <p>Core types live in <code>ovh.fahrenheit.commandkit.core</code>. Spring adapters live in <code>ovh.fahrenheit.commandkit.spring</code>. The examples below omit imports.</p>
+            <h3 id="java">Plain Java</h3>
+            <p>Use the <code>Greet</code> record above. In a main method, register one handler per concrete command class and build an immutable bus.</p>
+<pre><code>record Print(String message) implements Command&lt;Void&gt; {
+}
+
+var bus = CommandBus.builder()
+        .register(Greet.class, command -&gt; "Hello, " + command.name() + "!")
+        .registerVoid(Print.class, command -&gt; System.out.println(command.message()))
+        .validator(Greet.class, command -&gt; {
+            if (command.name() == null || command.name().isBlank()) {
+                throw new CommandValidationException("Name is required");
+            }
+        })
+        .build();
+
+String greeting = bus.dispatch(new Greet("Ada"));
+bus.dispatch(new Print(greeting));</code></pre>
+            <p>Duplicate handlers fail at registration. Each build snapshots the registrations. Add <code>.interceptor(instance)</code> or <code>.metadataProvider(provider)</code> before building. Validators match the exact command class.</p>
+            <h3 id="spring">Spring handlers</h3>
+            <p>With the starter, register the greeting service shown above and inject <code>CommandBus</code>. For explicit Spring configuration, enable discovery in your own configuration class.</p>
+<pre><code>@Configuration(proxyBeanMethods = false)
+@EnableCommandKit
+class Commands {
+}</code></pre>
+            <ul class="steps">
+                <li>Register eager singleton beans. Each public instance method marked <code>@CommandHandler</code> accepts one concrete command and returns its declared result. A <code>Command&lt;Void&gt;</code> handler can return <code>void</code>.</li>
+                <li>Expose handler methods on the interface for JDK proxies. Keep methods overridable for class proxies. Generic base methods must resolve to concrete types. The bus calls the final Spring proxy so transactional advice applies.</li>
+                <li>Call <code>bus.dispatch(new Greet("Ada"))</code> after singleton initialization. Invalid signatures and duplicate handlers fail startup. A missing handler throws <code>CommandHandlerNotFoundException</code> at dispatch.</li>
+            </ul>
+            <h3 id="boot">Spring Boot configuration</h3>
+            <div class="table-scroll">
+                <table>
+                    <caption>Settings in application.properties</caption>
+                    <thead><tr><th scope="col">Property</th><th scope="col">Default</th><th scope="col">Effect</th></tr></thead>
+                    <tbody>
+                        <tr><td><code>commandkit.enabled</code></td><td>true</td><td>Enable auto-configuration.</td></tr>
+                        <tr><td><code>commandkit.logging.enabled</code></td><td>false</td><td>Log command type and outcome at DEBUG and failures at WARN.</td></tr>
+                        <tr><td><code>commandkit.web.enabled</code></td><td>false</td><td>Expose the servlet MVC endpoint.</td></tr>
+                        <tr><td><code>commandkit.web.path</code></td><td>/api/commands</td><td>Choose a POST path starting with a slash.</td></tr>
+                        <tr><td><code>commandkit.idempotency.policy</code></td><td>optional with a store, otherwise disabled</td><td><a href="#policy">Control retry keys</a> for gateway calls.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>The starter provides Jakarta validation and a UTC gateway even without HTTP. A custom bus takes over discovery, validation and interception. A custom gateway owns its policy and store configuration. Supply your own store and public type registry when needed.</p>
+            <a class="return" href="#contents">Back to contents ↑</a>
+        </section>
+        <section id="pipeline">
+            <p class="eyebrow">04 / Pipeline</p>
+            <h2>Validate before handling.</h2>
+            <p>Spring discovers interceptor and validator beans. Use <code>@Order</code> within each group. The first interceptor wraps the rest. Calling <code>chain.proceed()</code> continues through Jakarta constraints, matching custom validators and finally the handler.</p>
+<pre><code>@Component
+final class TraceCommands implements CommandInterceptor {
+
+    @Override
+    public &lt;R&gt; R intercept(Command&lt;R&gt; command, CommandChain&lt;R&gt; chain) {
+        System.getLogger("commands").log(System.Logger.Level.DEBUG,
+                command.getClass().getSimpleName());
+
+        return chain.proceed();
+    }
+}
+
+@Component
+final class GreetValidator implements CommandValidator&lt;Greet&gt; {
+
+    @Override
+    public void validate(Greet command) {
+        if (command.name() == null || command.name().isBlank()) {
+            throw new CommandValidationException("Name is required");
+        }
+    }
+}</code></pre>
+            <p>In plain Spring, provide a <code>jakarta.validation.Validator</code> bean for constraint checks. When Spring cannot infer the command type, use <code>CommandValidator.forType(Greet.class, validator)</code> or implement <code>commandType()</code>. Unresolved types fail startup. A validation failure skips the handler. Your application maps business errors to HTTP responses.</p>
+            <p>Command Kit runs synchronously. A store replay skips this entire pipeline. Spring retry advice can invoke the handler more than once within a reservation. Make those attempts safe before enabling retries.</p>
+            <a class="return" href="#contents">Back to contents ↑</a>
+        </section>
+        <section id="context">
+            <p class="eyebrow">05 / Execution context</p>
+            <h2>Trace a command and its children.</h2>
             <p>Read the current attempt inside a handler or interceptor. Nested commands get a new command ID and retain the operation’s correlation ID. The immediate parent supplies the causation ID. The context stays on the calling thread.</p>
 <pre><code>var context = CommandContext.current().orElseThrow();
 var operation = context.correlationId();
 var attempt = context.commandId();
 var parent = context.causationId();</code></pre>
-            <p>See the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-core#command-context">core guide</a> for host metadata and the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring">Spring guide</a> for proxy and handler requirements.</p>
-            <p>Register one optional <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter#provide-command-metadata"><code>CommandMetadataProvider</code> bean</a> to attach the pod name or current user. Each root command gets a fresh snapshot before replay lookup. Read it with <code>context.metadata().attributes()</code>. Child commands inherit the snapshot.</p>
-            <h3>Optional MVC endpoint</h3>
-            <p>Add <code>spring-boot-starter-webmvc</code> and a <code>CommandTypeRegistry</code> bean mapping external names to allowed commands. Set <code>commandkit.web.enabled=true</code> to expose POST /api/commands. Use <code>commandkit.web.path</code> to customize the path. See the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter">starter settings</a>.</p>
-            <h3>Validation and interception</h3>
-            <p>The scanner discovers ordered <code>CommandInterceptor</code> and <code>CommandValidator&lt;?&gt;</code> beans. Interceptors wrap Jakarta Bean Validation when available, then matching custom validators and the handler. Spring infers the target type of a concrete validator. Rejected commands skip the handler. Replays bypass business execution.</p>
-            <h3>Strict transport decoding</h3>
-            <p>The decoder resolves only allowlisted type names and creates canonical JSON for replay comparison. Unknown types, unexpected payload fields, and malformed payloads are rejected. The envelope carries <code>type</code>, <code>data</code> and an optional UUID <code>idempotencyId</code>.</p>
-            <p>An unknown command name returns HTTP 400. An allowed command without a handler fails at dispatch with HTTP 500. Reusing a retry key with different input in the same scope returns HTTP 409.</p>
+            <p>The root has a null parent. A nested dispatch inherits metadata and receives its own attempt ID, even on another bus. Supply each retry key explicitly. The previous context is restored on success or failure. Other threads do not inherit it.</p>
+            <h3>Attach a hostname and current user</h3>
+            <p>Register one optional provider. Here <code>CurrentUser</code> is an application service returning an <code>Optional&lt;String&gt;</code> from trusted server state. Read it inside the lambda so each request sees its own user.</p>
+<pre><code>@Bean
+CommandMetadataProvider commandMetadataProvider(
+        @Value("${HOSTNAME:unknown}") String hostname, CurrentUser user) {
+
+    return () -&gt; {
+        var attributes = new HashMap&lt;String, String&gt;();
+        attributes.put("hostname", hostname);
+        user.id().ifPresent(id -&gt; attributes.put("userId", id));
+
+        return attributes;
+    };
+}</code></pre>
+            <p>Read <code>context.metadata().attributes()</code> in a handler. The provider runs once per root before scope resolution, including retries. Children share the immutable snapshot. The library never copies arbitrary headers or the request principal into metadata. Adding a user ID leaves the retry scope unchanged.</p>
+            <h3>Share metadata across synchronous calls</h3>
+<pre><code>var metadata = new CommandMetadata(null, Map.of("locale", "en"));
+String greeting = CommandContext.withMetadata(metadata,
+        () -&gt; bus.dispatch(new Greet("Ada")));</code></pre>
+            <p>A null correlation ID generates a UUID. Use <code>currentMetadata()</code> between calls inside the callback. Each root merges the supplied attributes with a fresh provider snapshot. Duplicate names, nulls, blank keys or values and control characters fail before execution. An active scope cannot be replaced.</p>
+            <a class="return" href="#contents">Back to contents ↑</a>
+        </section>
+        <section id="http">
+            <p class="eyebrow">06 / HTTP API</p>
+            <h2>Expose selected commands over HTTP.</h2>
+            <p>For Boot, add <code>org.springframework.boot:spring-boot-starter-webmvc</code> and enable the route in <code>application.properties</code>.</p>
+<pre><code>commandkit.web.enabled=true
+commandkit.web.path=/api/commands</code></pre>
+            <p>For explicit Spring MVC, use <code>@EnableCommandKitWeb</code> instead of <code>@EnableCommandKit</code> and provide a Jackson 3 <code>tools.jackson.databind.ObjectMapper</code> bean. In either setup, publish only the names clients may invoke.</p>
+<pre><code>@Bean
+CommandTypeRegistry commandTypes() {
+    return new CommandTypeRegistry(Map.of("greet", Greet.class));
+}</code></pre>
+<pre><code>curl -i http://localhost:8080/api/commands \
+  -H 'Content-Type: application/json' \
+  -H 'Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72' \
+  -d '{"type":"greet","data":{"name":"Ada"}}'</code></pre>
+            <p>Expect <code>Hello, Ada!</code> with HTTP 200. The decoder resolves the external <code>type</code> through the registry. Send a JSON object in <code>data</code>. To retry, add a UUID <code>idempotencyId</code> alongside those fields as in the <a href="#examples">web demo</a>. Omit it entirely for an unkeyed call.</p>
+            <h3>Response headers</h3>
+<pre><code>HTTP/1.1 200 OK
+Cache-Control: no-store
+Command-Id: 7aa7a496-97b0-41f0-b545-28250281ef68
+Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72
+Idempotency-Replayed: false</code></pre>
+            <p>On replay, <code>Command-Id</code> identifies the original execution, <code>Idempotency-Replayed</code> becomes true and <code>Correlation-Id</code> identifies the current operation. Supply one canonical UUID for tracing or let the server generate it. An explicit host metadata scope takes precedence.</p>
+            <div class="table-scroll">
+                <table>
+                    <caption>Default MVC responses</caption>
+                    <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
+                    <tbody>
+                        <tr><td>200</td><td>The business result, including a null result for a regular result type.</td></tr>
+                        <tr><td>204</td><td>Empty body for <code>Command&lt;Void&gt;</code> or <code>NoResult.INSTANCE</code>. Success headers still apply.</td></tr>
+                        <tr><td>400</td><td>Unknown type, invalid data, unexpected payload field, invalid or repeated correlation ID, malformed or null key, or key policy violation.</td></tr>
+                        <tr><td>409</td><td>A key already identifies different input in this scope.</td></tr>
+                        <tr><td>500</td><td>An exposed command reached dispatch without a handler. The response is empty.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>The default scanner warns once per exposed class missing a handler, even with multiple aliases. It only checks registered public types. Internal command classes are not scanned for missing handlers.</p>
+            <a class="return" href="#contents">Back to contents ↑</a>
         </section>
         <section id="idempotency">
-            <p class="eyebrow">04 / Reliability</p>
-            <h2>Retries need an explicit contract.</h2>
+            <p class="eyebrow">07 / Idempotency</p>
+            <h2>Execute once and replay a stored result.</h2>
             <div class="table-scroll">
                 <table>
                     <caption>Three identities with separate responsibilities</caption>
@@ -125,33 +318,92 @@ var parent = context.causationId();</code></pre>
                     </tbody>
                 </table>
             </div>
-            <p><code>commandkit.idempotency.policy</code> defaults to <code>disabled</code> without a store and <code>optional</code> with one. Select <code>required</code> to reject unkeyed calls. Missing required keys and forbidden keys return 400. Both optional and required policies need a store.</p>
+            <h3>Call the gateway directly</h3>
+            <p>Use <code>new CommandGateway(bus)</code> for unkeyed calls. For retries, pass your application’s <code>CommandExecutionStore</code> as shown here or inject the Boot gateway with a store bean.</p>
+<pre><code>var gateway = new CommandGateway(bus, store, Clock.systemUTC());
+var command = new Greet("Ada");
+var direct = gateway.execute(new CommandSubmission&lt;&gt;(command, "greet"));
+
+var key = new IdempotencyKey(UUID.randomUUID());
+var submission = new CommandSubmission&lt;&gt;(command, "greet", key, "{\"name\":\"Ada\"}");
+CommandExecution&lt;String&gt; first = gateway.execute(submission);
+CommandExecution&lt;String&gt; replay = gateway.execute(submission);</code></pre>
+            <p>The direct call skips storage. The next two calls share a receipt and result. Only <code>replay.replayed()</code> is true. Provide a stable canonical payload for keyed Java submissions. The MVC decoder prepares it from the decoded command, sorting object properties recursively while preserving array order.</p>
+            <h3 id="policy">Choose a key policy</h3>
+            <div class="table-scroll">
+                <table>
+                    <caption>commandkit.idempotency.policy</caption>
+                    <thead><tr><th scope="col">Policy</th><th scope="col">Key omitted</th><th scope="col">Valid key supplied</th></tr></thead>
+                    <tbody>
+                        <tr><td>disabled</td><td>Dispatch</td><td>Reject</td></tr>
+                        <tr><td>optional</td><td>Dispatch</td><td>Execute or replay</td></tr>
+                        <tr><td>required</td><td>Reject</td><td>Execute or replay</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>The default is <code>disabled</code> without a store and <code>optional</code> with one. Both optional and required policies need a store at startup. Pass <code>IdempotencyPolicy.REQUIRED</code> as the fourth gateway constructor argument to require keys in Java. Policy violations raise <code>IdempotencyPolicyException</code>. Direct bus dispatch bypasses the gateway.</p>
+            <a class="return" href="#contents">Back to contents ↑</a>
+        </section>
+        <section id="storage">
+            <p class="eyebrow">08 / Persistence</p>
+            <h2>Isolate retry keys and persist results.</h2>
             <p>Retry keys are global by default. To isolate callers, register a <code>ScopedCommandExecutionStore</code> and an <code>IdempotencyScopeResolver</code> bean that reads trusted application data. A failed resolution stops the request before lookup.</p>
             <p>For example, a Spring Boot application can supply a <code>CurrentWorkspace</code> service that returns a verified workspace ID or throws when unavailable.</p>
 <pre><code>@Bean
 IdempotencyScopeResolver idempotencyScopeResolver(CurrentWorkspace workspace) {
     return () -&gt; IdempotencyScope.of("workspace", workspace.requireId());
 }</code></pre>
-            <p>The gateway calls <code>executeScoped</code> directly for both global and custom scopes. See the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter#isolate-retry-keys">starter guide</a> for transaction configuration.</p>
-            <p>The host store must atomically reserve a key, compare its type and canonical payload, execute a new handler, and persist its receipt and result in the same transaction. A handler failure must roll back the reservation. Concurrent retries must converge on the original receipt and result.</p>
+            <p>The resolver runs once per permitted keyed request. Returning null or a global scope fails the request. Unkeyed calls skip resolution. A resolver requires a scoped store at construction. In plain Java, pass the resolver after the policy as the fifth gateway argument.</p>
+            <aside><strong>Changing scopes can run a command twice.</strong> A retry in a new namespace cannot find the old receipt. Migrate entries using verified ownership or let the previous retry window expire before switching. Never fall back to a global lookup on a scoped miss.</aside>
+            <h3>Implement the store</h3>
+<pre><code>&lt;R&gt; CommandExecution&lt;R&gt; execute(
+        CommandSubmission&lt;R&gt; submission,
+        CommandReceipt candidate,
+        Supplier&lt;R&gt; handler);</code></pre>
+            <p>A scoped store implements <code>executeScoped</code> with an extra first parameter of type <code>IdempotencyScope</code>. The gateway calls this method even for <code>IdempotencyScope.GLOBAL</code>. Put Spring’s <code>@Transactional</code> on the public implementation and include business writes in the same transaction.</p>
+            <ol class="steps">
+                <li>Atomically reserve the complete scope and key pair or read its committed entry. Preserve component order and case, for example with a JSON array. Use the empty array for global keys. Avoid delimiter joins and the redacted <code>toString()</code>.</li>
+                <li>On a hit, compare the command type and canonical payload. Throw <code>IdempotencyConflictException</code> on mismatch. Otherwise return <code>stored.asReplay()</code> with the original receipt and result. The current attempt still has its own ID.</li>
+                <li>On a miss, invoke <code>handler.get()</code> once on the calling thread. Save <code>new CommandExecution&lt;&gt;(candidate, result)</code> atomically with the business changes. Preserve null results. Roll back the reservation on failure.</li>
+                <li>Make concurrent retries converge on the committed entry. Version stored results across deployments and retain them for the agreed retry window. After expiry, reuse of a key can trigger fresh execution.</li>
+            </ol>
             <aside><strong>The demo is intentionally temporary.</strong> Its synchronized in-memory store illustrates replay behavior in one process. Production needs durable storage and transaction boundaries covering business writes. External effects generally need an outbox.</aside>
-            <h3>Host responsibilities</h3>
-            <p>Authentication, authorization, retry key isolation, key retention, schema migrations, durable execution storage, and HTTP error mapping belong to the application. Authorize access before replay lookup. The controller maps retry conflicts to HTTP 409. This library does not promise exactly-once effects across independent systems.</p>
+            <a class="return" href="#contents">Back to contents ↑</a>
+        </section>
+        <section id="security">
+            <p class="eyebrow">09 / Access control</p>
+            <h2>Protect the replay path.</h2>
+            <p>In this version the application owns authentication and authorization. Check the caller’s current permissions before each <code>gateway.execute</code>, including retries. Apply equivalent checks to direct Java entry points. A servlet filter only covers HTTP requests.</p>
+            <aside><strong>Handler checks alone cannot protect a stored result.</strong> A replay skips interceptors, validators and the handler, including method-level checks such as <code>@PreAuthorize</code>. If permissions change after the first call, verify access again before disclosing the saved response.</aside>
+            <p>Two users sharing a workspace scope can match the same key, type and payload. Include a verified user ID in the scope when results are private to a user. This gives each user an independent execution for that key. For globally unique operations, enforce uniqueness in the domain and check access to the saved result separately.</p>
+            <p>Derive identity from authenticated server state. Treat correlation IDs, payload fields and retry keys as client input. Keep credentials and sensitive data out of metadata and logs.</p>
+            <a class="return" href="#contents">Back to contents ↑</a>
         </section>
         <section id="releases">
-            <p class="eyebrow">05 / Open source</p>
-            <h2>Built to be read, tested, and reused.</h2>
+            <p class="eyebrow">10 / Resources</p>
+            <h2>Examples and releases.</h2>
             <p>The project includes tests, an executable Spring example, and workflows for Java 21/25 verification, GitHub Pages, and signed Maven Central releases. See <a href="https://github.com/fahrenheit9/command-kit/releases">GitHub Releases</a> for available versions and release notes.</p>
             <p>The <a href="https://github.com/fahrenheit9/command-kit/tree/main/docs/adr">architecture decision records</a> explain the project scope and the choices behind the public API.</p>
             <p>Maintainers can follow the <a href="https://github.com/fahrenheit9/command-kit/blob/main/RELEASING.md">release guide</a> to publish a new version or backport a fix.</p>
-            <p>Contributions are welcome. Follow <code>CONTRIBUTING.md</code>, keep command-core independent of frameworks, and include meaningful behavior tests. Distributed under the MIT license.</p>
+            <p>Native images are outside the verified JVM matrix. Test reflection, proxies and JSON binding in your own native executable. See the <a href="https://github.com/fahrenheit9/command-kit/blob/main/CONTRIBUTING.md">contribution guide</a> for development conventions.</p>
             <div class="cards">
-                <article><h3>Core</h3><p>JDK-only production code. Typed routing, interceptors, validators, and idempotency contracts.</p></article>
-                <article><h3>Spring</h3><p>Proxy-aware discovery, strict JSON transport, validation, and an explicit REST adapter.</p></article>
-                <article><h3>Example</h3><p>A small application to run, inspect, and adapt. No RabbitMQ-specific business code.</p></article>
+                <article><h3><a href="https://github.com/fahrenheit9/command-kit/tree/main/examples/plain-java">Plain Java</a></h3><p>Build a bus and dispatch a typed greeting without a framework.</p></article>
+                <article><h3><a href="https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-bus">Spring Boot</a></h3><p>Discover an application service and run a local command without HTTP.</p></article>
+                <article><h3><a href="https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-demo">MVC demo</a></h3><p>Inspect the registry, validators, interceptor and in-memory replay store.</p></article>
             </div>
+            <a class="return" href="#contents">Back to contents ↑</a>
         </section>
     </main>
-    <footer><span>Command Kit</span><p>Typed Java commands. Explicit application boundaries.</p><a href="#main">Back to top ↑</a></footer>
+    <footer>
+        <div>
+            <span>Command Kit</span>
+            <p>Created by <a href="https://www.adrienhoudart.be/">Adrien Houdart ↗</a></p>
+        </div>
+        <nav aria-label="Project links">
+            <a href="https://github.com/fahrenheit9/command-kit">GitHub</a>
+            <a href="https://github.com/fahrenheit9/command-kit/blob/main/LICENSE">MIT license</a>
+            <a href="#main">Back to top ↑</a>
+        </nav>
+    </footer>
 </body>
 </html>
