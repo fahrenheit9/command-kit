@@ -30,18 +30,18 @@ class CommandPipelineDiscoveryTest {
 
     @Test
     void discoversOrderedInterceptorsAndTypedValidators() {
-        // Exercise
+        // Act
         context().run(context -> {
-            // Verify
+            // Assert
             assertThat(context).hasNotFailed();
 
-            // Setup
+            // Arrange
             var commands = context.getBean(CommandBus.class);
 
-            // Exercise & Verify
+            // Act & Assert
             assertThat(commands.dispatch(new SampleCommand("Hello"))).isEqualTo("Hello");
 
-            // Verify
+            // Assert
             assertThat(context.getBean(Events.class).values)
                     .containsExactly("outer-before", "inner-before", "validate", "handler",
                             "inner-after", "outer-after");
@@ -50,13 +50,13 @@ class CommandPipelineDiscoveryTest {
 
     @Test
     void discoveredValidatorCanRejectBeforeHandlerExecution() {
-        // Setup
+        // Arrange
         context().run(context -> {
-            // Exercise & Verify
+            // Act & Assert
             assertThatThrownBy(() -> context.getBean(CommandBus.class).dispatch(new SampleCommand("reject")))
                     .isInstanceOf(CommandValidationException.class);
 
-            // Verify
+            // Assert
             assertThat(context.getBean(Events.class).values)
                     .containsExactly("outer-before", "inner-before", "validate", "inner-after", "outer-after");
         });
@@ -64,18 +64,18 @@ class CommandPipelineDiscoveryTest {
 
     @Test
     void validatesJakartaConstraintsInsideInterceptors() {
-        // Setup
+        // Arrange
         try (var factory = Validation.buildDefaultValidatorFactory()) {
-            // Exercise
+            // Act
             context().withBean("beanValidator", Validator.class, factory::getValidator).run(context -> {
-                // Verify
+                // Assert
                 assertThat(context).hasNotFailed();
 
-                // Exercise & Verify
+                // Act & Assert
                 assertThatThrownBy(() -> context.getBean(CommandBus.class).dispatch(new SampleCommand(" ")))
                         .isInstanceOf(ConstraintViolationException.class);
 
-                // Verify
+                // Assert
                 assertThat(context.getBean(Events.class).values)
                         .containsExactly("outer-before", "inner-before", "inner-after", "outer-after");
             });
@@ -84,7 +84,7 @@ class CommandPipelineDiscoveryTest {
 
     @Test
     void infersTheValidatorTargetThroughAJdkProxy() {
-        // Setup
+        // Arrange
         var events = new Events();
         var factory = new ProxyFactory(new SampleValidator(events));
         factory.setInterfaces(CommandValidator.class);
@@ -92,24 +92,24 @@ class CommandPipelineDiscoveryTest {
         var runner = context().withBean("proxiedValidator", CommandValidator.class,
                 () -> (CommandValidator<?>) factory.getProxy());
 
-        // Exercise
+        // Act
         runner.run(application -> {
             application.getBean(CommandBus.class).dispatch(new SampleCommand("Hello"));
 
-            // Verify
+            // Assert
             assertThat(events.values).containsExactly("validate");
         });
     }
 
     @Test
     void erasedValidatorFailsAtStartupWithBindingInstructions() {
-        // Setup
+        // Arrange
         CommandValidator<SampleCommand> erased = command -> {
         };
 
-        // Exercise
+        // Act
         context().withBean("unbound", CommandValidator.class, () -> erased).run(application -> {
-            // Verify
+            // Assert
             assertThat(application).hasFailed();
             assertThat(application.getStartupFailure()).hasStackTraceContaining("CommandValidator.forType");
         });

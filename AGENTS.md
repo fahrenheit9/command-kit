@@ -21,3 +21,16 @@ and belong to eager singleton beans. Group cohesive handlers in ApplicationServi
 
 Build/test the Maven reactor from the root. Keep examples excluded from Central publication.
 Never commit credentials, private signing keys, generated artifacts, or fabricated publication badges.
+
+## Test structure — Arrange, Act, Assert (AAA)
+
+Separate phases in each Java test with a blank line. Put each phase label on
+its own line immediately before the corresponding block.
+
+- `// Arrange` prepares inputs, fixtures, mocks and preconditions.
+- `// Act` invokes the behavior under test.
+- `// Assert` checks results, effects or interactions.
+
+Use `// Act & Assert` when an assertion invokes the behavior directly.
+Omit empty phases. In a multi-step scenario, repeat the labels as needed to
+keep each verification next to the action it checks.

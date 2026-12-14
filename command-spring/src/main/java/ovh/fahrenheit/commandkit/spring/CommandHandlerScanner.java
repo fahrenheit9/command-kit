@@ -21,6 +21,7 @@ import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.core.CommandInterceptor;
 import ovh.fahrenheit.commandkit.core.CommandPipeline;
 import ovh.fahrenheit.commandkit.core.CommandValidator;
+import ovh.fahrenheit.commandkit.core.ContextualCommandBus;
 import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
 
 import java.lang.reflect.InvocationTargetException;
@@ -41,8 +42,8 @@ import java.util.Set;
  *
  */
 @Slf4j
-public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAware,
-        SmartInitializingSingleton, CommandBus {
+public class CommandHandlerScanner extends ContextualCommandBus implements BeanPostProcessor,
+        BeanFactoryAware, SmartInitializingSingleton {
 
     private final List<HandlerMethod> discoveredHandlers = new ArrayList<>();
 
@@ -136,14 +137,14 @@ public class CommandHandlerScanner implements BeanPostProcessor, BeanFactoryAwar
     }
 
     @Override
-    public <R> R dispatch(Command<R> command) {
+    protected <R> R dispatchInContext(Command<R> command) {
         var ready = dispatcher;
 
         if (ready == null) {
             throw new IllegalStateException("Command handlers are not initialized yet");
         }
 
-        return ready.dispatch(command);
+        return forward(ready, command);
     }
 
     ////////////////////

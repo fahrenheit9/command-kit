@@ -1,8 +1,8 @@
 package ovh.fahrenheit.commandkit.core.internal;
 
 import ovh.fahrenheit.commandkit.core.Command;
-import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandHandlerNotFoundException;
+import ovh.fahrenheit.commandkit.core.ContextualCommandBus;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -10,7 +10,7 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /** Dispatches commands by exact runtime class using an immutable registry. */
-public final class CommandDispatcher implements CommandBus {
+public final class CommandDispatcher extends ContextualCommandBus {
     private final Map<Class<?>, Function<Command<?>, ?>> handlers;
 
     public static Builder builder() {
@@ -18,7 +18,7 @@ public final class CommandDispatcher implements CommandBus {
     }
 
     @Override
-    public <R> R dispatch(Command<R> command) {
+    protected <R> R dispatchInContext(Command<R> command) {
         Objects.requireNonNull(command, "Command is required");
 
         var handler = handlers.get(command.getClass());

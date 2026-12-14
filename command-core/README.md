@@ -53,6 +53,62 @@ overloads. Add `.interceptor(instance)` before building to wrap validation and
 dispatch. Validators match exact command classes. Supply their type explicitly
 in Java, where lambdas may erase their generic type. See the [executable example](../examples/plain-java).
 
+## Command context
+
+Existing calls to `bus.dispatch(command)` and `gateway.execute(submission)`
+work unchanged. The built-in buses and gateway bind an immutable
+`CommandContext` to the calling thread. A handler or interceptor can inspect
+the optional context without adding a method parameter.
+
+```java
+CommandContext.current().ifPresent(context -> {
+    var operation = context.correlationId();
+    var attempt = context.commandId();
+    var parent = context.causationId();
+});
+```
+
+| Value | Meaning |
+| --- | --- |
+| `commandId()` | Fresh server ID for each dispatch or gateway attempt. The gateway, store, interceptors and handler share it. |
+| `correlationId()` | UUID shared by the operation. Generated at the root by default. |
+| `causationId()` | Immediate parent command ID, or null for a root. |
+| `metadata()` | Correlation UUID and immutable host attributes, available through `metadata().attributes()`. |
+
+A nested public dispatch starts a child even when it uses another bus.
+Passing through a pipeline layer keeps the same attempt. Each child inherits
+the operation metadata. Supply retry keys explicitly on individual
+submissions. A parent key never becomes a child key.
+
+### Supply trusted metadata
+
+Use `CommandContext.withMetadata` to share host-defined attributes across
+synchronous commands. For example, given the greeting bus above:
+
+```java
+var metadata = new CommandMetadata(null, Map.of("locale", "en"));
+String greeting = CommandContext.withMetadata(metadata, () -> bus.dispatch(new Greet("Ada")));
+```
+
+A null correlation ID generates a UUID. The default attribute map is empty.
+The constructor copies the map and rejects nulls, blank keys or values and
+control characters. Keep unverified client data out of host attributes.
+Correlation IDs are for tracing only.
+
+The callback can issue multiple root commands with the same metadata.
+`currentMetadata()` is available throughout the callback, while `current()`
+is empty between commands. Replacing an active scope raises
+`IllegalStateException`. Each synchronous call restores the previous context
+on return or failure. Other threads do not inherit it. Invoke the store's
+handler supplier synchronously on the calling thread.
+
+A custom `CommandBus` called by the gateway sees its active context. For
+standalone dispatch, a custom implementation can extend `ContextualCommandBus`
+and implement `dispatchInContext`. Use `forward(delegate, command)` to continue
+the same attempt and public `dispatch` to start a child. Forward the original
+command instance so the delegate can recognize the handoff through a proxy.
+Once the handler starts, dispatching even the same instance creates a child.
+
 ## Use the gateway
 
 ```java
@@ -71,7 +127,63 @@ Only `replay.replayed()` is true. Without a store use `new CommandGateway(bus)`.
 Pass `IdempotencyPolicy.REQUIRED` as a fourth constructor argument to require keys.
 A missing or forbidden key raises `IdempotencyPolicyException`.
 
+## Scoped retry keys
+
+By default, keyed submissions share a global namespace. Existing stores keep
+their own key handling. For isolation, supply a `ScopedCommandExecutionStore`
+and a resolver. Here `workspace.requireId()` reads a verified workspace ID
+from a host service or throws if unavailable.
+
+```java
+IdempotencyScopeResolver resolver = () -> IdempotencyScope.of("workspace", workspace.requireId());
+var gateway = new CommandGateway(bus, store, Clock.systemUTC(),
+        IdempotencyPolicy.OPTIONAL, resolver);
+var result = gateway.execute(submission);
+```
+
+Reusing a key with a different command type or payload in the same scope
+causes a conflict. Keep scope components separate and preserve their exact
+case. Never derive identity from the payload, correlation UUID or retry key.
+
+The gateway resolves scope once for each permitted keyed submission before
+calling the store. Resolver exceptions propagate. Invalid components and
+null or global resolver results raise `IdempotencyPolicyException` before
+lookup or execution. Unkeyed calls skip scope resolution. A resolver with
+an incompatible or absent store fails gateway construction.
+
+### Store compatibility and migration
+
+Existing `CommandExecutionStore` implementations work unchanged without a
+resolver. To opt in, implement `ScopedCommandExecutionStore.executeScoped`.
+Its first parameter is the scope, followed by the existing submission,
+candidate receipt and handler. The gateway calls `executeScoped` directly
+for every keyed submission to a scoped store. Without a resolver it passes
+`IdempotencyScope.GLOBAL`. The original three-argument method remains
+available for callers using the base store interface.
+
+1. Use the complete pair of scope and original retry key for atomic reservation,
+   lookup, uniqueness, result persistence and cleanup. Keep the receipt and
+   canonical payload unchanged. The [example store](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/infrastructure/InMemoryExecutionStore.java)
+   uses an immutable composite key under a process-local lock.
+2. Persist the ordered scope components losslessly. For example, use a canonical
+   JSON array with exact comparison and a non-null scope column. Reserve the
+   empty array for global entries. Never concatenate components with a delimiter
+   or persist the redacted `toString()` value.
+3. Before changing the resolver or enabling isolation, migrate existing entries
+   using verified ownership or drain the retry window under the old policy.
+   Switching namespaces without migration can execute old retries again.
+   Never fall back to global entries on a scoped miss.
+
+A scope determines which records can match. The host must still authorize
+each request and the disclosure of stored results.
+
 ## Store contract
+
+The current attempt ID matches the candidate receipt, including during replay
+lookup. On a hit, return the original receipt unchanged. The handler pipeline
+does not run, and the fresh attempt ID remains available to the store through
+`CommandContext.current()`. Metadata is outside the canonical payload and
+the receipt. The host remains responsible for authorization and scoped lookup.
 
 The store receives only keyed submissions. Its generic method ties a command
 to its result type, including `Void` with a null result.

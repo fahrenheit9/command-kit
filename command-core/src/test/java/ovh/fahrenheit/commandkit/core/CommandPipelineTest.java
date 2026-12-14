@@ -17,7 +17,7 @@ class CommandPipelineTest {
 
     @Test
     void interceptorsWrapValidationAndHandlerInDeclaredOrder() {
-        // Setup
+        // Arrange
         var events = new ArrayList<String>();
 
         var pipeline = new CommandPipeline(bus(() -> {
@@ -25,17 +25,17 @@ class CommandPipelineTest {
             return "result";
         }), List.of(tracing("outer", events), tracing("inner", events)), List.of(validator(events, false)));
 
-        // Exercise & Verify
+        // Act & Assert
         assertThat(pipeline.dispatch(new SampleCommand())).isEqualTo("result");
 
-        // Verify
+        // Assert
         assertThat(events).containsExactly("outer-before", "inner-before", "validate", "handler",
                 "inner-after", "outer-after");
     }
 
     @Test
     void failedValidationStopsHandlerAndPropagatesThroughInterceptor() {
-        // Setup
+        // Arrange
         var events = new ArrayList<String>();
 
         var pipeline = new CommandPipeline(bus(() -> {
@@ -43,18 +43,18 @@ class CommandPipelineTest {
             return "result";
         }), List.of(tracing("outer", events)), List.of(validator(events, true)));
 
-        // Exercise & Verify
+        // Act & Assert
         assertThatThrownBy(() -> pipeline.dispatch(new SampleCommand()))
                 .isInstanceOf(CommandValidationException.class)
                 .hasMessage("Invalid command");
 
-        // Verify
+        // Assert
         assertThat(events).containsExactly("outer-before", "validate", "outer-after");
     }
 
     @Test
     void targetedInterceptorsAndValidatorsSkipOtherCommands() {
-        // Setup
+        // Arrange
         var events = new ArrayList<String>();
 
         CommandInterceptor targeted = new CommandInterceptor() {
@@ -73,22 +73,22 @@ class CommandPipelineTest {
         var pipeline = new CommandPipeline(bus(() -> "result"), List.of(targeted),
                 List.of(validator(events, false)));
 
-        // Exercise & Verify
+        // Act & Assert
         assertThat(pipeline.dispatch(new OtherCommand())).isEqualTo("result");
 
-        // Verify
+        // Assert
         assertThat(events).isEmpty();
 
-        // Exercise & Verify
+        // Act & Assert
         assertThat(pipeline.dispatch(new SampleCommand())).isEqualTo("result");
 
-        // Verify
+        // Assert
         assertThat(events).containsExactly("intercept", "validate");
     }
 
     @Test
     void replaySkipsTheEntirePipeline() {
-        // Setup
+        // Arrange
         var events = new ArrayList<String>();
 
         var pipeline = new CommandPipeline(bus(() -> {
@@ -110,11 +110,11 @@ class CommandPipelineTest {
 
         var gateway = new CommandGateway(pipeline, store, Clock.systemUTC());
 
-        // Exercise & Verify
+        // Act & Assert
         assertThat(gateway.execute(new CommandSubmission<>(new SampleCommand(), "Sample", key, "{}")).receipt())
                 .isSameAs(original);
 
-        // Verify
+        // Assert
         assertThat(events).isEmpty();
     }
 

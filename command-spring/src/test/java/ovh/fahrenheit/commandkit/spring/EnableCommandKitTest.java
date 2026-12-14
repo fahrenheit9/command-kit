@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
+import ovh.fahrenheit.commandkit.core.CommandContext;
+import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
@@ -21,34 +23,54 @@ class EnableCommandKitTest {
 
     @Test
     void localBusDispatchesWithoutHttpBeans() {
-        // Exercise
+        // Act
         context.withUserConfiguration(Local.class).run(application -> {
-            // Verify
+            // Assert
             assertThat(application).hasSingleBean(CommandBus.class).doesNotHaveBean(CommandDecoder.class);
 
-            // Exercise & Verify
+            // Act & Assert
             assertThat(application.getBean(CommandBus.class).dispatch(new Greet("Ada"))).isEqualTo("Ada");
         });
     }
 
     @Test
     void webAnnotationWorksWithoutStorage() {
-        // Exercise
+        // Act
         webContext().withUserConfiguration(Web.class).run(application -> {
-            // Verify
+            // Assert
             assertThat(application).hasSingleBean(CommandController.class)
                     .hasSingleBean(CommandGateway.class);
         });
     }
 
     @Test
+    void springDispatchPreservesTheGatewayAttemptAndCreatesIndependentDirectAttempts() {
+        // Arrange
+        webContext().withUserConfiguration(Web.class).run(application -> {
+            var gateway = application.getBean(CommandGateway.class);
+            var bus = application.getBean(CommandBus.class);
+
+            // Act
+            var execution = gateway.execute(new CommandSubmission<>(new Inspect(), "inspect"));
+            var direct = bus.dispatch(new Inspect());
+
+            // Assert
+            assertThat(execution.result().commandId()).isEqualTo(execution.receipt().commandId());
+            assertThat(execution.result().causationId()).isNull();
+            assertThat(direct.commandId()).isNotEqualTo(execution.receipt().commandId());
+            assertThat(direct.causationId()).isNull();
+            assertThat(CommandContext.current()).isEmpty();
+        });
+    }
+
+    @Test
     void webAnnotationUsesHostStorage() {
-        // Setup
+        // Arrange
         var configured = webContext().withBean(CommandExecutionStore.class, () -> mock(CommandExecutionStore.class));
 
-        // Exercise
+        // Act
         configured.withUserConfiguration(Web.class).run(application -> {
-            // Verify
+            // Assert
             assertThat(application).hasSingleBean(CommandController.class)
                     .hasSingleBean(CommandGateway.class);
         });
@@ -65,7 +87,16 @@ class EnableCommandKitTest {
     record Greet(String name) implements Command<String> {
     }
 
+    record Inspect() implements Command<CommandContext> {
+    }
+
     static class GreetingApplicationService {
+
+        @CommandHandler
+        public CommandContext inspect(Inspect command) {
+            return CommandContext.current().orElseThrow();
+        }
+
 
         @CommandHandler
         public String handle(Greet command) {

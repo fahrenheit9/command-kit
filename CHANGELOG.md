@@ -2,6 +2,15 @@
 
 ## Unreleased — 0.2.0
 
+- Propagate immutable host-defined attributes through synchronous dispatch,
+  nested calls and store lookup.
+- Accept and return a correlation UUID on MVC success while preserving original
+  execution receipts on replay.
+- Keep retry keys global by default and support host-defined isolation
+  through a no-argument scope resolver and a scope-aware store.
+- Preserve dispatch advice and the execution ID through JDK and class proxies.
+  Call scoped stores through the same transactional entry point for all scopes.
+- Reject reentrant use of an in-progress retry key in the demo store.
 - Move the Spring modules to Boot 4.2 and Jackson 3.
 - Resolve inherited generic handlers on final proxies and reject unadvisable final methods.
 - Warn at startup when an HTTP command lacks a local handler. Improve starter diagnostics and IDE metadata.

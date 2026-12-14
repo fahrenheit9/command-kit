@@ -23,45 +23,45 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CommandHandlerScannerTest {
     @Test
     void annotatedMethodsAreDiscoveredWithoutExplicitRegistrations() {
-        // Exercise
+        // Act
         contextWith(new SuccessfulHandler()).run(context -> {
-            // Verify
+            // Assert
             assertThat(context).hasNotFailed();
 
-            // Setup
+            // Arrange
             var command = new SampleCommand("Hello");
 
-            // Exercise
+            // Act
             var receipt = context.getBean(CommandBus.class).dispatch(command);
 
-            // Verify
+            // Assert
             assertThat(receipt.content()).isEqualTo(command.content());
         });
     }
 
     @Test
     void invokesVoidHandlersForCommandsWithoutResults() {
-        // Setup
+        // Arrange
         var handler = new VoidHandler();
 
-        // Exercise
+        // Act
         contextWith(handler).run(context -> {
-            // Verify
+            // Assert
             assertThat(context).hasNotFailed();
 
-            // Exercise & Verify
+            // Act & Assert
             assertThat(context.getBean(CommandBus.class).dispatch(new VoidCommand())).isNull();
 
-            // Verify
+            // Assert
             assertThat(handler.calls).hasValue(1);
         });
     }
 
     @Test
     void duplicateHandlersFailAtStartup() {
-        // Exercise
+        // Act
         contextWith(new SuccessfulHandler(), new SuccessfulHandler()).run(context -> {
-            // Verify
+            // Assert
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).hasStackTraceContaining(
                     "Duplicate command handler: " + SampleCommand.class.getName()
@@ -72,9 +72,9 @@ class CommandHandlerScannerTest {
     @ParameterizedTest
     @MethodSource("invalidHandlers")
     void invalidSignaturesFailAtStartup(Object invalid) {
-        // Exercise
+        // Act
         contextWith(invalid).run(context -> {
-            // Verify
+            // Assert
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).hasStackTraceContaining("Invalid @CommandHandler method");
         });
@@ -82,18 +82,18 @@ class CommandHandlerScannerTest {
 
     @Test
     void applicationExceptionsAreNotWrappedInReflectionExceptions() {
-        // Setup
+        // Arrange
         var failure = new IllegalStateException("Application failure");
 
-        // Exercise
+        // Act
         contextWith(new FailingHandler(failure)).run(context -> {
-            // Verify
+            // Assert
             assertThat(context).hasNotFailed();
 
-            // Setup
+            // Arrange
             var command = new SampleCommand("Hello");
 
-            // Exercise & Verify
+            // Act & Assert
             assertThatThrownBy(() -> context.getBean(CommandBus.class).dispatch(command))
                     .isSameAs(failure);
         });
@@ -102,7 +102,7 @@ class CommandHandlerScannerTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void proxyAdviceIsPreserved(boolean classProxy) {
-        // Setup
+        // Arrange
         var calls = new AtomicInteger();
 
         var factory = new ProxyFactory(new SuccessfulHandler());
@@ -114,26 +114,26 @@ class CommandHandlerScannerTest {
             return invocation.proceed();
         });
 
-        // Exercise
+        // Act
         contextWith(factory.getProxy()).run(context -> {
-            // Verify
+            // Assert
             assertThat(context).hasNotFailed();
 
-            // Setup
+            // Arrange
             var command = new SampleCommand("Hello");
 
-            // Exercise & Verify
+            // Act & Assert
             assertThat(context.getBean(CommandBus.class).dispatch(command).content())
                     .isEqualTo(command.content());
 
-            // Verify
+            // Assert
             assertThat(calls).hasValue(1);
         });
     }
 
     @Test
     void dispatchBeforeStartupIsRejected() {
-        // Exercise & Verify
+        // Act & Assert
         assertThatThrownBy(() -> new CommandHandlerScanner().dispatch(
                 new SampleCommand("Hello")
         ))
@@ -143,10 +143,12 @@ class CommandHandlerScannerTest {
 
     @Test
     void rejectsLateHandlersAndPreservesTheFrozenBus() {
+        // Arrange
         new ApplicationContextRunner().withUserConfiguration(ScannerConfiguration.class)
                 .withBean("lateHandler", SuccessfulHandler.class, SuccessfulHandler::new,
                         definition -> definition.setLazyInit(true))
                 .run(context -> {
+                    // Act & Assert
                     assertThatThrownBy(() -> context.getBean("lateHandler"))
                             .hasStackTraceContaining("eager singleton");
                     assertThatThrownBy(() -> context.getBean(CommandBus.class).dispatch(new SampleCommand("test")))
@@ -156,6 +158,7 @@ class CommandHandlerScannerTest {
 
     @Test
     void rejectsNonSingletonHandlers() {
+        // Act & Assert
         new ApplicationContextRunner().withUserConfiguration(ScannerConfiguration.class)
                 .withBean("prototype", SuccessfulHandler.class, SuccessfulHandler::new,
                         definition -> definition.setScope("prototype"))
@@ -165,10 +168,13 @@ class CommandHandlerScannerTest {
 
     @Test
     void rejectsFinalHandlersOnClassProxies() {
+        // Arrange
         var factory = new ProxyFactory(new FinalMethodService());
         factory.setProxyTargetClass(true);
 
+        // Act
         contextWith(factory.getProxy()).run(context -> {
+            // Assert
             assertThat(context).hasFailed();
             assertThat(context.getStartupFailure()).hasStackTraceContaining("cannot advise final");
         });
@@ -183,10 +189,15 @@ class CommandHandlerScannerTest {
 
     @Test
     void invokesGenericInterfaceThroughItsErasedJdkProxyMethod() {
+        // Arrange
         var factory = new ProxyFactory(new GenericService());
 
+        // Act
         contextWith(factory.getProxy()).run(context -> {
+            // Assert
             assertThat(context).hasNotFailed();
+
+            // Act & Assert
             assertThat(context.getBean(CommandBus.class).dispatch(new SampleCommand("hello")))
                     .isEqualTo(new SampleResult("hello"));
         });

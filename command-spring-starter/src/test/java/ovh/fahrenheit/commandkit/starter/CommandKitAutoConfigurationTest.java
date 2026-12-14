@@ -15,6 +15,8 @@ import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.core.IdempotencyScope;
+import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
 import ovh.fahrenheit.commandkit.spring.CommandController;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
 import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
@@ -42,12 +44,12 @@ class CommandKitAutoConfigurationTest {
 
     @Test
     void startsWithoutWebOrJackson() {
-        // Setup
+        // Arrange
         var context = local.withClassLoader(new FilteredClassLoader("org.springframework.web", "tools.jackson"));
 
-        // Exercise
+        // Act
         context.run(application -> {
-            // Verify
+            // Assert
             assertThat(application).hasSingleBean(CommandBus.class)
                     .doesNotHaveBean(CommandLoggingInterceptor.class)
                     .hasSingleBean(CommandGateway.class);
@@ -56,9 +58,9 @@ class CommandKitAutoConfigurationTest {
 
     @Test
     void webApplicationExposesNothingByDefault() {
-        // Exercise
+        // Act
         web.run(application -> {
-            // Verify
+            // Assert
             assertThat(application).hasSingleBean(CommandBus.class)
                     .doesNotHaveBean(CommandDecoder.class)
                     .doesNotHaveBean(CommandController.class);
@@ -67,12 +69,12 @@ class CommandKitAutoConfigurationTest {
 
     @Test
     void disabledStarterExposesNoBusOrController() {
-        // Setup
+        // Arrange
         var context = web.withPropertyValues("commandkit.enabled=false", "commandkit.web.enabled=true");
 
-        // Exercise
+        // Act
         context.run(application -> {
-            // Verify
+            // Assert
             assertThat(application).doesNotHaveBean(CommandBus.class)
                     .doesNotHaveBean(CommandGateway.class)
                     .doesNotHaveBean(CommandController.class);
@@ -81,14 +83,14 @@ class CommandKitAutoConfigurationTest {
 
     @Test
     void customGatewayReplacesTheDefault() {
-        // Setup
+        // Arrange
         var gateway = new CommandGateway(CommandBus.builder().build());
         var context = web.withPropertyValues("commandkit.web.enabled=true")
                 .withBean(CommandGateway.class, () -> gateway);
 
-        // Exercise
+        // Act
         context.run(application -> {
-            // Verify
+            // Assert
             assertThat(application).hasSingleBean(CommandController.class).hasSingleBean(CommandGateway.class);
             assertThat(application.getBean(CommandGateway.class)).isSameAs(gateway);
         });
@@ -96,12 +98,12 @@ class CommandKitAutoConfigurationTest {
 
     @Test
     void customBusReplacesScanner() {
-        // Setup
+        // Arrange
         var bus = CommandBus.builder().build();
 
-        // Exercise
+        // Act
         local.withBean(CommandBus.class, () -> bus).run(application -> {
-            // Verify
+            // Assert
             assertThat(application).doesNotHaveBean(CommandHandlerScanner.class);
             assertThat(application.getBean(CommandBus.class)).isSameAs(bus);
         });
@@ -109,12 +111,12 @@ class CommandKitAutoConfigurationTest {
 
     @Test
     void unkeyedCommandsNeedNoStore() {
-        // Setup
+        // Arrange
         var context = web.withPropertyValues("commandkit.web.enabled=true", "commandkit.logging.enabled=true");
 
-        // Exercise
+        // Act
         context.run(application -> {
-            // Verify
+            // Assert
             assertThat(application).hasSingleBean(CommandController.class)
                     .hasSingleBean(CommandLoggingInterceptor.class)
                     .hasSingleBean(CommandGateway.class);
@@ -124,26 +126,39 @@ class CommandKitAutoConfigurationTest {
     @ParameterizedTest
     @ValueSource(strings = {"optional", "required"})
     void policyRequiresStorageEvenWithoutHttp(String policy) {
-        // Setup
+        // Arrange
         var context = local.withPropertyValues("commandkit.idempotency.policy=" + policy);
 
-        // Exercise
+        // Act
         context.run(application -> {
-            // Verify
+            // Assert
             assertThat(application).hasFailed();
             assertThat(application.getStartupFailure()).hasStackTraceContaining("requires a CommandExecutionStore");
         });
     }
 
     @Test
+    void resolverRejectsLegacyStorageAtStartup() {
+        // Act
+        local.withBean(CommandExecutionStore.class, () -> mock(CommandExecutionStore.class))
+                .withBean(IdempotencyScopeResolver.class, () -> () -> IdempotencyScope.of("workspace"))
+                .run(application -> {
+                    // Assert
+                    assertThat(application).hasFailed();
+                    assertThat(application.getStartupFailure())
+                            .hasStackTraceContaining("IdempotencyScopeResolver requires a ScopedCommandExecutionStore");
+                });
+    }
+
+    @Test
     void storeAndWebSupportUseOneGatewayAndOneEndpoint() {
-        // Setup
+        // Arrange
         var context = web.withPropertyValues("commandkit.web.enabled=true")
                 .withBean(CommandExecutionStore.class, () -> mock(CommandExecutionStore.class));
 
-        // Exercise
+        // Act
         context.run(application -> {
-            // Verify
+            // Assert
             assertThat(application).hasSingleBean(CommandGateway.class)
                     .hasSingleBean(CommandController.class);
         });
@@ -152,12 +167,15 @@ class CommandKitAutoConfigurationTest {
     @Test
     @ExtendWith(OutputCaptureExtension.class)
     void warnsOncePerMissingCommandClassWithoutBlockingStartup(CapturedOutput output) {
+        // Arrange
         var registry = new CommandTypeRegistry(Map.of("greet", Greet.class, "alias", Greet.class,
                 "cancel", Cancel.class));
 
+        // Act
         mvc.withPropertyValues("commandkit.web.enabled=true")
                 .withBean(CommandTypeRegistry.class, () -> registry)
                 .run(application -> {
+                    // Assert
                     assertThat(application).hasSingleBean(CommandController.class);
 
                     var warnings = output.getAll().lines()
@@ -176,9 +194,12 @@ class CommandKitAutoConfigurationTest {
 
     @Test
     void customBusOwnsHttpRouting() {
+        // Arrange
         var bus = CommandBus.builder().register(Greet.class, command -> "Hello").build();
 
+        // Act
         mappedWeb().withBean(CommandBus.class, () -> bus).run(application -> {
+            // Assert
             assertThat(application).hasSingleBean(CommandController.class)
                     .doesNotHaveBean(CommandHandlerScanner.class);
         });
@@ -186,16 +207,21 @@ class CommandKitAutoConfigurationTest {
 
     @Test
     void customGatewayCanRouteOutsideTheLocalScanner() {
+        // Arrange
         var bus = CommandBus.builder().register(Greet.class, command -> "Hello").build();
 
+        // Act
         mappedWeb().withBean(CommandGateway.class, () -> new CommandGateway(bus)).run(application -> {
+            // Assert
             assertThat(application).hasSingleBean(CommandController.class);
         });
     }
 
     @Test
     void rejectsInvalidPolicyWithoutEchoingTheValue() {
+        // Act
         local.withPropertyValues("commandkit.idempotency.policy=private-value").run(application -> {
+            // Assert
             assertThat(application).hasFailed();
             assertThat(application.getStartupFailure())
                     .hasRootCauseMessage("commandkit.idempotency.policy must be disabled, optional or required");
@@ -204,8 +230,10 @@ class CommandKitAutoConfigurationTest {
 
     @Test
     void rejectsInvalidEndpointPath() {
+        // Act
         web.withPropertyValues("commandkit.web.enabled=true", "commandkit.web.path=relative")
                 .run(application -> {
+                    // Assert
                     assertThat(application).hasFailed();
                     assertThat(application.getStartupFailure())
                             .hasStackTraceContaining("commandkit.web.path must start with /");
@@ -214,14 +242,17 @@ class CommandKitAutoConfigurationTest {
 
     @Test
     void publishesStarterMetadataWithPolicyHints() throws Exception {
+        // Arrange
         var mapper = new ObjectMapper();
         var resource = "/META-INF/spring-configuration-metadata.json";
 
         try (var stream = CommandKitProperties.class.getResourceAsStream(resource)) {
+            // Act
             var metadata = mapper.readTree(stream);
             var properties = metadata.required("properties").valueStream()
                     .map(entry -> entry.required("name").asString()).toList();
 
+            // Assert
             assertThat(properties).containsExactlyInAnyOrder("commandkit.enabled", "commandkit.logging.enabled",
                     "commandkit.web.enabled", "commandkit.web.path", "commandkit.idempotency.policy");
             assertThat(metadata.required("hints").required(0).required("values").valueStream()

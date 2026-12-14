@@ -36,8 +36,10 @@ jobs:
           curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:18080/users -o /dev/null
           for replay in false true; do
             curl -fsS -D "$RUNNER_TEMP/headers.txt" -o /dev/null http://127.0.0.1:18080/api/commands \
+              -H 'Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72' \
               -H 'Content-Type: application/json' \
               -d '{"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'
+            grep -i "^Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72" "$RUNNER_TEMP/headers.txt"
             grep -i "^Idempotency-Replayed: $replay" "$RUNNER_TEMP/headers.txt"
           done
       - name: Check documentation links

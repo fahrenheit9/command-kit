@@ -11,7 +11,7 @@ import java.util.Objects;
  * execution and propagates through the enclosing interceptors.
  *
  */
-public final class CommandPipeline implements CommandBus {
+public final class CommandPipeline extends ContextualCommandBus {
 
     private final CommandBus commands;
 
@@ -33,7 +33,7 @@ public final class CommandPipeline implements CommandBus {
     }
 
     @Override
-    public <R> R dispatch(Command<R> command) {
+    protected <R> R dispatchInContext(Command<R> command) {
         Objects.requireNonNull(command, "Command is required");
 
         CommandChain<R> chain = () -> {
@@ -41,7 +41,7 @@ public final class CommandPipeline implements CommandBus {
                 validate(validator, command);
             }
 
-            return commands.dispatch(command);
+            return forward(commands, command);
         };
 
         for (int index = interceptors.size() - 1; index >= 0; index--) {

@@ -2,6 +2,7 @@ package ovh.fahrenheit.commandkit.core;
 
 import java.time.Clock;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 /** Dispatches unkeyed commands directly and delegates keyed executions to the host store. */
 public class CommandGateway {
@@ -14,6 +15,8 @@ public class CommandGateway {
 
     private final IdempotencyPolicy policy;
 
+    private final IdempotencyScopeResolver scopeResolver;
+
     public CommandGateway(CommandBus commands) {
         this(commands, null, Clock.systemUTC());
     }
@@ -23,10 +26,21 @@ public class CommandGateway {
     }
 
     public CommandGateway(CommandBus commands, CommandExecutionStore executions, Clock clock, IdempotencyPolicy policy) {
+        this(commands, executions, clock, policy, null);
+    }
+
+    /** A non-null resolver requires a store that explicitly supports scoped keys. */
+    public CommandGateway(CommandBus commands, CommandExecutionStore executions, Clock clock,
+                          IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver) {
         this.commands = Objects.requireNonNull(commands, "Command bus is required");
         this.clock = Objects.requireNonNull(clock, "Clock is required");
         this.policy = Objects.requireNonNull(policy, "Idempotency policy is required");
         this.executions = executions;
+        this.scopeResolver = scopeResolver;
+
+        if (scopeResolver != null && !(executions instanceof ScopedCommandExecutionStore)) {
+            throw new IllegalArgumentException("IdempotencyScopeResolver requires a ScopedCommandExecutionStore");
+        }
 
         if (policy != IdempotencyPolicy.DISABLED && executions == null) {
             throw new IllegalArgumentException("Idempotency policy " + policy + " requires a CommandExecutionStore");
@@ -34,6 +48,14 @@ public class CommandGateway {
     }
 
     public <R> CommandExecution<R> execute(CommandSubmission<R> submission) {
+        return CommandContext.execute(context -> executeInContext(submission, context));
+    }
+
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private <R> CommandExecution<R> executeInContext(CommandSubmission<R> submission, CommandContext context) {
         var key = submission.idempotencyKey();
 
         if (key == null && policy == IdempotencyPolicy.REQUIRED) {
@@ -44,12 +66,31 @@ public class CommandGateway {
             throw new IdempotencyPolicyException("Idempotency keys are disabled");
         }
 
-        var candidate = new CommandReceipt(CommandId.random(), key, submission.type(), clock.instant());
+        var candidate = new CommandReceipt(context.commandId(), key, submission.type(), clock.instant());
+
+        Supplier<R> handler = () -> ContextualCommandBus.forward(commands, submission.command());
 
         if (key == null) {
-            return new CommandExecution<>(candidate, commands.dispatch(submission.command()));
+            return new CommandExecution<>(candidate, handler.get());
         }
 
-        return executions.execute(submission, candidate, () -> commands.dispatch(submission.command()));
+        if (executions instanceof ScopedCommandExecutionStore scoped) {
+            return scoped.executeScoped(resolveScope(), submission, candidate, handler);
+        }
+
+        return executions.execute(submission, candidate, handler);
+    }
+
+    private IdempotencyScope resolveScope() {
+        if (scopeResolver == null) {
+            return IdempotencyScope.GLOBAL;
+        }
+
+        var scope = scopeResolver.resolve();
+        if (scope == null || scope.equals(IdempotencyScope.GLOBAL)) {
+            throw new IdempotencyPolicyException("A non-global idempotency scope is required");
+        }
+
+        return scope;
     }
 }

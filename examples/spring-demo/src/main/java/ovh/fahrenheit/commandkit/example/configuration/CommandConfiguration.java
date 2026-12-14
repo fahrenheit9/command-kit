@@ -3,7 +3,7 @@ package ovh.fahrenheit.commandkit.example.configuration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import ovh.fahrenheit.commandkit.core.Command;
-import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
+import ovh.fahrenheit.commandkit.core.ScopedCommandExecutionStore;
 import ovh.fahrenheit.commandkit.example.infrastructure.ExampleCommandInterceptor;
 import ovh.fahrenheit.commandkit.example.infrastructure.InMemoryExecutionStore;
 import ovh.fahrenheit.commandkit.example.infrastructure.InMemoryUserRepository;
@@ -42,7 +42,7 @@ class CommandConfiguration {
     }
 
     @Bean
-    CommandExecutionStore executions() {
+    ScopedCommandExecutionStore executions() {
         return new InMemoryExecutionStore();
     }
 

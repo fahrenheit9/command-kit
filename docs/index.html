@@ -72,7 +72,7 @@ java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
 <pre><code>curl -i -X POST http://localhost:8080/api/commands \
   -H 'Content-Type: application/json' \
   -d '{"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'</code></pre>
-            <p>You receive HTTP 200 with the new user ID. Read the execution ID from the <code>Command-Id</code> header.</p>
+            <p>You receive HTTP 200 with the new user ID. Read the original execution ID from <code>Command-Id</code> and the current operation UUID from <code>Correlation-Id</code>. Supply one optional <code>Correlation-Id</code> UUID to correlate requests.</p>
 <pre><code>{"value":"7ff212b6-dd4a-45b4-bdf7-a4624b44f662"}</code></pre>
             <p>Repeat the same request to receive the same result and <code>Idempotency-Replayed: true</code>. Reusing the key with a different name returns 409. Omit the key to run a fresh command. Void handlers return 204. Restarting clears the demo store.</p>
         </section>
@@ -95,12 +95,20 @@ java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
                 <li>Register eager singleton application services with public <code>@CommandHandler</code> methods. Each takes one concrete command and returns its declared result. A <code>Command&lt;Void&gt;</code> handler can return <code>void</code>.</li>
                 <li>Inject <code>CommandBus</code> and call <code>bus.dispatch(new Greet("Ada"))</code>. Spring invokes the final proxy. JDK proxies must expose the handler on their interface.</li>
             </ol>
+            <h3>Command context</h3>
+            <p>Read the current attempt inside a handler or interceptor. Nested commands get a new command ID and retain the operation’s correlation ID. The immediate parent supplies the causation ID. The context stays on the calling thread.</p>
+<pre><code>var context = CommandContext.current().orElseThrow();
+var operation = context.correlationId();
+var attempt = context.commandId();
+var parent = context.causationId();</code></pre>
+            <p>See the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-core#command-context">core guide</a> for host metadata and the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring">Spring guide</a> for proxy and handler requirements.</p>
             <h3>Optional MVC endpoint</h3>
             <p>Add <code>spring-boot-starter-webmvc</code> and a <code>CommandTypeRegistry</code> bean mapping external names to allowed commands. Set <code>commandkit.web.enabled=true</code> to expose POST /api/commands. Use <code>commandkit.web.path</code> to customize the path. See the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter">starter settings</a>.</p>
             <h3>Validation and interception</h3>
             <p>The scanner discovers ordered <code>CommandInterceptor</code> and <code>CommandValidator&lt;?&gt;</code> beans. Interceptors wrap Jakarta Bean Validation when available, then matching custom validators and the handler. Spring infers the target type of a concrete validator. Rejected commands skip the handler. Replays bypass business execution.</p>
             <h3>Strict transport decoding</h3>
             <p>The decoder resolves only allowlisted type names and creates canonical JSON for replay comparison. Unknown types, unexpected payload fields, and malformed payloads are rejected. The envelope carries <code>type</code>, <code>data</code> and an optional UUID <code>idempotencyId</code>.</p>
+            <p>An unknown command name returns HTTP 400. An allowed command without a handler fails at dispatch with HTTP 500. Reusing a retry key with different input in the same scope returns HTTP 409.</p>
         </section>
         <section id="idempotency">
             <p class="eyebrow">04 / Reliability</p>
@@ -117,15 +125,23 @@ java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
                 </table>
             </div>
             <p><code>commandkit.idempotency.policy</code> defaults to <code>disabled</code> without a store and <code>optional</code> with one. Select <code>required</code> to reject unkeyed calls. Missing required keys and forbidden keys return 400. Both optional and required policies need a store.</p>
+            <p>Retry keys are global by default. To isolate callers, register a <code>ScopedCommandExecutionStore</code> and an <code>IdempotencyScopeResolver</code> bean that reads trusted application data. A failed resolution stops the request before lookup.</p>
+            <p>For example, a Spring Boot application can supply a <code>CurrentWorkspace</code> service that returns a verified workspace ID or throws when unavailable.</p>
+<pre><code>@Bean
+IdempotencyScopeResolver idempotencyScopeResolver(CurrentWorkspace workspace) {
+    return () -&gt; IdempotencyScope.of("workspace", workspace.requireId());
+}</code></pre>
+            <p>The gateway calls <code>executeScoped</code> directly for both global and custom scopes. See the <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter#isolate-retry-keys">starter guide</a> for transaction configuration.</p>
             <p>The host store must atomically reserve a key, compare its type and canonical payload, execute a new handler, and persist its receipt and result in the same transaction. A handler failure must roll back the reservation. Concurrent retries must converge on the original receipt and result.</p>
             <aside><strong>The demo is intentionally temporary.</strong> Its synchronized in-memory store illustrates replay behavior in one process. Production needs durable storage and transaction boundaries covering business writes. External effects generally need an outbox.</aside>
             <h3>Host responsibilities</h3>
-            <p>Authentication, authorization, tenant/key scoping, key retention, schema migrations, durable execution storage, and HTTP error mapping belong to the application. Authorize access before replay lookup. The controller maps retry conflicts to HTTP 409. This library does not promise exactly-once effects across independent systems.</p>
+            <p>Authentication, authorization, retry key isolation, key retention, schema migrations, durable execution storage, and HTTP error mapping belong to the application. Authorize access before replay lookup. The controller maps retry conflicts to HTTP 409. This library does not promise exactly-once effects across independent systems.</p>
         </section>
         <section id="releases">
             <p class="eyebrow">05 / Open source</p>
             <h2>Built to be read, tested, and reused.</h2>
             <p>The project includes tests, an executable Spring example, and workflows for Java 21/25 verification, GitHub Pages, and signed Maven Central releases. See <a href="https://github.com/fahrenheit9/command-kit/releases">GitHub Releases</a> for available versions and release notes.</p>
+            <p>The <a href="https://github.com/fahrenheit9/command-kit/tree/main/docs/adr">architecture decision records</a> explain the project scope and the choices behind the public API.</p>
             <p>Maintainers can follow the <a href="https://github.com/fahrenheit9/command-kit/blob/main/RELEASING.md">release guide</a> to publish a new version or backport a fix.</p>
             <p>Contributions are welcome. Follow <code>CONTRIBUTING.md</code>, keep command-core independent of frameworks, and include meaningful behavior tests. Distributed under the MIT license.</p>
             <div class="cards">

@@ -1,30 +1,37 @@
 package ovh.fahrenheit.commandkit.example.infrastructure;
 
 import ovh.fahrenheit.commandkit.core.CommandExecution;
-import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandReceipt;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.IdempotencyConflictException;
 import ovh.fahrenheit.commandkit.core.IdempotencyKey;
+import ovh.fahrenheit.commandkit.core.IdempotencyScope;
+import ovh.fahrenheit.commandkit.core.ScopedCommandExecutionStore;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
  * Single-process demonstration only. Entries disappear when the application stops.
  * Production adapters must atomically commit the receipt and business writes in a database.
  */
-public final class InMemoryExecutionStore implements CommandExecutionStore {
+public final class InMemoryExecutionStore implements ScopedCommandExecutionStore {
 
-    private final Map<IdempotencyKey, Entry<?>> entries = new HashMap<>();
+    private final Map<ScopedIdempotencyKey, Entry<?>> entries = new HashMap<>();
+
+    private final Set<ScopedIdempotencyKey> inProgress = new HashSet<>();
 
     @Override
-    public synchronized <R> CommandExecution<R> execute(
+    public synchronized <R> CommandExecution<R> executeScoped(
+            IdempotencyScope scope,
             CommandSubmission<R> submission,
             CommandReceipt candidate,
             Supplier<R> handler) {
-        var previous = entries.get(submission.idempotencyKey());
+        var key = new ScopedIdempotencyKey(scope, submission.idempotencyKey());
+        var previous = entries.get(key);
 
         if (previous != null) {
             if (previous.submission().command().getClass() != submission.command().getClass()
@@ -40,11 +47,23 @@ public final class InMemoryExecutionStore implements CommandExecutionStore {
             return stored.asReplay();
         }
 
-        var execution = new CommandExecution<>(candidate, handler.get());
+        // The monitor is reentrant, so a nested submission can still reach this point.
+        if (!inProgress.add(key)) {
+            throw new IllegalStateException("Execution for this idempotency key is already in progress");
+        }
 
-        entries.put(submission.idempotencyKey(), new Entry<>(submission, execution));
+        try {
+            var execution = new CommandExecution<>(candidate, handler.get());
 
-        return execution;
+            entries.put(key, new Entry<>(submission, execution));
+
+            return execution;
+        } finally {
+            inProgress.remove(key);
+        }
+    }
+
+    private record ScopedIdempotencyKey(IdempotencyScope scope, IdempotencyKey key) {
     }
 
     private record Entry<R>(CommandSubmission<R> submission, CommandExecution<R> execution) {

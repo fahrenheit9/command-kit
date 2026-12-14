@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.*;
 class CommandGatewayTest {
     @Test
     void executionStoreOwnsReplayAndHandlersReceiveOnlyBusinessData() {
-        // Setup
+        // Arrange
         var calls = new AtomicInteger();
 
         var key = new IdempotencyKey(UUID.randomUUID());
@@ -41,10 +41,10 @@ class CommandGatewayTest {
 
         var gateway = new CommandGateway(bus, replay, clock);
 
-        // Exercise
+        // Act
         var execution = gateway.execute(new CommandSubmission<>(new ExampleCommand("Hello"), "Example", key, "{}"));
 
-        // Verify
+        // Assert
         assertThat(execution.replayed()).isTrue();
         assertThat(execution.receipt()).isSameAs(original);
         assertThat(calls).hasValue(0);
@@ -53,7 +53,7 @@ class CommandGatewayTest {
 
     @Test
     void newExecutionHasAnIndependentServerCommandId() {
-        // Setup
+        // Arrange
         var key = new IdempotencyKey(UUID.randomUUID());
 
         var store = new CommandExecutionStore() {
@@ -68,10 +68,10 @@ class CommandGatewayTest {
 
         var gateway = new CommandGateway(bus, store, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
 
-        // Exercise
+        // Act
         var execution = gateway.execute(new CommandSubmission<>(new ExampleCommand("Hello"), "Example", key, "{}"));
 
-        // Verify
+        // Assert
         assertThat(execution.result()).isEqualTo("Hello");
         assertThat(execution.receipt().idempotencyKey()).isEqualTo(key);
         assertThat(execution.receipt().commandId().value()).isNotEqualTo(key.value());
@@ -81,7 +81,7 @@ class CommandGatewayTest {
     @ParameterizedTest
     @EnumSource(IdempotencyPolicy.class)
     void policyControlsStorageAndExecution(IdempotencyPolicy policy) {
-        // Setup
+        // Arrange
         var calls = new AtomicInteger();
         var writes = new AtomicInteger();
         var bus = CommandBus.builder().register(ExampleCommand.class, command -> {
@@ -105,36 +105,36 @@ class CommandGatewayTest {
         var unkeyed = new CommandSubmission<>(command, "Example");
         var keyed = new CommandSubmission<>(command, "Example", new IdempotencyKey(UUID.randomUUID()), "{}");
 
-        // Exercise & Verify
+        // Act & Assert
         if (policy == IdempotencyPolicy.REQUIRED) {
             assertThatThrownBy(() -> gateway.execute(unkeyed)).isInstanceOf(IdempotencyPolicyException.class);
         } else {
             assertThat(gateway.execute(unkeyed).result()).isEqualTo("Hello");
         }
 
-        // Verify
+        // Assert
         assertThat(writes).hasValue(0);
 
-        // Exercise & Verify
+        // Act & Assert
         if (policy == IdempotencyPolicy.DISABLED) {
             assertThatThrownBy(() -> gateway.execute(keyed)).isInstanceOf(IdempotencyPolicyException.class);
         } else {
             assertThat(gateway.execute(keyed).result()).isEqualTo("Hello");
         }
 
-        // Verify
+        // Assert
         assertThat(writes).hasValue(policy == IdempotencyPolicy.DISABLED ? 0 : 1);
         assertThat(calls).hasValue(policy == IdempotencyPolicy.OPTIONAL ? 2 : 1);
     }
 
     @Test
     void missingStoreNeverSilentlyDiscardsAKey() {
-        // Setup
+        // Arrange
         var gateway = new CommandGateway(CommandBus.builder().build());
         var keyed = new CommandSubmission<>(new ExampleCommand("Hello"), "Example",
                 new IdempotencyKey(UUID.randomUUID()), "{}");
 
-        // Exercise & Verify
+        // Act & Assert
         assertThatThrownBy(() -> gateway.execute(keyed)).isInstanceOf(IdempotencyPolicyException.class);
     }
 

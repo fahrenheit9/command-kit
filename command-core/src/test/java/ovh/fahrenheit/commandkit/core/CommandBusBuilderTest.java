@@ -11,7 +11,7 @@ class CommandBusBuilderTest {
 
     @Test
     void typedAndVoidHandlersShareOnePipeline() {
-        // Setup
+        // Arrange
         var events = new ArrayList<String>();
         var bus = CommandBus.builder()
                 .register(Greet.class, Greet::name)
@@ -27,21 +27,21 @@ class CommandBusBuilderTest {
                 .validator(Greet.class, command -> events.add("validate"))
                 .build();
 
-        // Exercise
+        // Act
         String message = bus.dispatch(new Greet("Ada"));
         Void result = bus.dispatch(new Print(message));
 
-        // Verify
+        // Assert
         assertThat(result).isNull();
         assertThat(events).containsExactly("Greet", "validate", "Print", "Ada");
     }
 
     @Test
     void duplicateHandlersAreRejected() {
-        // Setup
+        // Arrange
         var builder = CommandBus.builder().register(Greet.class, Greet::name);
 
-        // Exercise & Verify
+        // Act & Assert
         assertThatThrownBy(() -> builder.register(Greet.class, Greet::name))
                 .isInstanceOf(IllegalArgumentException.class);
     }

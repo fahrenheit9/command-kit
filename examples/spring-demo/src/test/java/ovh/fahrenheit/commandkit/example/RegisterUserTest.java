@@ -44,47 +44,47 @@ class RegisterUserTest {
 
     @Test
     void duplicateEmailIsRejectedBeforeASecondInsert() throws Exception {
-        // Setup
+        // Arrange
         var email = "ada@example.com";
         register(UUID.randomUUID(), email).andExpect(status().isOk());
 
-        // Exercise & Verify
+        // Act & Assert
         register(UUID.randomUUID(), " Ada@Example.com ").andExpect(status().isConflict());
 
-        // Verify
+        // Assert
         verify(users).register(any(User.class), eq(email));
     }
 
     @Test
     void replaySkipsTheUniquenessCheck() throws Exception {
-        // Setup
+        // Arrange
         var key = UUID.randomUUID();
         var email = "grace@example.com";
         var first = register(key, email).andExpect(status().isOk()).andReturn();
 
-        // Exercise & Verify
+        // Act & Assert
         register(key, email).andExpect(status().isOk())
                 .andExpect(content().json(first.getResponse().getContentAsString()));
 
-        // Verify
+        // Assert
         verify(validator).validate(new RegisterUserCommand("Example", email));
     }
 
     @Test
     void invalidEmailIsRejected() throws Exception {
-        // Exercise & Verify
+        // Act & Assert
         register(UUID.randomUUID(), "invalid").andExpect(status().isBadRequest());
     }
 
     @Test
     void repositoryRejectsDuplicatesEvenWhenBypassingTheValidator() {
-        // Setup
+        // Arrange
         var email = "lin@example.com";
         var first = new User(new UserId(UUID.randomUUID()), "Lin");
         var second = new User(new UserId(UUID.randomUUID()), "Sam");
         users.register(first, email);
 
-        // Exercise & Verify
+        // Act & Assert
         assertThatThrownBy(() -> users.register(second, email))
                 .isInstanceOf(EmailAlreadyUsedException.class);
     }
