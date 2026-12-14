@@ -71,6 +71,13 @@ public final class CommandController {
         return response.body(status == HttpStatus.NO_CONTENT ? null : result);
     }
 
+    @ExceptionHandler(CommandAccessDeniedException.class)
+    public ResponseEntity<Void> denied(CommandAccessDeniedException exception) {
+        var status = exception.authenticationRequired() ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN;
+
+        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).build();
+    }
+
     @ExceptionHandler(CommandHandlerNotFoundException.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public void missingCommandHandler() {

@@ -18,6 +18,8 @@ import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
 import ovh.fahrenheit.commandkit.core.IdempotencyScope;
 import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
+import ovh.fahrenheit.commandkit.core.CommandHandler;
+import ovh.fahrenheit.commandkit.spring.CommandAuthorize;
 import ovh.fahrenheit.commandkit.spring.CommandController;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
 import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
@@ -121,6 +123,36 @@ class CommandKitAutoConfigurationTest {
             // Assert
             assertThat(application).doesNotHaveBean(CommandHandlerScanner.class);
             assertThat(application.getBean(CommandBus.class)).isSameAs(bus);
+        });
+    }
+
+    @Test
+    void customBusCannotSilentlyDisableCommandRules() {
+        // Arrange
+        var context = local.withBean(CommandBus.class, () -> CommandBus.builder().build())
+                .withBean(ProtectedService.class);
+
+        // Act
+        context.run(application -> {
+            // Assert
+            assertThat(application).hasFailed();
+            assertThat(application.getStartupFailure()).hasStackTraceContaining("@CommandAuthorize requires the Command Kit scanner");
+        });
+    }
+
+    @Test
+    void missingSecurityDependencyOnlyBlocksProtectedHandlers() {
+        // Arrange
+        var context = local.withClassLoader(new FilteredClassLoader("org.springframework.security"));
+
+        // Act & Assert
+        context.run(application -> assertThat(application).hasNotFailed());
+
+        // Act
+        context.withBean(ProtectedService.class).run(application -> {
+            // Assert
+            assertThat(application).hasFailed();
+            assertThat(application.getStartupFailure()).hasStackTraceContaining("@CommandAuthorize requires spring-security-core");
         });
     }
 
@@ -273,6 +305,15 @@ class CommandKitAutoConfigurationTest {
             assertThat(metadata.required("hints").required(0).required("values").valueStream()
                     .map(entry -> entry.required("value").asString()).toList())
                     .containsExactlyInAnyOrder("disabled", "optional", "required");
+        }
+    }
+
+    static class ProtectedService {
+
+        @CommandHandler
+        @CommandAuthorize("isAuthenticated()")
+        public String handle(Greet command) {
+            return "protected";
         }
     }
 

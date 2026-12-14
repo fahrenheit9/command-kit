@@ -22,9 +22,17 @@ Handler methods must be public instance methods of eager singleton beans, accept
 one concrete command, and return its declared result. `Command<Void>` also accepts
 a Java `void` handler. Duplicate registrations and invalid signatures fail startup.
 Dispatch uses the final Spring proxy, including transactional advice. JDK proxies
-must expose handler methods on an interface. Generic base methods must resolve
-to a concrete command and its declared result on the target class. Class proxies
-cannot advise final handler methods. Late and prototype handlers are rejected
+must expose handler signatures on an interface. Class proxies cannot advise
+final handler methods.
+
+Declare `@CommandHandler` and any `@CommandAuthorize` together on the public
+implementation method declared by the concrete service class. Keep interfaces
+(including generic ones) and base classes free of both annotations. An annotated
+interface, abstract method or inherited declaration fails startup, even when
+the implementation repeats the annotations. When sharing logic, delegate to
+an unannotated helper from the concrete handler.
+
+Late and prototype handlers are rejected
 when instantiated. With the default gateway and scanner, each exposed command
 class without a handler triggers one startup warning, even with multiple aliases.
 The scanner does not search the classpath for internal command classes.
@@ -44,6 +52,38 @@ even when it reuses that instance.
 Command Kit does not enable automatic retries. A retry can run the handler
 again within the same store reservation. The host must ensure that repeating
 the business operation is safe.
+
+## Command authorization
+
+Add `org.springframework.security:spring-security-core` (or the Boot security
+starter) to use `@CommandAuthorize`. The host supplies authentication via
+Spring Security's current context. The scanner parses rules on discovered
+handlers at startup. Missing security classes or invalid syntax fail startup.
+No method security switch is needed.
+
+```java
+@CommandHandler
+@CommandAuthorize("hasRole('ADMIN') and @access.canGreet(authentication, #command)")
+public String handle(Greet command) {
+    return "Hello, " + command.name() + "!";
+}
+```
+
+Here `access` is a host bean. Expressions use Spring Security's standard
+expression root, including `isAuthenticated()`, `hasAuthority`, `hasRole`
+(default prefix `ROLE_`), `authentication` and `principal`. Use `#command`
+regardless of the parameter name. Only trusted application code defines rules.
+The annotation requires an authenticated, non-anonymous caller even for
+a constant true expression. Leave a public handler unannotated.
+
+Direct bus dispatch, nested commands and gateway retries enforce the rule.
+Direct service calls bypass the scanner. Method security settings and
+`@PreAuthorize` remain separate. A replay skips method advice.
+The default gateway also accepts a `CommandAuthorizer` bean for additional
+gateway-only checks. Throw `CommandAccessDeniedException` with
+`authenticationRequired` set to true for 401 or false for 403. The MVC
+adapter sends an empty response with no execution headers. Host filters may
+reject requests earlier. Keep independent read checks in your store.
 
 ## Validation and interception
 

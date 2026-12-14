@@ -19,5 +19,7 @@ decision can precede its implementation.
 | [0007](0007-spring-handler-discovery.md) | Discover Spring handlers on target classes and invoke through proxies | Spring proxy and discovery checks |
 | [0008](0008-host-defined-idempotency-scope.md) | Keep command context generic and let the host define idempotency scope | Command context and idempotency scope |
 | [0009](0009-single-command-metadata-provider.md) | Use one optional metadata provider per root command | Automatic host attributes |
+| [0010](0010-authorization-before-replay.md) | Authorize each attempt before replay lookup | Gateway authorization |
+| [0011](0011-optional-spring-security.md) | Keep Spring Security optional | Handler authorization |
 
 All listed decisions are accepted.

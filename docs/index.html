@@ -85,7 +85,7 @@ public class Hello {
         </section>
         <nav class="contents" id="contents" aria-label="Documentation contents">
             <strong>Development guide</strong>
-            <p>This guide follows <a href="https://github.com/fahrenheit9/command-kit/tree/main">main</a> and targets Spring Boot 4.2. The context API, scoped retries and Jackson 3 integration described below require the development build. For the published version, use the <a href="#quickstart">Maven quick start</a>.</p>
+            <p>This guide follows <a href="https://github.com/fahrenheit9/command-kit/tree/main">main</a> and targets Spring Boot 4.2. The context API, command authorization, scoped retries and Jackson 3 integration described below require the development build. For the published version, use the <a href="#quickstart">Maven quick start</a>.</p>
             <a href="#architecture">Architecture</a>
             <a href="#examples">Run local examples</a>
             <a href="#integration">Installation</a>
@@ -109,7 +109,7 @@ public class Hello {
                 <article><span class="number">03</span><h3>Host-owned persistence</h3><p>Your execution store commits the receipt and business result atomically. Choose your own schema and database.</p></article>
             </div>
             <ol class="flow" aria-label="Command processing flow">
-                <li>HTTP envelope</li><li>Strict decoder</li><li>Gateway + optional store</li><li>Pipeline + handler</li><li>Business result</li>
+                <li>HTTP envelope</li><li>Strict decoder</li><li>Authorization</li><li>Gateway policy + optional store</li><li>Pipeline + handler</li><li>Business result</li>
             </ol>
             <p>The gateway routes keyed requests through the store. Local dispatch starts at the pipeline. A replay returns the original result without entering the pipeline again.</p>
             <a class="return" href="#contents">Back to contents ↑</a>
@@ -184,7 +184,7 @@ class Commands {
 }</code></pre>
             <ul class="steps">
                 <li>Register eager singleton beans. Each public instance method marked <code>@CommandHandler</code> accepts one concrete command and returns its declared result. A <code>Command&lt;Void&gt;</code> handler can return <code>void</code>.</li>
-                <li>Expose handler methods on the interface for JDK proxies. Keep methods overridable for class proxies. Generic base methods must resolve to concrete types. The bus calls the final Spring proxy so transactional advice applies.</li>
+                <li>Expose handler methods on the interface for JDK proxies. Keep methods overridable for class proxies. Declare <code>@CommandHandler</code> and any <code>@CommandAuthorize</code> directly on the concrete service method. Annotations on interfaces or inherited methods fail startup. The bus calls the final Spring proxy so transactional advice applies.</li>
                 <li>Call <code>bus.dispatch(new Greet("Ada"))</code> after singleton initialization. Invalid signatures and duplicate handlers fail startup. A missing handler throws <code>CommandHandlerNotFoundException</code> at dispatch.</li>
             </ul>
             <h3 id="boot">Spring Boot configuration</h3>
@@ -296,6 +296,8 @@ Idempotency-Replayed: false</code></pre>
                         <tr><td>200</td><td>The business result, including a null result for a regular result type.</td></tr>
                         <tr><td>204</td><td>Empty body for <code>Command&lt;Void&gt;</code> or <code>NoResult.INSTANCE</code>. Success headers still apply.</td></tr>
                         <tr><td>400</td><td>Unknown type, invalid data, unexpected payload field, invalid or repeated correlation ID, malformed or null key, or key policy violation.</td></tr>
+                        <tr><td>401</td><td>Authentication required by a handler rule or the principal scope resolver. Empty body.</td></tr>
+                        <tr><td>403</td><td>The authenticated caller failed a handler rule. Empty body.</td></tr>
                         <tr><td>409</td><td>A key already identifies different input in this scope.</td></tr>
                         <tr><td>500</td><td>An exposed command reached dispatch without a handler. The response is empty.</td></tr>
                     </tbody>
@@ -373,7 +375,28 @@ IdempotencyScopeResolver idempotencyScopeResolver(CurrentWorkspace workspace) {
         <section id="security">
             <p class="eyebrow">09 / Access control</p>
             <h2>Protect the replay path.</h2>
-            <p>In this version the application owns authentication and authorization. Check the caller’s current permissions before each <code>gateway.execute</code>, including retries. Apply equivalent checks to direct Java entry points. A servlet filter only covers HTTP requests.</p>
+            <p>Keep authentication and the HTTP filter chain in your application. With Spring Security available, place <code>@CommandAuthorize</code> on any handler that needs a specific rule. Unannotated handlers inherit your application’s access policy. A servlet filter only covers HTTP requests.</p>
+<pre><code>@CommandHandler
+@CommandAuthorize("hasAuthority('GREET')")
+public String handle(Greet command) {
+    return "Hello, " + command.name() + "!";
+}</code></pre>
+            <p>Add <code>spring-boot-starter-security</code> for Boot or <code>spring-security-core</code> for explicit Spring integration. The default scanner parses rules at startup. Protected handlers require an authenticated caller and a true expression. Missing security classes or malformed expressions fail startup. A custom Boot bus replaces the scanner and cannot use these annotations.</p>
+            <p>Use <code>isAuthenticated()</code> for any signed-in user, <code>hasRole('ADMIN')</code> for the standard <code>ROLE_ADMIN</code> authority, or delegate resource checks to a host bean with <code>@access.canGreet(authentication, #command)</code>. The bus checks direct and nested dispatch before interceptors. Calling a service method directly bypasses Command Kit.</p>
+            <h3>Authorize each attempt</h3>
+            <p>Register a <code>CommandAuthorizer</code> bean for additional gateway checks. In plain Java, pass your own policy to the gateway. Here <code>permissions</code> is an application service that throws on denial.</p>
+<pre><code>CommandAuthorizer policy = command -&gt; permissions.requireAccess(command);
+var extensions = new CommandGateway.Extensions(null, policy);
+var gateway = new CommandGateway(bus, store, Clock.systemUTC(),
+        IdempotencyPolicy.OPTIONAL, null, extensions);</code></pre>
+            <p>The gateway binds metadata, then checks the gateway policy and the bus rule before retry policy, scope resolution or storage. The same rule covers fresh execution and replay. A new submission rechecks current rights. Direct bus calls bypass gateway-only policies. If a stored result needs a separate read permission, enforce it in your store.</p>
+            <h3>Isolate retries by user</h3>
+            <p>With Spring Security on the classpath, the default gateway warns when it accepts global keys. To isolate private results, supply a <code>ScopedCommandExecutionStore</code> and the following bean.</p>
+<pre><code>@Bean
+IdempotencyScopeResolver idempotencyScopeResolver() {
+    return SpringSecurityIdempotencyScopeResolver.byPrincipal();
+}</code></pre>
+            <p>Use this resolver only when <code>Authentication.getName()</code> is stable and unique across tenants and issuers. Otherwise supply a trusted mapping with <code>SpringSecurityIdempotencyScopeResolver.by(...)</code>. Both factories reject anonymous keyed calls, even for public commands. Unkeyed calls skip scope resolution. Review <a href="#storage">scope migration</a> before switching to avoid executing previous retries again.</p>
             <aside><strong>Handler checks alone cannot protect a stored result.</strong> A replay skips interceptors, validators and the handler, including method-level checks such as <code>@PreAuthorize</code>. If permissions change after the first call, verify access again before disclosing the saved response.</aside>
             <p>Two users sharing a workspace scope can match the same key, type and payload. Include a verified user ID in the scope when results are private to a user. This gives each user an independent execution for that key. For globally unique operations, enforce uniqueness in the domain and check access to the saved result separately.</p>
             <p>Derive identity from authenticated server state. Treat correlation IDs, payload fields and retry keys as client input. Keep credentials and sensitive data out of metadata and logs.</p>

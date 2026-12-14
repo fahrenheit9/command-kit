@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.2.0
 
+- Authorize gateway submissions before retry lookup and enforce optional
+  Spring Security `@CommandAuthorize` rules on direct dispatch and replay.
+- Add opt-in principal scopes and warn about global keys with Spring Security.
 - Support one optional `CommandMetadataProvider` to capture host attributes
   once per root command before retry lookup, including on replay.
 - Propagate immutable host-defined attributes through synchronous dispatch,
@@ -14,7 +17,10 @@
   Call scoped stores through the same transactional entry point for all scopes.
 - Reject reentrant use of an in-progress retry key in the demo store.
 - Move the Spring modules to Boot 4.2 and Jackson 3.
-- Resolve inherited generic handlers on final proxies and reject unadvisable final methods.
+- Require `@CommandHandler` and any `@CommandAuthorize` directly on concrete
+  service methods. Move annotations off interfaces and base declarations
+  before upgrading. Generic JDK proxy signatures remain supported.
+- Reject final handler methods that class proxies cannot advise.
 - Warn at startup when an HTTP command lacks a local handler. Improve starter diagnostics and IDE metadata.
 - Missing handlers now raise `CommandHandlerNotFoundException` instead of `IllegalArgumentException`
   at dispatch. The MVC endpoint returns an empty HTTP 500 response for this failure.

@@ -19,6 +19,8 @@ public class CommandGateway {
 
     private final CommandMetadataProvider metadataProvider;
 
+    private final CommandAuthorizer authorizer;
+
     public CommandGateway(CommandBus commands) {
         this(commands, null, Clock.systemUTC());
     }
@@ -34,14 +36,25 @@ public class CommandGateway {
     /** A non-null resolver requires a store that explicitly supports scoped keys. */
     public CommandGateway(CommandBus commands, CommandExecutionStore executions, Clock clock,
                           IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver) {
-        this(commands, executions, clock, policy, scopeResolver, null);
+        this(commands, executions, clock, policy, scopeResolver, Extensions.DEFAULT);
     }
 
-    /** An explicit provider takes precedence over the bus provider for gateway calls. */
+    /** Optional host policies. An explicit metadata provider takes precedence over the bus provider. */
+    public record Extensions(CommandMetadataProvider metadataProvider, CommandAuthorizer authorizer) {
+
+        private static final Extensions DEFAULT = new Extensions(null, null);
+    }
+
+    public CommandGateway(CommandBus commands, CommandAuthorizer authorizer) {
+        this(commands, null, Clock.systemUTC(), IdempotencyPolicy.DISABLED, null,
+                new Extensions(null, Objects.requireNonNull(authorizer)));
+    }
+
     public CommandGateway(CommandBus commands, CommandExecutionStore executions, Clock clock,
                           IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver,
-                          CommandMetadataProvider metadataProvider) {
-        this.metadataProvider = metadataProvider;
+                          Extensions extensions) {
+        this.metadataProvider = extensions.metadataProvider();
+        this.authorizer = extensions.authorizer();
         this.commands = Objects.requireNonNull(commands, "Command bus is required");
         this.clock = Objects.requireNonNull(clock, "Clock is required");
         this.policy = Objects.requireNonNull(policy, "Idempotency policy is required");
@@ -68,6 +81,9 @@ public class CommandGateway {
     ////////////////////
 
     private <R> CommandExecution<R> executeInContext(CommandSubmission<R> submission, CommandContext context) {
+        CommandContext.authorize(authorizer, submission.command());
+        CommandContext.authorize(commands.authorizer(), submission.command());
+
         var key = submission.idempotencyKey();
 
         if (key == null && policy == IdempotencyPolicy.REQUIRED) {

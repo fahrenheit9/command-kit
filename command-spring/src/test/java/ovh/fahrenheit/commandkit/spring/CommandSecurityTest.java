@@ -1,0 +1,331 @@
+package ovh.fahrenheit.commandkit.spring;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.context.FilteredClassLoader;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import ovh.fahrenheit.commandkit.core.*;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+class CommandSecurityTest {
+
+    private final ApplicationContextRunner context = new ApplicationContextRunner()
+            .withUserConfiguration(Web.class)
+            .withBean(ObjectMapper.class, ObjectMapper::new)
+            .withBean(CommandTypeRegistry.class, () -> new CommandTypeRegistry(Map.of("read", Read.class)))
+            .withBean("permissions", Permissions.class)
+            .withBean(Store.class)
+            .withBean(IdempotencyScopeResolver.class, SpringSecurityIdempotencyScopeResolver::byPrincipal);
+
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void checksEveryHttpAttemptBeforeLookupAndDoesNotLeakDeniedResults() {
+        // Arrange
+        context.withBean(Service.class).run(application -> {
+            var mvc = MockMvcBuilders.standaloneSetup(application.getBean(CommandController.class)).build();
+            var store = application.getBean(Store.class);
+            var request = post("/api/commands").contentType(MediaType.APPLICATION_JSON).content("""
+                    {"type":"read","data":{"tenant":"north"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}
+                    """);
+
+            // Act & Assert
+            mvc.perform(request).andExpect(status().isUnauthorized()).andExpect(content().string(""))
+                    .andExpect(header().doesNotExist("Command-Id"));
+
+            // Arrange
+            login("Alice", "ROLE_READER");
+
+            // Act & Assert
+            mvc.perform(request).andExpect(status().isOk()).andExpect(content().string("secret-1"));
+            mvc.perform(request).andExpect(status().isOk()).andExpect(content().string("secret-1"))
+                    .andExpect(header().string("Idempotency-Replayed", "true"));
+
+            // Arrange
+            login("Alice", "OTHER");
+
+            // Act & Assert
+            mvc.perform(request).andExpect(status().isForbidden()).andExpect(content().string(""))
+                    .andExpect(header().doesNotExist("Idempotency-Replayed"));
+
+            // Assert
+            assertThat(store.lookups).isEqualTo(2);
+            assertThat(application.getBean(Permissions.class).checks).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void gatewaySeparatesPrincipalsAndRechecksTenantAndRevokedRights() {
+        // Arrange
+        context.withBean(Service.class).run(application -> {
+            var gateway = application.getBean(CommandGateway.class);
+            var key = new IdempotencyKey(UUID.randomUUID());
+            var submission = new CommandSubmission<>(new Read("north"), "read", key, "north");
+            login("Alice", "ROLE_READER");
+
+            // Act
+            var first = gateway.execute(submission);
+            var replay = gateway.execute(submission);
+
+            // Assert
+            assertThat(replay).isEqualTo(first.asReplay());
+
+            // Arrange
+            login("Bob", "ROLE_READER");
+
+            // Act
+            var other = gateway.execute(submission);
+
+            // Assert
+            assertThat(other.replayed()).isFalse();
+            assertThat(other.result()).isEqualTo("secret-2");
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(new CommandSubmission<>(new Read("south"), "read", key, "south")))
+                    .isInstanceOf(CommandAccessDeniedException.class);
+
+            // Arrange
+            login("Alice", "OTHER");
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandAccessDeniedException.class);
+
+            // Assert
+            assertThat(application.getBean(Store.class).lookups).isEqualTo(3);
+        });
+    }
+
+    @Test
+    void directDispatchEnforcesRulesAndLeavesPublicCommandsOpen() {
+        // Arrange
+        context.withBean(Service.class).run(application -> {
+            var bus = application.getBean(CommandBus.class);
+
+            // Act & Assert
+            assertThat(bus.dispatch(new Public())).isEqualTo("public");
+            assertThatThrownBy(() -> bus.dispatch(new Read("north"))).isInstanceOf(CommandAccessDeniedException.class);
+
+            // Arrange
+            login("Alice", "ROLE_READER");
+
+            // Act & Assert
+            assertThat(bus.dispatch(new Read("north"))).isEqualTo("secret-1");
+        });
+    }
+
+    @Test
+    void removedHandlerCannotExposeAnOldResult() {
+        // Arrange
+        context.run(application -> {
+            var gateway = application.getBean(CommandGateway.class);
+            var submission = new CommandSubmission<>(new Read("north"), "read",
+                    new IdempotencyKey(UUID.randomUUID()), "north");
+            login("Alice", "ROLE_READER");
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandHandlerNotFoundException.class);
+
+            // Assert
+            assertThat(application.getBean(Store.class).lookups).isZero();
+        });
+    }
+
+    @Test
+    void nestedDispatchChecksItsOwnRule() {
+        // Arrange
+        context.withBean(Service.class).withBean(ParentService.class).run(application -> {
+            var bus = application.getBean(CommandBus.class);
+
+            // Act & Assert
+            assertThatThrownBy(() -> bus.dispatch(new Parent())).isInstanceOf(CommandAccessDeniedException.class);
+
+            // Assert
+            assertThat(application.getBean(Service.class).calls).isZero();
+        });
+    }
+
+    @Test
+    void rejectsAnonymousScopeEvenForPublicCommands() {
+        // Arrange
+        var resolver = SpringSecurityIdempotencyScopeResolver.byPrincipal();
+        SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken(
+                "test", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+
+        // Act & Assert
+        assertThatThrownBy(resolver::resolve).isInstanceOf(CommandAccessDeniedException.class);
+    }
+
+    @Test
+    void refusesProtectedHandlersWithoutSecurity() {
+        // Arrange
+        var filtered = context.withBean(Service.class).withClassLoader(new FilteredClassLoader("org.springframework.security"));
+
+        // Act
+        filtered.run(application -> {
+            // Assert
+            assertThat(application).hasFailed();
+            assertThat(application.getStartupFailure()).hasStackTraceContaining("@CommandAuthorize requires");
+        });
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void warnsForGlobalKeysWithSecurity(CapturedOutput output) {
+        // Arrange
+        var global = new ApplicationContextRunner().withUserConfiguration(Web.class)
+                .withBean(ObjectMapper.class, ObjectMapper::new)
+                .withBean(CommandTypeRegistry.class, () -> new CommandTypeRegistry(Map.of()))
+                .withBean(Store.class);
+
+        // Act
+        global.run(application -> {
+            // Assert
+            assertThat(application).hasNotFailed();
+            assertThat(output).contains("Global idempotency with Spring Security");
+        });
+    }
+
+    @Test
+    void customGatewayPolicyAndHandlerPolicyBothApply() {
+        // Arrange
+        context.withBean(Service.class).withBean(CommandAuthorizer.class, () -> command -> {
+            if (command instanceof Public) {
+                throw new SecurityException();
+            }
+        }).run(application -> {
+            var gateway = application.getBean(CommandGateway.class);
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(new CommandSubmission<>(new Public(), "open")))
+                    .isInstanceOf(SecurityException.class);
+            assertThatThrownBy(() -> gateway.execute(new CommandSubmission<>(new Read("north"), "read")))
+                    .isInstanceOf(CommandAccessDeniedException.class);
+        });
+    }
+
+    @Test
+    void rejectsMalformedRulesAtStartup() {
+        // Act
+        context.withBean(Broken.class).run(application -> {
+            // Assert
+            assertThat(application).hasFailed();
+            assertThat(application.getStartupFailure()).hasStackTraceContaining("SpelParseException");
+        });
+    }
+
+    @EnableCommandKitWeb
+    static class Web {
+    }
+
+    record Read(String tenant) implements Command<String> {
+    }
+
+    record Public() implements Command<String> {
+    }
+
+    static class Permissions {
+
+        int checks;
+
+        public boolean allows(String tenant) {
+            checks++;
+
+            return "north".equals(tenant);
+        }
+    }
+
+    record Parent() implements Command<String> {
+    }
+
+    record ParentService(CommandBus bus) {
+
+        @CommandHandler
+        public String parent(Parent command) {
+            return bus.dispatch(new Read("north"));
+        }
+    }
+
+    static class Service {
+
+        int calls;
+
+        @CommandHandler
+        @CommandAuthorize("hasRole('READER') and @permissions.allows(#command.tenant)")
+        public String read(Read command) {
+            return "secret-" + ++calls;
+        }
+
+        @CommandHandler
+        public String open(Public command) {
+            return "public";
+        }
+    }
+
+    static class Broken {
+
+        @CommandHandler
+        @CommandAuthorize("hasRole(")
+        public String read(Read command) {
+            return "unreachable";
+        }
+    }
+
+    static class Store implements ScopedCommandExecutionStore {
+
+        record Key(IdempotencyScope scope, IdempotencyKey key) {
+        }
+
+        final Map<Key, CommandExecution<?>> entries = new HashMap<>();
+
+        int lookups;
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <R> CommandExecution<R> executeScoped(IdempotencyScope scope, CommandSubmission<R> submission,
+                                                     CommandReceipt candidate, Supplier<R> handler) {
+            lookups++;
+            var key = new Key(scope, submission.idempotencyKey());
+            var stored = entries.get(key);
+
+            if (stored != null) {
+                return (CommandExecution<R>) stored.asReplay();
+            }
+
+            var execution = new CommandExecution<>(candidate, handler.get());
+            entries.put(key, execution);
+
+            return execution;
+        }
+    }
+
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private void login(String user, String authority) {
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
+                user, null, AuthorityUtils.createAuthorityList(authority)));
+    }
+}

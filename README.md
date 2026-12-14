@@ -121,7 +121,9 @@ flowchart TD
     http["POST /api/commands"] --> controller["CommandController"]
     controller --> decode["CommandDecoder · allowlist and strict JSON"]
     decode --> gateway["CommandGateway"]
-    gateway --> policy{"Key allowed by policy?"}
+    gateway --> access{"Command authorized?"}
+    access -->|No| denied["401 or 403 for Spring command rules"]
+    access -->|Yes| policy{"Key allowed by policy?"}
     policy -->|No| bad["400 Bad Request"]
     policy -->|Yes| key{"idempotencyId present?"}
     key -->|No| bus["CommandBus"]
@@ -145,6 +147,30 @@ The diagram follows successful dispatch and the retry decisions. A validation
 failure skips the handler. On a failed keyed execution the host rolls back the
 reservation and business writes. Local callers can start at `CommandGateway`
 or dispatch directly through `CommandBus` when they do not need a retry policy.
+
+## Command authorization
+
+Declare `@CommandHandler` and any `@CommandAuthorize` directly on the concrete
+service method. Annotating an interface or a base declaration inherited by a bean
+fails startup. JDK proxy interfaces can still expose unannotated signatures.
+
+With Spring Security available, add a rule to the handler. The default scanner
+checks it before interceptors on direct dispatch and before retry lookup on
+gateway calls. Unannotated handlers inherit the application’s access policy.
+
+```java
+@CommandHandler
+@CommandAuthorize("hasAuthority('GREET')")
+public String handle(Greet command) {
+    return "Hello, " + command.name() + "!";
+}
+```
+
+The host authenticates the caller. A protected command requires authentication
+and a true expression. The MVC adapter returns an empty 401 or 403 on denial.
+See [Spring rules](command-spring/README.md#command-authorization),
+[principal isolation](command-spring-starter/README.md#spring-security)
+and [plain Java authorization](command-core/README.md#authorize-submissions).
 
 ## Command context
 

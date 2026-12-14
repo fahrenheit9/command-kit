@@ -7,5 +7,10 @@ public interface CommandBus {
         return new CommandBusBuilder();
     }
 
+    /** Optional dispatch policy exposed to gateways before replay lookup. */
+    default CommandAuthorizer authorizer() {
+        return null;
+    }
+
     <R> R dispatch(Command<R> command);
 }

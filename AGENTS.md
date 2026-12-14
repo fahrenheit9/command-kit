@@ -17,7 +17,8 @@ Business commands contain payload only. Keep domain identities, server CommandId
 IdempotencyKey separate. The host execution store owns atomic receipt/result persistence.
 The handler registry must be immutable after startup and reject duplicates. Handler methods must
 be public, accept exactly one concrete command, return the configured business result,
-and belong to eager singleton beans. Group cohesive handlers in ApplicationService classes.
+and belong to eager singleton beans. Declare `@CommandHandler` and optional `@CommandAuthorize`
+directly on concrete service methods. Keep interfaces and inherited declarations unannotated. Group cohesive handlers in ApplicationService classes.
 
 Build/test the Maven reactor from the root. Keep examples excluded from Central publication.
 Never commit credentials, private signing keys, generated artifacts, or fabricated publication badges.
