@@ -289,3 +289,19 @@ to its result type, including `Void` with a null result.
 4. Choose retention based on your retry window and privacy requirements. Use an outbox
    for external effects. For a durable store, version serialized results so a retry
    after deployment still returns the original business response.
+
+## Safe logging
+
+Select individual fields for logs and traces. Use the command class name,
+server command ID, correlation ID, duration and outcome when available.
+Keep unique IDs out of metric tags. Log the exception class because exception
+messages can contain rejected input.
+
+`CommandSubmission.toString()` never formats the command. Retry keys, scopes
+and fingerprints redact their values, including the key in a receipt.
+`CommandExecution.toString()` shows only the server command ID and replay flag.
+
+Structured loggers can read record components directly. Passing an entire
+object to a serializer can expose inputs, results, metadata or raw keys even
+when its diagnostic string is redacted. Keep these objects out of logs and
+use typed accessors for persistence.

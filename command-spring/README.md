@@ -240,6 +240,17 @@ even if all produce the same command. Changing the data or type for the same
 scoped key returns HTTP 409. Object order and formatting are ignored. Array
 order matters even for sets. Write-only inputs participate in comparison.
 
+### Safe logging
+
+`CommandLoggingInterceptor` logs the command class and execution outcome.
+On failure it includes the exception class. Replays bypass this interceptor.
+Enable it in Boot with `commandkit.logging.enabled=true`.
+
+Jackson's `WRITE_ONLY` controls JSON serialization. A Java record's generated
+`toString()` can still print a password. Avoid logging request bodies, decoded
+commands and validation errors containing rejected values. Follow the
+[core logging guidance](../command-core/README.md#safe-logging) for structured logs.
+
 ### Protect sensitive inputs
 
 SHA-256 is the default. For passwords or predictable personal data, supply
