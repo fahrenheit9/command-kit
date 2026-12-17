@@ -3,6 +3,7 @@
 [![MvnRepository](https://badges.mvnrepository.com/badge/ovh.fahrenheit.commandkit/command-kit-parent/badge.svg?label=MvnRepository)](https://mvnrepository.com/artifact/ovh.fahrenheit.commandkit/command-kit-parent)
 [![Published snapshot](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fovh%2Ffahrenheit%2Fcommandkit%2Fcommand-spring-starter%2Fmaven-metadata.xml&query=%2Fmetadata%2Fversioning%2Fversions%2Fversion%5Blast%28%29%5D&label=Snapshot&color=1d4ed8)](#development-snapshots)
 [![Verify](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml)
+[![Line coverage](https://fahrenheit9.github.io/command-kit/coverage/badge.svg)](https://fahrenheit9.github.io/command-kit/coverage/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **A synchronous, type-safe command bus for Java 21+.** Start with a JDK-only bus,

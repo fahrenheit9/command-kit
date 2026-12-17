@@ -123,19 +123,6 @@ jobs:
           git commit -am "chore(release): start $NEXT_VERSION"
           git push origin "HEAD:refs/heads/$SOURCE_BRANCH"
 
-  documentation:
-    needs: advance
-    if: inputs.source_branch == 'main'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - name: Refresh the installation examples on GitHub Pages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
-
   snapshot:
     needs: advance
     if: inputs.source_branch == 'main'

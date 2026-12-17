@@ -18,7 +18,7 @@ to the verified `ovh.fahrenheit` namespace in Central Portal.
    `GPG_PRIVATE_KEY` (ASCII-armored private key), and `GPG_PASSPHRASE`.
 8. Protect that environment with required reviewers if available for your repository plan.
    Protect main and require CI. Enable private vulnerability reporting.
-9. In Settings → Pages, select GitHub Actions as the source. Run Documentation manually
+9. In Settings → Pages, select GitHub Actions as the source. Run Verify manually on `main`
    for the first deployment. The static site needs no paid hosting or custom domain.
 
 ## Snapshot publishing
@@ -74,7 +74,7 @@ manual procedure below and keep the protections in place.
    for the publication result.
 5. After Central publication and GitHub Release creation, the workflow commits
    the next snapshot and a new Unreleased section to the selected branch.
-   Releases from `main` also trigger the documentation workflow.
+   On `main`, the next snapshot verification also publishes the documentation and coverage report.
 
 ## Publish manually from main
 

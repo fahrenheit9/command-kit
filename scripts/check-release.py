@@ -30,7 +30,7 @@ def validate(root, tag, branches):
     if pom.findtext("m:properties/m:github.owner", namespaces=NS) != "fahrenheit9":
         raise ValueError("Unexpected GitHub owner")
 
-    for module in pom.findall("m:modules/m:module", NS):
+    for module in pom.findall(".//m:modules/m:module", NS):
         child = ET.parse(root / module.text / "pom.xml")
         parent = child.findtext("m:parent/m:version", namespaces=NS)
         if parent != version or child.findtext("m:version", version, NS) != version:

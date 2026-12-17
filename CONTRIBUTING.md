@@ -10,6 +10,36 @@ Describe API compatibility implications in pull requests. Never commit credentia
 For documentation, run `python3 scripts/check-docs.py` and preview with
 `python3 -m http.server 8000 --directory docs`.
 
+## Test coverage
+
+Run both steps from the repository root to reproduce the CI coverage check.
+
+```sh
+mvn -Pcoverage clean verify
+python3 scripts/check-coverage.py
+```
+
+After both Java versions pass on `main`, Verify publishes the
+[Java 25 report](https://fahrenheit9.github.io/command-kit/coverage/) alongside
+the documentation. The README badge shows aggregate line coverage from the
+same report. To refresh Pages manually, run Verify on `main` with snapshot
+publication unchecked.
+
+Open `coverage/target/site/jacoco-aggregate/index.html` or download the
+`jacoco-java-21` or `jacoco-java-25` artifact from the Verify workflow.
+Follow module and package links to a class. Red lines were missed, yellow
+lines were partially covered, and yellow diamonds indicate untested branches.
+
+The report combines tests and classes from command-core, command-spring and
+command-spring-starter. Example tests still run but do not affect either total.
+The coverage profile adds a report-only module that skips installation and deployment.
+
+The initial Java 25 baseline was 565/600 lines (94.17%) and 244/276 branches
+(88.41%). CI requires at least 85% coverage for each metric independently.
+A shared threshold keeps the rule simple and leaves room for variation as the
+code evolves. The Python step checks unrounded totals from jacoco.xml.
+CI uploads the report even when the coverage check fails so you can inspect regressions.
+
 ## Java tests
 
 Place a comment on its own line immediately before each phase and leave a blank
