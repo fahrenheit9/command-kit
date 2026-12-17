@@ -87,6 +87,7 @@ public class Hello {
             <strong>Development guide</strong>
             <p>This guide follows <a href="https://github.com/fahrenheit9/command-kit/tree/main">main</a> and targets Spring Boot 4.2. The context API, command authorization, scoped retries and Jackson 3 integration described below require the development build. For the published version, use the <a href="#quickstart">Maven quick start</a>.</p>
             <a href="#architecture">Architecture</a>
+            <a href="#sequences">Sequence diagrams</a>
             <a href="#examples">Run local examples</a>
             <a href="#integration">Installation</a>
             <a href="#java">Plain Java</a>
@@ -112,6 +113,160 @@ public class Hello {
                 <li>HTTP envelope</li><li>Strict decoder</li><li>Authorization</li><li>Gateway policy + optional store</li><li>Pipeline + handler</li><li>Business result</li>
             </ol>
             <p>The gateway routes keyed requests through the store. Local dispatch starts at the pipeline. A replay returns the original result without entering the pipeline again.</p>
+            <h3 id="sequences">Command sequence diagrams</h3>
+            <p>Read each trace from top to bottom. MVC includes the controller and decoder. These examples use the default Spring bus, optional retry keys and a scoped host store. A successful HTTP call returns 200 with a result or 204 for a command with no result.</p>
+            <details open>
+                <summary>First request with a retry key</summary>
+                <p>The decoder fingerprints the submitted JSON before binding it to Java. The <a href="#storage">host store</a> commits business changes, receipt and result together. K and A stand for separate UUIDs.</p>
+                <div class="sequence" role="region" aria-label="First request with a retry key">
+                    <div style="--actors: 6">
+                        <strong>Client</strong>
+                        <strong>MVC</strong>
+                        <strong>Gateway</strong>
+                        <strong>Store</strong>
+                        <strong>Bus</strong>
+                        <strong>Handler</strong>
+                        <span class="call" style="grid-area: 2 / 2 / auto / 4"><b>Client to MVC</b> POST with key K</span>
+                        <span class="call" style="grid-area: 3 / 4 / auto / 6"><b>MVC to Gateway</b> Command + K + fingerprint</span>
+                        <span class="call" style="grid-area: 4 / 6 / auto / 8"><b>Gateway to Store</b> Authorize, check policy, then look up K in scope</span>
+                        <span class="call" style="grid-area: 5 / 8 / auto / 10"><b>Store to Bus</b> Reserve K and dispatch</span>
+                        <span class="call" style="grid-area: 6 / 10 / auto / 12"><b>Bus to Handler</b> Run pipeline, then invoke</span>
+                        <span class="reply" style="grid-area: 7 / 10 / auto / 12"><b>Handler to Bus</b> Business result</span>
+                        <span class="reply" style="grid-area: 8 / 8 / auto / 10"><b>Bus to Store</b> Result</span>
+                        <span class="reply" style="grid-area: 9 / 6 / auto / 8"><b>Store to Gateway</b> Commit and return receipt + result</span>
+                        <span class="reply" style="grid-area: 10 / 4 / auto / 6"><b>Gateway to MVC</b> New execution</span>
+                        <span class="reply" style="grid-area: 11 / 2 / auto / 4"><b>MVC to Client</b> 200 · Command-Id A · Idempotency-Replayed false</span>
+                    </div>
+                </div>
+            </details>
+            <details>
+                <summary>Retry after a lost response</summary>
+                <p>The gateway checks current permissions again. A match skips interceptors, validation and the handler. The response carries the current <a href="#context">correlation ID</a>.</p>
+                <div class="sequence" role="region" aria-label="Retry after a lost response">
+                    <div style="--actors: 4">
+                        <strong>Client</strong>
+                        <strong>MVC</strong>
+                        <strong>Gateway</strong>
+                        <strong>Store</strong>
+                        <span class="call" style="grid-area: 2 / 2 / auto / 4"><b>Client to MVC</b> Retry with key K</span>
+                        <span class="call" style="grid-area: 3 / 4 / auto / 6"><b>MVC to Gateway</b> Command + K + fingerprint</span>
+                        <span class="call" style="grid-area: 4 / 6 / auto / 8"><b>Gateway to Store</b> Authorize, check policy, then look up K in scope</span>
+                        <span class="reply" style="grid-area: 5 / 6 / auto / 8"><b>Store to Gateway</b> Same type and fingerprint · load original execution</span>
+                        <span class="reply" style="grid-area: 6 / 4 / auto / 6"><b>Gateway to MVC</b> Original receipt + result</span>
+                        <span class="reply" style="grid-area: 7 / 2 / auto / 4"><b>MVC to Client</b> 200 · Command-Id A · Idempotency-Replayed true</span>
+                    </div>
+                </div>
+            </details>
+            <details>
+                <summary>Same key with different input</summary>
+                <p>Changing the payload while reusing K in the same scope leaves the original execution intact. Use a fresh key for a new intent.</p>
+                <div class="sequence" role="region" aria-label="Same key with different input">
+                    <div style="--actors: 4">
+                        <strong>Client</strong>
+                        <strong>MVC</strong>
+                        <strong>Gateway</strong>
+                        <strong>Store</strong>
+                        <span class="call" style="grid-area: 2 / 2 / auto / 4"><b>Client to MVC</b> Changed input with key K</span>
+                        <span class="call" style="grid-area: 3 / 4 / auto / 6"><b>MVC to Gateway</b> Command + K + fingerprint</span>
+                        <span class="call" style="grid-area: 4 / 6 / auto / 8"><b>Gateway to Store</b> Authorize, check policy, then look up K in scope</span>
+                        <span class="reply" style="grid-area: 5 / 6 / auto / 8"><b>Store to Gateway</b> Type or fingerprint differs</span>
+                        <span class="reply" style="grid-area: 6 / 4 / auto / 6"><b>Gateway to MVC</b> Idempotency conflict</span>
+                        <span class="reply" style="grid-area: 7 / 2 / auto / 4"><b>MVC to Client</b> 409 Conflict</span>
+                    </div>
+                </div>
+            </details>
+            <details>
+                <summary>HTTP without a retry key</summary>
+                <p>Each accepted request runs independently. The gateway skips the store. A <a href="#policy">required key policy</a> rejects this request with HTTP 400 before dispatch.</p>
+                <div class="sequence" role="region" aria-label="HTTP without a retry key">
+                    <div style="--actors: 5">
+                        <strong>Client</strong>
+                        <strong>MVC</strong>
+                        <strong>Gateway</strong>
+                        <strong>Bus</strong>
+                        <strong>Handler</strong>
+                        <span class="call" style="grid-area: 2 / 2 / auto / 4"><b>Client to MVC</b> POST /api/commands</span>
+                        <span class="call" style="grid-area: 3 / 4 / auto / 6"><b>MVC to Gateway</b> Submit decoded command</span>
+                        <span class="call" style="grid-area: 4 / 6 / auto / 8"><b>Gateway to Bus</b> Authorize, check policy and dispatch</span>
+                        <span class="call" style="grid-area: 5 / 8 / auto / 10"><b>Bus to Handler</b> Run pipeline, then invoke</span>
+                        <span class="reply" style="grid-area: 6 / 8 / auto / 10"><b>Handler to Bus</b> Result</span>
+                        <span class="reply" style="grid-area: 7 / 6 / auto / 8"><b>Bus to Gateway</b> Result</span>
+                        <span class="reply" style="grid-area: 8 / 4 / auto / 6"><b>Gateway to MVC</b> New receipt + result</span>
+                        <span class="reply" style="grid-area: 9 / 2 / auto / 4"><b>MVC to Client</b> 200 · Idempotency-Replayed false</span>
+                    </div>
+                </div>
+            </details>
+            <details>
+                <summary>Access denied on a retry</summary>
+                <p>A <a href="#security">handler rule</a> can deny even a previously successful request. The gateway stops before scope resolution or store access.</p>
+                <div class="sequence" role="region" aria-label="Access denied on a retry">
+                    <div style="--actors: 3">
+                        <strong>Client</strong>
+                        <strong>MVC</strong>
+                        <strong>Gateway</strong>
+                        <span class="call" style="grid-area: 2 / 2 / auto / 4"><b>Client to MVC</b> Retry with key K</span>
+                        <span class="call" style="grid-area: 3 / 4 / auto / 6"><b>MVC to Gateway</b> Submit decoded command</span>
+                        <span class="reply" style="grid-area: 4 / 4 / auto / 6"><b>Gateway to MVC</b> Authorization fails</span>
+                        <span class="reply" style="grid-area: 5 / 2 / auto / 4"><b>MVC to Client</b> 401 or 403</span>
+                    </div>
+                </div>
+            </details>
+            <details>
+                <summary>Invalid JSON field type</summary>
+                <p>An incompatible field type fails during <a href="#http">decoding</a>. The gateway never receives a submission.</p>
+                <div class="sequence" role="region" aria-label="Invalid JSON field type">
+                    <div style="--actors: 3">
+                        <strong>Client</strong>
+                        <strong>MVC</strong>
+                        <strong>Decoder</strong>
+                        <span class="call" style="grid-area: 2 / 2 / auto / 4"><b>Client to MVC</b> POST with fractional quantity</span>
+                        <span class="call" style="grid-area: 3 / 4 / auto / 6"><b>MVC to Decoder</b> Bind quantity to int</span>
+                        <span class="reply" style="grid-area: 4 / 4 / auto / 6"><b>Decoder to MVC</b> Reject fractional number</span>
+                        <span class="reply" style="grid-area: 5 / 2 / auto / 4"><b>MVC to Client</b> 400 Bad Request</span>
+                    </div>
+                </div>
+            </details>
+            <details>
+                <summary>Missing business value</summary>
+                <p>For an unkeyed greeting with <code>data: {}</code>, the decoder leaves the name null. The <a href="#pipeline">configured validator</a> rejects it before the handler runs. The host chooses the HTTP status.</p>
+                <div class="sequence" role="region" aria-label="Missing business value">
+                    <div style="--actors: 5">
+                        <strong>Client</strong>
+                        <strong>MVC</strong>
+                        <strong>Gateway</strong>
+                        <strong>Bus</strong>
+                        <strong>Validator</strong>
+                        <span class="call" style="grid-area: 2 / 2 / auto / 4"><b>Client to MVC</b> POST /api/commands</span>
+                        <span class="call" style="grid-area: 3 / 4 / auto / 6"><b>MVC to Gateway</b> Submit decoded command</span>
+                        <span class="call" style="grid-area: 4 / 6 / auto / 8"><b>Gateway to Bus</b> Authorize and dispatch</span>
+                        <span class="call" style="grid-area: 5 / 8 / auto / 10"><b>Bus to Validator</b> Interceptors proceed to validation</span>
+                        <span class="reply" style="grid-area: 6 / 8 / auto / 10"><b>Validator to Bus</b> Required name missing</span>
+                        <span class="reply" style="grid-area: 7 / 6 / auto / 8"><b>Bus to Gateway</b> Validation exception</span>
+                        <span class="reply" style="grid-area: 8 / 4 / auto / 6"><b>Gateway to MVC</b> Propagate failure</span>
+                        <span class="reply" style="grid-area: 9 / 2 / auto / 4"><b>MVC to Client</b> Application-defined error response</span>
+                    </div>
+                </div>
+            </details>
+            <details>
+                <summary>Local Spring dispatch</summary>
+                <p>A direct bus call skips MVC, gateway policies and retry storage. The bus checks handler rules before interceptors. Jakarta constraints run before custom validators.</p>
+                <div class="sequence" role="region" aria-label="Local Spring dispatch">
+                    <div style="--actors: 5">
+                        <strong>Caller</strong>
+                        <strong>Bus</strong>
+                        <strong>Pipeline</strong>
+                        <strong>Validators</strong>
+                        <strong>Handler</strong>
+                        <span class="call" style="grid-area: 2 / 2 / auto / 4"><b>Caller to Bus</b> dispatch(command)</span>
+                        <span class="call" style="grid-area: 3 / 4 / auto / 6"><b>Bus to Pipeline</b> Check handler access and enter chain</span>
+                        <span class="call" style="grid-area: 4 / 6 / auto / 8"><b>Pipeline to Validators</b> proceed()</span>
+                        <span class="call" style="grid-area: 5 / 6 / auto / 10"><b>Pipeline to Handler</b> After validation, invoke handler</span>
+                        <span class="reply" style="grid-area: 6 / 6 / auto / 10"><b>Handler to Pipeline</b> Return through chain</span>
+                        <span class="reply" style="grid-area: 7 / 4 / auto / 6"><b>Pipeline to Bus</b> Result</span>
+                        <span class="reply" style="grid-area: 8 / 2 / auto / 4"><b>Bus to Caller</b> Result</span>
+                    </div>
+                </div>
+            </details>
             <a class="return" href="#contents">Back to contents ↑</a>
         </section>
         <section id="examples">
@@ -282,7 +437,7 @@ CommandTypeRegistry commandTypes() {
   -d '{"type":"greet","data":{"name":"Ada"}}'</code></pre>
             <p>Expect <code>Hello, Ada!</code> with HTTP 200. The decoder resolves the external <code>type</code> through the registry. Send a JSON object in <code>data</code>. To retry, add a UUID <code>idempotencyId</code> alongside those fields as in the <a href="#examples">web demo</a>. Omit it entirely for an unkeyed call.</p>
             <p>The decoder accepts <code>data: {}</code>. Missing or null properties become <code>null</code> for ordinary references, <code>Optional.empty()</code> for <code>Optional&lt;T&gt;</code> and Java defaults for primitives. Use <code>Integer</code> when zero differs from absence. Enforce required values with a <code>CommandValidator</code> or Jakarta Validation. Without a validator, incomplete commands can reach the handler.</p>
-            <p>Deploy servers that accept a new optional field before clients send it. Older servers reject unknown fields. Retry comparison uses the constructed command, so a new field or a changed default can cause HTTP 409 against an older receipt.</p>
+            <p>Deploy servers that accept a new optional field before clients send it. Older servers reject unknown fields. Retries compare submitted data before Java defaults apply. Omission, null and explicit defaults are distinct inputs.</p>
             <p>Unknown envelope fields such as <code>idempotencyID</code> and duplicate JSON keys return HTTP 400. Integer fields require JSON integers. A <code>BigDecimal</code> field preserves the value and scale of <code>1.10</code>. Use the same decimal scale when retrying a request.</p>
             <h3>Response headers</h3>
 <pre><code>HTTP/1.1 200 OK
@@ -330,10 +485,11 @@ var command = new Greet("Ada");
 var direct = gateway.execute(new CommandSubmission&lt;&gt;(command, "greet"));
 
 var key = new IdempotencyKey(UUID.randomUUID());
-var submission = new CommandSubmission&lt;&gt;(command, "greet", key, "{\"name\":\"Ada\"}");
+var fingerprint = CommandFingerprinter.SHA256.fingerprint("{\"name\":\"Ada\"}");
+var submission = new CommandSubmission&lt;&gt;(command, "greet", key, fingerprint);
 CommandExecution&lt;String&gt; first = gateway.execute(submission);
 CommandExecution&lt;String&gt; replay = gateway.execute(submission);</code></pre>
-            <p>The direct call skips storage. The next two calls share a receipt and result. Only <code>replay.replayed()</code> is true. Provide a stable canonical payload for keyed Java submissions. The MVC decoder prepares it from the decoded command, sorting object properties recursively while preserving array order.</p>
+            <p>The direct call skips storage. The next two calls share a receipt and result. Only <code>replay.replayed()</code> is true. Supply a fingerprint for keyed Java submissions. MVC sorts JSON object names recursively and preserves array order and decimal scale. Use a host-provided <code>CommandFingerprinter.hmacSha256(keyId, key)</code> bean for sensitive inputs. Store the complete fingerprint instead of retaining the request or command.</p>
             <h3 id="policy">Choose a key policy</h3>
             <div class="table-scroll">
                 <table>
@@ -368,8 +524,8 @@ IdempotencyScopeResolver idempotencyScopeResolver(CurrentWorkspace workspace) {
             <p>A scoped store implements <code>executeScoped</code> with an extra first parameter of type <code>IdempotencyScope</code>. The gateway calls this method even for <code>IdempotencyScope.GLOBAL</code>. Put Spring’s <code>@Transactional</code> on the public implementation and include business writes in the same transaction.</p>
             <ol class="steps">
                 <li>Atomically reserve the complete scope and key pair or read its committed entry. Preserve component order and case, for example with a JSON array. Use the empty array for global keys. Avoid delimiter joins and the redacted <code>toString()</code>.</li>
-                <li>On a hit, compare the command type and canonical payload. Throw <code>IdempotencyConflictException</code> on mismatch. Otherwise return <code>stored.asReplay()</code> with the original receipt and result. The current attempt still has its own ID.</li>
-                <li>On a miss, invoke <code>handler.get()</code> once on the calling thread. Save <code>new CommandExecution&lt;&gt;(candidate, result)</code> atomically with the business changes. Preserve null results. Roll back the reservation on failure.</li>
+                <li>On a hit, compare the command type and complete fingerprint. Throw <code>IdempotencyConflictException</code> on mismatch. Otherwise return <code>stored.asReplay()</code> with the original receipt and result. The current attempt still has its own ID.</li>
+                <li>On a miss, invoke <code>handler.get()</code> once on the calling thread. Save the fingerprint and <code>new CommandExecution&lt;&gt;(candidate, result)</code> atomically with the business changes. Preserve null results. Roll back the reservation on failure.</li>
                 <li>Make concurrent retries converge on the committed entry. Version stored results across deployments and retain them for the agreed retry window. After expiry, reuse of a key can trigger fresh execution.</li>
             </ol>
             <aside><strong>The demo is intentionally temporary.</strong> Its synchronized in-memory store illustrates replay behavior in one process. Production needs durable storage and transaction boundaries covering business writes. External effects generally need an outbox.</aside>

@@ -1,6 +1,7 @@
 package ovh.fahrenheit.commandkit.starter;
 
 import tools.jackson.databind.ObjectMapper;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -8,6 +9,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
+import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.spring.CommandController;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
@@ -29,7 +31,8 @@ public class CommandKitWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    CommandDecoder commandDecoder(ObjectMapper mapper, CommandTypeRegistry registry) {
-        return new CommandDecoder(mapper, registry);
+    CommandDecoder commandDecoder(ObjectMapper mapper, CommandTypeRegistry registry,
+                                  @Nullable CommandFingerprinter fingerprinter) {
+        return new CommandDecoder(mapper, registry, fingerprinter);
     }
 }

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandContext;
+import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandMetadata;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
@@ -31,7 +32,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class InMemoryExecutionStoreTest {
 
     private final CommandSubmission<UserId> submission = new CommandSubmission<>(
-            new CreateUserCommand("Ada"), "CreateUser", new IdempotencyKey(UUID.randomUUID()), "{\"name\":\"Ada\"}");
+            new CreateUserCommand("Ada"), "CreateUser", new IdempotencyKey(UUID.randomUUID()),
+                    CommandFingerprinter.SHA256.fingerprint("{\"name\":\"Ada\"}"));
 
     @Test
     void rejectsReentrantKeyAndReleasesReservationAfterFailure() {
@@ -156,7 +158,7 @@ class InMemoryExecutionStoreTest {
         var bob = new CommandMetadata(null, Map.of("tenant", "A", "user", "bob"));
         var otherTenant = new CommandMetadata(null, Map.of("tenant", "B", "user", "alice"));
         var changed = new CommandSubmission<>(new CreateUserCommand("Grace"), "CreateUser",
-                submission.idempotencyKey(), "{\"name\":\"Grace\"}");
+                submission.idempotencyKey(), CommandFingerprinter.SHA256.fingerprint("{\"name\":\"Grace\"}"));
 
         // Act
         var legacy = global.execute(submission);

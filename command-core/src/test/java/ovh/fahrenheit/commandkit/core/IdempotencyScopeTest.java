@@ -15,7 +15,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class IdempotencyScopeTest {
 
     private final CommandSubmission<String> keyed = new CommandSubmission<>(
-            new Greet(), "greet", new IdempotencyKey(UUID.randomUUID()), "{}");
+            new Greet(), "greet", new IdempotencyKey(UUID.randomUUID()),
+                    CommandFingerprinter.SHA256.fingerprint("{}"));
 
     private final CommandBus bus = CommandBus.builder().register(Greet.class, command -> "hello").build();
 

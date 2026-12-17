@@ -290,7 +290,8 @@ class CommandPipelineTest {
         var gateway = new CommandGateway(pipeline, command -> events.add("authorize"), store, Clock.systemUTC());
 
         // Act & Assert
-        assertThat(gateway.execute(new CommandSubmission<>(new SampleCommand(), "Sample", key, "{}")).receipt())
+        assertThat(gateway.execute(new CommandSubmission<>(new SampleCommand(), "Sample", key,
+                CommandFingerprinter.SHA256.fingerprint("{}"))).receipt())
                 .isSameAs(original);
 
         // Assert

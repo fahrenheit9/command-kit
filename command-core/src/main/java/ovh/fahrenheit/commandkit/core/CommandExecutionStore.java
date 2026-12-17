@@ -9,9 +9,11 @@ import java.util.function.Supplier;
  *
  * <p>Implementations must arbitrate concurrent submissions sharing a retry key and
  * persist a new receipt together with the handler result in one transaction.
- * A replay with the same type and payload returns the original receipt and result without
+ * A replay with the same type and fingerprint returns the original receipt and result without
  * invoking the handler. Reusing a key for different input must raise
- * {@link IdempotencyConflictException}.
+ * {@link IdempotencyConflictException}. Retain only comparison metadata, receipt and
+ * replay-safe result. Never persist the submission or the command. Reject legacy
+ * and unsupported fingerprints as conflicts before invoking the handler.
  */
 public interface CommandExecutionStore {
 
@@ -19,7 +21,7 @@ public interface CommandExecutionStore {
      * Executes a new submission or resolves an existing execution by its retry key.
      *
      * @param <R> the business result type for this submission
-     * @param submission the business command, non-null retry key and canonical payload
+     * @param submission the business command, non-null retry key and fingerprint
      * @param candidate the receipt to persist if this submission is new
      * @param handler the business operation, invoked only for a new submission
      * @return the stored result and receipt, marked with {@link CommandExecution#asReplay()} on retries

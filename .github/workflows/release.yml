@@ -62,6 +62,8 @@ jobs:
           server-password: MAVEN_CENTRAL_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
+      - name: Resolve Maven publishing plugins
+        run: bash scripts/resolve-publish-plugins.sh
       - name: Publish signed artifacts
         run: mvn -B -ntp -Prelease -pl command-core,command-spring,command-spring-starter -am clean deploy
         env:

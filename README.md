@@ -117,6 +117,8 @@ request. The demo clears its users and replay history on restart.
 
 ## Command flow
 
+[Explore sequence diagrams for execution, retries, conflicts and failures](https://fahrenheit9.github.io/command-kit/#sequences).
+
 ```mermaid
 flowchart TD
     http["POST /api/commands"] --> controller["CommandController"]
@@ -253,9 +255,15 @@ Use `required` when callers must provide a retry key.
 ## Idempotency boundary
 
 Keep the domain ID, server-generated `CommandId` and client-supplied `IdempotencyKey`
-separate. The host compares the type and canonical payload and commits the
+separate. The host compares the type and versioned input fingerprint and commits the
 business changes, receipt and typed result atomically. Concurrent retries
 must converge on the first successful execution.
+
+The HTTP decoder fingerprints the submitted `data` before binding it to Java.
+Object order and formatting are ignored. Array order, decimal scale, explicit
+nulls and write-only fields matter. The default SHA-256 digest permits offline
+guessing. [Configure HMAC](command-spring/README.md#protect-sensitive-inputs)
+for sensitive commands. Keep input JSON and command objects out of replay storage.
 
 Retry keys are global by default. To isolate callers, register a
 [scope resolver](command-spring-starter/README.md#isolate-retry-keys)

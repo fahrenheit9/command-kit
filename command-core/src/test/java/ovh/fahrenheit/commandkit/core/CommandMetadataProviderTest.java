@@ -88,7 +88,8 @@ class CommandMetadataProviderTest {
                 }, () -> {
                     throw new IllegalStateException("Host unavailable");
                 });
-        var submission = new CommandSubmission<>(new Inspect(), "inspect", new IdempotencyKey(UUID.randomUUID()), "{}");
+        var submission = new CommandSubmission<>(new Inspect(), "inspect", new IdempotencyKey(UUID.randomUUID()),
+                CommandFingerprinter.SHA256.fingerprint("{}"));
 
         // Act & Assert
         assertThatThrownBy(() -> gateway.execute(submission)).hasMessage("Host unavailable");

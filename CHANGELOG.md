@@ -2,13 +2,16 @@
 
 ## Unreleased — 0.2.0
 
+- Replace `CommandSubmission.payload()` with a versioned `CommandFingerprint`.
+  HTTP retries compare submitted data including write-only properties.
+  Configure HMAC for sensitive inputs. [Migrate stores and old keys](docs/adr/0013-command-fingerprints.md#consequences-and-migration)
+  before upgrading.
 - Delegate required HTTP command fields to validators. Review existing commands
   for missing constraints before upgrading. An empty payload object can now
   reach the handler. See [property semantics](command-spring/README.md#required-and-optional-properties).
-- Preserve decimal precision and scale in HTTP commands and replay payloads.
+- Preserve decimal precision and scale in HTTP commands and replay fingerprints.
   Reject unknown envelope fields, duplicate keys and implicit conversion of
-  strings or floating-point numbers to integers. Existing retry payloads
-  created from rounded values may conflict after upgrading.
+  strings or floating-point numbers to integers.
 - Keep dispatch-only bus decorators independent of authorization. Spring
   checks handler access before replay even through nested decorators.
   Manual gateways with storage now require an explicit `CommandAuthorizer`.

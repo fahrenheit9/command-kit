@@ -22,5 +22,6 @@ decision can precede its implementation.
 | [0010](0010-authorization-before-replay.md) | Authorize each attempt before replay lookup | Gateway authorization |
 | [0011](0011-optional-spring-security.md) | Keep Spring Security optional | Handler authorization |
 | [0012](0012-simple-command-bus.md) | Keep dispatch independent of access policy | Bus decorators and replay |
+| [0013](0013-command-fingerprints.md) | Fingerprint submitted command data | Replay equivalence and migration |
 
 All listed decisions are accepted.

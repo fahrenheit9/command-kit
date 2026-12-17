@@ -135,7 +135,8 @@ class CommandContextTest {
         };
         var gateway = new CommandGateway(CommandBus.builder().build(), CommandAuthorizer.PERMIT_ALL,
                 store, Clock.systemUTC());
-        var submission = new CommandSubmission<>(new Inspect(), "inspect", key, "{}");
+        var submission = new CommandSubmission<>(new Inspect(), "inspect", key,
+                CommandFingerprinter.SHA256.fingerprint("{}"));
 
         // Act
         var first = gateway.execute(submission);
@@ -167,7 +168,8 @@ class CommandContextTest {
         };
         var bus = CommandBus.builder().register(Inspect.class, command -> current()).build();
         var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC());
-        var submission = new CommandSubmission<>(new Inspect(), "inspect", new IdempotencyKey(UUID.randomUUID()), "{}");
+        var submission = new CommandSubmission<>(new Inspect(), "inspect", new IdempotencyKey(UUID.randomUUID()),
+                CommandFingerprinter.SHA256.fingerprint("{}"));
 
         // Act & Assert
         assertThatThrownBy(() -> CommandContext.withMetadata(new CommandMetadata(), () -> gateway.execute(submission)))
