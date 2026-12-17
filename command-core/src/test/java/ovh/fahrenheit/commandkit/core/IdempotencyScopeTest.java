@@ -24,7 +24,7 @@ class IdempotencyScopeTest {
     @Test
     void hostMetadataAloneDoesNotChangeTheGlobalDefault() {
         // Arrange
-        var gateway = new CommandGateway(bus, store, Clock.systemUTC());
+        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC());
         var metadata = new CommandMetadata(null, Map.of("workspace", "west"));
 
         // Act
@@ -38,7 +38,8 @@ class IdempotencyScopeTest {
     void resolverFailurePropagatesBeforeLookupAndClearsContext() {
         // Arrange
         var failure = new IllegalStateException("Workspace unavailable");
-        var gateway = new CommandGateway(bus, store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL, () -> {
+        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL, () -> {
             throw failure;
         });
 
@@ -59,7 +60,8 @@ class IdempotencyScopeTest {
                 () -> IdempotencyScope.of("workspace", null));
 
         for (var resolver : resolvers) {
-            var gateway = new CommandGateway(bus, store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL, resolver);
+            var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                    store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL, resolver);
 
             // Act & Assert
             assertThatThrownBy(() -> gateway.execute(keyed))
@@ -79,8 +81,10 @@ class IdempotencyScopeTest {
         IdempotencyScopeResolver unexpected = () -> {
             throw new AssertionError("Unexpected scope lookup");
         };
-        var optional = new CommandGateway(bus, store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL, unexpected);
-        var disabled = new CommandGateway(bus, store, Clock.systemUTC(), IdempotencyPolicy.DISABLED, unexpected);
+        var optional = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL, unexpected);
+        var disabled = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                store, Clock.systemUTC(), IdempotencyPolicy.DISABLED, unexpected);
 
         // Act & Assert
         assertThat(optional.execute(new CommandSubmission<>(new Greet(), "greet")).result()).isEqualTo("hello");
@@ -95,7 +99,8 @@ class IdempotencyScopeTest {
         // Arrange
         var metadata = new CommandMetadata(null, Map.of("workspace", "ignored"));
         var calls = new ArrayList<CommandId>();
-        var gateway = new CommandGateway(bus, store, Clock.systemUTC(), IdempotencyPolicy.REQUIRED,
+        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                store, Clock.systemUTC(), IdempotencyPolicy.REQUIRED,
                 () -> {
                     assertThat(store.scopes).isEmpty();
                     calls.add(CommandContext.current().orElseThrow().commandId());

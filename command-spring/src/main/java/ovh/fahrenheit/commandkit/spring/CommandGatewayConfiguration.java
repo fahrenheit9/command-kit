@@ -25,6 +25,7 @@ public final class CommandGatewayConfiguration {
                                   ObjectProvider<IdempotencyScopeResolver> resolvers,
                                   ObjectProvider<CommandMetadataProvider> metadata,
                                   ObjectProvider<CommandAuthorizer> authorizers,
+                                  ObjectProvider<CommandHandlerScanner> scanners,
                                   ConfigurableListableBeanFactory beans, Environment environment) {
         var store = stores.getIfAvailable();
         var policy = environment.getProperty("commandkit.idempotency.policy");
@@ -34,8 +35,17 @@ public final class CommandGatewayConfiguration {
                 : parsePolicy(policy);
 
         var resolver = resolvers.getIfAvailable();
-        var extensions = new CommandGateway.Extensions(metadata.getIfAvailable(), authorizers.getIfAvailable());
-        var gateway = new CommandGateway(commands, store, Clock.systemUTC(), configured, resolver, extensions);
+        var host = authorizers.getIfAvailable(() -> CommandAuthorizer.PERMIT_ALL);
+        var scanner = scanners.getIfAvailable();
+        CommandAuthorizer access = command -> {
+            host.authorize(command);
+            if (scanner != null) {
+                scanner.authorize(command);
+            }
+        };
+
+        var gateway = new CommandGateway(commands, access, store, Clock.systemUTC(), configured, resolver,
+                metadata.getIfAvailable());
 
         if (configured != IdempotencyPolicy.DISABLED && resolver == null
                 && CommandHandlerScanner.securityAvailable(beans.getBeanClassLoader())) {

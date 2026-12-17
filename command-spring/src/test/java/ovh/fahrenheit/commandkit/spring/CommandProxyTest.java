@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandContext;
 import ovh.fahrenheit.commandkit.core.CommandExecution;
@@ -191,7 +192,8 @@ class CommandProxyTest {
                 .withBean(TransactionalStore.class)
                 .run(context -> {
                     var store = context.getBean(ScopedCommandExecutionStore.class);
-                    var gateway = new CommandGateway(new InspectingBus(), store, Clock.systemUTC());
+                    var gateway = new CommandGateway(new InspectingBus(), CommandAuthorizer.PERMIT_ALL,
+                            store, Clock.systemUTC());
                     var key = new IdempotencyKey(UUID.randomUUID());
 
                     // Act

@@ -1,6 +1,7 @@
 package ovh.fahrenheit.commandkit.example;
 
 import org.junit.jupiter.api.Test;
+import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandContext;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
@@ -44,7 +45,8 @@ class InMemoryExecutionStoreTest {
 
             return new UserId(UUID.randomUUID());
         }).build();
-        gateway.set(new CommandGateway(bus, new InMemoryExecutionStore(), Clock.systemUTC(),
+        gateway.set(new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                new InMemoryExecutionStore(), Clock.systemUTC(),
                 IdempotencyPolicy.REQUIRED, () -> IdempotencyScope.of("workspace")));
 
         // Act & Assert
@@ -74,7 +76,8 @@ class InMemoryExecutionStoreTest {
             return new UserId(UUID.randomUUID());
         }).build();
 
-        var gateway = new CommandGateway(bus, new InMemoryExecutionStore(), Clock.systemUTC());
+        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                new InMemoryExecutionStore(), Clock.systemUTC());
         var start = new CyclicBarrier(2);
 
         try (var pool = Executors.newFixedThreadPool(2)) {
@@ -109,7 +112,8 @@ class InMemoryExecutionStoreTest {
             calls.incrementAndGet();
             return new UserId(UUID.randomUUID());
         }).build();
-        var gateway = new CommandGateway(bus, new InMemoryExecutionStore(), Clock.systemUTC(),
+        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                new InMemoryExecutionStore(), Clock.systemUTC(),
                 IdempotencyPolicy.REQUIRED, () ->
                         IdempotencyScope.of(CommandContext.currentMetadata().orElseThrow().attributes().get("tenant")));
         var start = new CyclicBarrier(4);
@@ -140,8 +144,9 @@ class InMemoryExecutionStoreTest {
         var bus = CommandBus.builder().register(CreateUserCommand.class,
                 command -> new UserId(UUID.randomUUID())).build();
         var store = new InMemoryExecutionStore();
-        var global = new CommandGateway(bus, store, Clock.systemUTC());
-        var scoped = new CommandGateway(bus, store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL,
+        var global = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC());
+        var scoped = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL,
                 () -> {
                     var attributes = CommandContext.currentMetadata().orElseThrow().attributes();
 
@@ -189,7 +194,8 @@ class InMemoryExecutionStoreTest {
             return new UserId(UUID.randomUUID());
         }).build();
 
-        var gateway = new CommandGateway(bus, new InMemoryExecutionStore(), Clock.systemUTC());
+        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                new InMemoryExecutionStore(), Clock.systemUTC());
 
         // Act & Assert
         assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(IllegalStateException.class);

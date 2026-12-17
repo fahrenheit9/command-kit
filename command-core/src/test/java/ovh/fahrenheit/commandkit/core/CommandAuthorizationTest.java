@@ -14,6 +14,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CommandAuthorizationTest {
 
     @Test
+    void rejectsMissingReplayPolicy() {
+        // Arrange
+        var bus = CommandBus.builder().build();
+
+        // Act & Assert
+        assertThatThrownBy(() -> new CommandGateway(bus, null, null, Clock.systemUTC()))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessage("Command authorizer is required");
+    }
+
+    @Test
     void denialPrecedesPolicyScopeStoreAndDispatch() {
         // Arrange
         var events = new ArrayList<String>();
@@ -26,17 +37,17 @@ class CommandAuthorizationTest {
                 return new CommandExecution<>(candidate, handler.get());
             }
         };
-        var extensions = new CommandGateway.Extensions(() -> Map.of("user", "Alice"), command -> {
+        CommandAuthorizer access = command -> {
             events.add(CommandContext.current().orElseThrow().metadata().attributes().get("user"));
 
             throw new SecurityException();
-        });
-        var gateway = new CommandGateway(CommandBus.builder().build(), store, Clock.systemUTC(),
+        };
+        var gateway = new CommandGateway(CommandBus.builder().build(), access, store, Clock.systemUTC(),
                 IdempotencyPolicy.REQUIRED, () -> {
                     events.add("scope");
 
                     return IdempotencyScope.of("workspace");
-                }, extensions);
+                }, () -> Map.of("user", "Alice"));
         var keyed = new CommandSubmission<>(new Read(), "read", new IdempotencyKey(UUID.randomUUID()), "{}");
         var unkeyed = new CommandSubmission<>(new Read(), "read");
 

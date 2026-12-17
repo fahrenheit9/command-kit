@@ -22,39 +22,30 @@ public class CommandGateway {
     private final CommandAuthorizer authorizer;
 
     public CommandGateway(CommandBus commands) {
-        this(commands, null, Clock.systemUTC());
-    }
-
-    public CommandGateway(CommandBus commands, CommandExecutionStore executions, Clock clock) {
-        this(commands, executions, clock, executions == null ? IdempotencyPolicy.DISABLED : IdempotencyPolicy.OPTIONAL);
-    }
-
-    public CommandGateway(CommandBus commands, CommandExecutionStore executions, Clock clock, IdempotencyPolicy policy) {
-        this(commands, executions, clock, policy, null);
-    }
-
-    /** A non-null resolver requires a store that explicitly supports scoped keys. */
-    public CommandGateway(CommandBus commands, CommandExecutionStore executions, Clock clock,
-                          IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver) {
-        this(commands, executions, clock, policy, scopeResolver, Extensions.DEFAULT);
-    }
-
-    /** Optional host policies. An explicit metadata provider takes precedence over the bus provider. */
-    public record Extensions(CommandMetadataProvider metadataProvider, CommandAuthorizer authorizer) {
-
-        private static final Extensions DEFAULT = new Extensions(null, null);
+        this(commands, CommandAuthorizer.PERMIT_ALL);
     }
 
     public CommandGateway(CommandBus commands, CommandAuthorizer authorizer) {
-        this(commands, null, Clock.systemUTC(), IdempotencyPolicy.DISABLED, null,
-                new Extensions(null, Objects.requireNonNull(authorizer)));
+        this(commands, authorizer, null, Clock.systemUTC(), IdempotencyPolicy.DISABLED, null, null);
     }
 
-    public CommandGateway(CommandBus commands, CommandExecutionStore executions, Clock clock,
-                          IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver,
-                          Extensions extensions) {
-        this.metadataProvider = extensions.metadataProvider();
-        this.authorizer = extensions.authorizer();
+    /** Keyed execution requires an explicit access policy, including for replay. */
+    public CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
+                          Clock clock) {
+        this(commands, authorizer, executions, clock, IdempotencyPolicy.OPTIONAL, null, null);
+    }
+
+    public CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
+                          Clock clock, IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver) {
+        this(commands, authorizer, executions, clock, policy, scopeResolver, null);
+    }
+
+    /** An explicit metadata provider takes precedence over the bus provider. */
+    public CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
+                          Clock clock, IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver,
+                          CommandMetadataProvider metadataProvider) {
+        this.metadataProvider = metadataProvider;
+        this.authorizer = Objects.requireNonNull(authorizer, "Command authorizer is required");
         this.commands = Objects.requireNonNull(commands, "Command bus is required");
         this.clock = Objects.requireNonNull(clock, "Clock is required");
         this.policy = Objects.requireNonNull(policy, "Idempotency policy is required");
@@ -81,8 +72,7 @@ public class CommandGateway {
     ////////////////////
 
     private <R> CommandExecution<R> executeInContext(CommandSubmission<R> submission, CommandContext context) {
-        CommandContext.authorize(authorizer, submission.command());
-        CommandContext.authorize(commands.authorizer(), submission.command());
+        authorizer.authorize(submission.command());
 
         var key = submission.idempotencyKey();
 

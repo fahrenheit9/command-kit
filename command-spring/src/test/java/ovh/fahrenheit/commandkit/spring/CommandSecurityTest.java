@@ -7,6 +7,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -16,9 +18,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import ovh.fahrenheit.commandkit.core.*;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Clock;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,9 +46,66 @@ class CommandSecurityTest {
     }
 
     @Test
+    void primaryDispatchOnlyDecoratorCannotBypassAuthorization() {
+        // Arrange
+        context.withBean(Service.class).withUserConfiguration(PrimaryDecorator.class).run(application -> {
+            var gateway = application.getBean(CommandGateway.class);
+            var submission = new CommandSubmission<>(new Read("north"), "read",
+                    new IdempotencyKey(UUID.randomUUID()), "north");
+            login("Alice", "ROLE_READER");
+
+            // Act
+            var first = gateway.execute(submission);
+
+            // Assert
+            assertThat(first.result()).isEqualTo("secret-1");
+
+            // Arrange
+            login("Alice", "OTHER");
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandAccessDeniedException.class);
+
+            // Assert
+            assertThat(application.getBean(Store.class).lookups).isOne();
+        });
+    }
+
+    @Test
+    void manuallyWiredGatewayChecksScannerRulesBeforeReadingStoredResults() {
+        // Arrange
+        context.withBean(Service.class).withUserConfiguration(PrimaryDecorator.class).run(application -> {
+            var scanner = application.getBean(CommandHandlerScanner.class);
+            var store = application.getBean(Store.class);
+            var gateway = new CommandGateway(application.getBean(CommandBus.class), scanner::authorize,
+                    store, Clock.systemUTC());
+            var submission = new CommandSubmission<>(new Read("north"), "read",
+                    new IdempotencyKey(UUID.randomUUID()), "north");
+            login("Alice", "ROLE_READER");
+
+            // Act
+            var first = gateway.execute(submission);
+            var replay = gateway.execute(submission);
+
+            // Assert
+            assertThat(replay).isEqualTo(first.asReplay());
+            assertThat(application.getBean(Permissions.class).checks).isEqualTo(2);
+
+            // Arrange
+            login("Alice", "OTHER");
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandAccessDeniedException.class);
+
+            // Assert
+            assertThat(store.lookups).isEqualTo(2);
+        });
+    }
+
+    @Test
     void checksEveryHttpAttemptBeforeLookupAndDoesNotLeakDeniedResults() {
         // Arrange
-        context.withBean(Service.class).run(application -> {
+        context.withUserConfiguration(NestedDecorators.class).withBean(Service.class).run(application -> {
             var mvc = MockMvcBuilders.standaloneSetup(application.getBean(CommandController.class)).build();
             var store = application.getBean(Store.class);
             var request = post("/api/commands").contentType(MediaType.APPLICATION_JSON).content("""
@@ -120,7 +181,7 @@ class CommandSecurityTest {
     @Test
     void directDispatchEnforcesRulesAndLeavesPublicCommandsOpen() {
         // Arrange
-        context.withBean(Service.class).run(application -> {
+        context.withUserConfiguration(NestedDecorators.class).withBean(Service.class).run(application -> {
             var bus = application.getBean(CommandBus.class);
 
             // Act & Assert
@@ -210,18 +271,50 @@ class CommandSecurityTest {
     @Test
     void customGatewayPolicyAndHandlerPolicyBothApply() {
         // Arrange
-        context.withBean(Service.class).withBean(CommandAuthorizer.class, () -> command -> {
-            if (command instanceof Public) {
-                throw new SecurityException();
+        var blocked = new AtomicBoolean();
+        CommandAuthorizer host = command -> {
+            if (blocked.get()) {
+                throw new CommandAccessDeniedException(false);
             }
-        }).run(application -> {
+        };
+        var decorated = context.withUserConfiguration(NestedDecorators.class)
+                .withBean(Service.class).withBean(CommandAuthorizer.class, () -> host);
+
+        decorated.run(application -> {
             var gateway = application.getBean(CommandGateway.class);
 
+            var store = application.getBean(Store.class);
+            var submission = new CommandSubmission<>(new Read("north"), "read",
+                    new IdempotencyKey(UUID.randomUUID()), "north");
+            login("Alice", "OTHER");
+
             // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandAccessDeniedException.class);
+
+            // Assert
+            assertThat(store.lookups).isZero();
+
+            // Arrange
+            login("Alice", "ROLE_READER");
+
+            // Act
+            var execution = gateway.execute(submission);
+
+            // Assert
+            assertThat(execution.result()).isEqualTo("secret-1");
+            assertThat(application.getBean(Permissions.class).checks).isOne();
+            assertThat(store.lookups).isOne();
+
+            // Arrange
+            blocked.set(true);
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandAccessDeniedException.class);
             assertThatThrownBy(() -> gateway.execute(new CommandSubmission<>(new Public(), "open")))
-                    .isInstanceOf(SecurityException.class);
-            assertThatThrownBy(() -> gateway.execute(new CommandSubmission<>(new Read("north"), "read")))
                     .isInstanceOf(CommandAccessDeniedException.class);
+
+            // Assert
+            assertThat(store.lookups).isOne();
         });
     }
 
@@ -233,6 +326,26 @@ class CommandSecurityTest {
             assertThat(application).hasFailed();
             assertThat(application.getStartupFailure()).hasStackTraceContaining("SpelParseException");
         });
+    }
+
+    static class PrimaryDecorator {
+
+        @Bean
+        @Primary
+        CommandBus decorated(CommandHandlerScanner delegate) {
+            return delegate::dispatch;
+        }
+    }
+
+    static class NestedDecorators {
+
+        @Bean
+        @Primary
+        CommandBus decorated(CommandHandlerScanner delegate) {
+            CommandBus inner = delegate::dispatch;
+
+            return inner::dispatch;
+        }
     }
 
     @EnableCommandKitWeb

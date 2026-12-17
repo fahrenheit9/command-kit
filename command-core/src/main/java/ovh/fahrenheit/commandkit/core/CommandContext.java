@@ -62,11 +62,17 @@ public record CommandContext(CommandId commandId, CommandId causationId, Command
         }
     }
 
-    static void authorize(CommandAuthorizer authorizer, Command<?> command) {
+    /** Reuse a successful check only for the same policy and command in this attempt. */
+    public static void authorizeOnce(CommandAuthorizer authorizer, Command<?> command) {
         var attempt = CURRENT.get();
 
-        // A gateway and its delegate share a decision only within this attempt.
-        if (authorizer != null && (attempt.authorizer != authorizer || attempt.authorizedCommand != command)) {
+        if (attempt == null) {
+            authorizer.authorize(command);
+
+            return;
+        }
+
+        if (attempt.authorizer != authorizer || attempt.authorizedCommand != command) {
             authorizer.authorize(command);
             attempt.authorizer = authorizer;
             attempt.authorizedCommand = command;
