@@ -222,6 +222,11 @@ On replay, `Command-Id` identifies the original execution and `Correlation-Id`
 identifies the current operation. Correlation is untrusted and has no effect
 on idempotency or authorization.
 
+Use the exact envelope names `type`, `data` and optional `idempotencyId`.
+Unknown fields such as `idempotencyID` and duplicate JSON keys return HTTP 400.
+Integer fields require JSON integers. Fields declared as `BigDecimal` retain
+decimal precision and scale, including the trailing zero in `1.10`.
+
 An unknown public type returns HTTP 400. If a valid, allowlisted command
 reaches dispatch without a handler, the endpoint returns HTTP 500 with an
 empty body. The default Spring scanner warns at startup for each such class.
