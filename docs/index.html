@@ -542,6 +542,9 @@ public String handle(Greet command) {
 }</code></pre>
             <p>Add <code>spring-boot-starter-security</code> for Boot or <code>spring-security-core</code> for explicit Spring integration. The default scanner parses rules at startup. Protected handlers require an authenticated caller and a true expression. Missing security classes or malformed expressions fail startup. A custom Boot bus replaces the scanner and cannot use these annotations.</p>
             <p>Use <code>isAuthenticated()</code> for any signed-in user, <code>hasRole('ADMIN')</code> for the standard <code>ROLE_ADMIN</code> authority, or delegate resource checks to a host bean with <code>@access.canGreet(authentication, #command)</code>. The bus checks direct and nested dispatch before interceptors. Calling a service method directly bypasses Command Kit.</p>
+            <h3 id="safe-logging">Log command outcomes safely</h3>
+            <p>Enable <code>commandkit.logging.enabled=true</code> in Boot to log the command class and execution outcome. The interceptor reports the exception class on failure. Replays skip the interceptor.</p>
+            <p>For structured logs, select fields such as the server command ID, correlation ID and replay flag. Serializers can read record fields directly, bypassing <code>toString()</code> redaction. Keep request bodies, commands, results, raw retry keys and fingerprints out of logs. Jackson’s <code>WRITE_ONLY</code> still allows a record’s generated string to include a password.</p>
             <h3>Authorize each attempt</h3>
             <p>Register a <code>CommandAuthorizer</code> bean for additional gateway checks. In plain Java, pass your own policy to the gateway. Here <code>permissions</code> is an application service that throws on denial.</p>
 <pre><code>CommandAuthorizer policy = command -&gt; permissions.requireAccess(command);

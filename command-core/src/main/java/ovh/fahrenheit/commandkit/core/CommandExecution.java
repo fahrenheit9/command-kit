@@ -24,4 +24,9 @@ public record CommandExecution<R>(CommandReceipt receipt, R result, boolean repl
     public CommandExecution<R> asReplay() {
         return new CommandExecution<>(receipt, result, true);
     }
+
+    @Override
+    public String toString() {
+        return "CommandExecution[commandId=" + receipt.commandId().value() + ", replayed=" + replayed + "]";
+    }
 }

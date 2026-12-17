@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.2.0
 
+- Redact retry keys in diagnostic strings, including receipts. Execution
+  diagnostics show only the command ID and replay flag. Use the typed
+  accessors for storage. See [safe logging](command-core/README.md#safe-logging).
 - Replace `CommandSubmission.payload()` with a versioned `CommandFingerprint`.
   HTTP retries compare submitted data including write-only properties.
   Configure HMAC for sensitive inputs. [Migrate stores and old keys](docs/adr/0013-command-fingerprints.md#consequences-and-migration)

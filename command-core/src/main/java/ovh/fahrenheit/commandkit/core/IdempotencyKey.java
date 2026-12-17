@@ -12,4 +12,9 @@ public record IdempotencyKey(UUID value) {
     public IdempotencyKey {
         Objects.requireNonNull(value, "Idempotency key is required");
     }
+
+    @Override
+    public String toString() {
+        return "IdempotencyKey[redacted]";
+    }
 }
