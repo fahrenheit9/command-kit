@@ -100,4 +100,7 @@ scans the map for a matching email. Registration checks again under the same loc
 as the write to prevent concurrent duplicates.
 
 `CreateUser` still creates a user without an email. The public user list omits email
-addresses. The in-memory replay store retains registration payloads until shutdown.
+addresses. The in-memory replay store retains an HMAC fingerprint, command class,
+receipt and result. The demo discards its random key together with the store
+at shutdown. Durable deployments must share a stable host-managed secret
+across replicas and restarts.

@@ -17,7 +17,7 @@ the supplied handler and persist the receipt and typed result together
 with the business changes. Roll back the reservation on failure.
 
 Concurrent retries must converge on the first successful execution. Compare
-the command type and canonical payload for an existing key. Return the
+the command type and [input fingerprint](0013-command-fingerprints.md) for an existing key. Return the
 stored receipt and result for a match and reject conflicting input.
 
 ## Consequences

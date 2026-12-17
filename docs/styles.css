@@ -370,3 +370,108 @@ section > h3 {
         padding: 0.75rem 0.5rem;
     }
 }
+
+#architecture details {
+    border-top: 1px solid var(--line);
+}
+
+#architecture summary {
+    cursor: pointer;
+    padding-block: 1rem;
+    font-weight: 600;
+}
+
+#architecture summary::marker {
+    color: var(--accent);
+}
+
+.sequence {
+    overflow-x: auto;
+    margin-block: 1.5rem;
+}
+
+.sequence > div {
+    display: grid;
+    grid-template-columns: repeat(calc(2 * var(--actors)), minmax(5rem, 1fr));
+    background: linear-gradient(to right, transparent calc(50% - 1px), #cbd5e1 0 50%, transparent 0)
+        0 0 / calc(100% / var(--actors)) 100%;
+    padding-bottom: 1rem;
+    text-align: center;
+    font-size: 0.875rem;
+}
+
+.sequence strong {
+    grid-column: span 2;
+    margin-inline: 0.25rem;
+    padding: 0.5rem;
+    background: #eef2ff;
+    border-radius: 0.3rem;
+}
+
+.sequence span {
+    position: relative;
+    margin-top: 0.75rem;
+    padding: 0.25rem 0.5rem;
+    background: var(--paper);
+    border-bottom: 2px solid var(--accent);
+}
+
+.sequence .reply {
+    border-bottom: 2px dashed var(--muted);
+}
+
+.sequence span::after {
+    content: "";
+    position: absolute;
+    bottom: -6px;
+    border-block: 5px solid transparent;
+}
+
+.sequence .call::after {
+    right: 0;
+    border-left: 9px solid var(--accent);
+}
+
+.sequence .reply::after {
+    left: 0;
+    border-right: 9px solid var(--muted);
+}
+
+.sequence b {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+@media (max-width: 64rem) {
+    .sequence > div {
+        display: block;
+        background: none;
+        text-align: left;
+    }
+
+    .sequence strong, .sequence span::after {
+        display: none;
+    }
+
+    .sequence span {
+        display: block;
+        border-left: 2px solid var(--accent);
+        border-bottom: none;
+        padding-left: 1rem;
+    }
+
+    .sequence .reply {
+        border-left: 2px dashed var(--muted);
+    }
+
+    .sequence b {
+        display: block;
+        position: static;
+        clip-path: none;
+        width: auto;
+        height: auto;
+    }
+}

@@ -1,6 +1,7 @@
 package ovh.fahrenheit.commandkit.example.infrastructure;
 
 import ovh.fahrenheit.commandkit.core.CommandExecution;
+import ovh.fahrenheit.commandkit.core.CommandFingerprint;
 import ovh.fahrenheit.commandkit.core.CommandReceipt;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.IdempotencyConflictException;
@@ -34,9 +35,9 @@ public final class InMemoryExecutionStore implements ScopedCommandExecutionStore
         var previous = entries.get(key);
 
         if (previous != null) {
-            if (previous.submission().command().getClass() != submission.command().getClass()
-                    || !previous.submission().type().equals(submission.type())
-                    || !previous.submission().payload().equals(submission.payload())) {
+            if (previous.commandClass() != submission.command().getClass()
+                    || !previous.execution().receipt().type().equals(submission.type())
+                    || !previous.fingerprint().equals(submission.fingerprint())) {
                 throw new IdempotencyConflictException();
             }
 
@@ -55,7 +56,7 @@ public final class InMemoryExecutionStore implements ScopedCommandExecutionStore
         try {
             var execution = new CommandExecution<>(candidate, handler.get());
 
-            entries.put(key, new Entry<>(submission, execution));
+            entries.put(key, new Entry<>(submission.command().getClass(), submission.fingerprint(), execution));
 
             return execution;
         } finally {
@@ -66,6 +67,6 @@ public final class InMemoryExecutionStore implements ScopedCommandExecutionStore
     private record ScopedIdempotencyKey(IdempotencyScope scope, IdempotencyKey key) {
     }
 
-    private record Entry<R>(CommandSubmission<R> submission, CommandExecution<R> execution) {
+    private record Entry<R>(Class<?> commandClass, CommandFingerprint fingerprint, CommandExecution<R> execution) {
     }
 }

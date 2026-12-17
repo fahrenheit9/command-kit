@@ -175,7 +175,7 @@ class CommandPropertyTest {
     }
 
     @Test
-    void replayComparisonUsesTheConstructedCommandIncludingItsDefaults() {
+    void unchangedInputSurvivesRecordEvolutionButExplicitDefaultsChangeTheFingerprint() {
         // Arrange
         var decoder = new CommandDecoder(mapper, types);
         var key = UUID.randomUUID();
@@ -189,13 +189,16 @@ class CommandPropertyTest {
                 {"name":"Ada","version":1,"language":"fr"}
                 """), key);
 
+        var legacy = new CommandDecoder(mapper, new CommandTypeRegistry(Map.of("register", LegacyRegister.class)));
+
         // Act
-        var original = decoder.decode(old).payload();
-        var equivalent = decoder.decode(current).payload();
-        var different = decoder.decode(changed).payload();
+        var original = legacy.decode(old).fingerprint();
+        var upgraded = decoder.decode(old).fingerprint();
+        var explicit = decoder.decode(current).fingerprint();
+        var different = decoder.decode(changed).fingerprint();
 
         // Assert
-        assertThat(original).isNotNull().isEqualTo(equivalent).isNotEqualTo(different);
+        assertThat(original).isNotNull().isEqualTo(upgraded).isNotEqualTo(explicit).isNotEqualTo(different);
     }
 
     @EnableCommandKitWeb

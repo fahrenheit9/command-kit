@@ -10,10 +10,12 @@ A framework-neutral Java command pipeline. Production code depends only on the J
 - `IdempotencyKey`: client retry identity, distinct from the server execution identity.
 - `CommandReceipt`: technical acceptance metadata, separate from the handler's business result.
 
-An execution-store adapter must reserve the retry key atomically, reject a conflicting type/payload,
+An execution-store adapter must reserve the retry key atomically, reject a conflicting type or fingerprint,
 execute the supplied handler only for a new key, persist its result in the same transaction, and
 return the original receipt and result on replay. Handler or persistence failure must roll back the reservation.
-Keyed submissions need a canonical payload. The Spring adapter produces canonical JSON.
+Keyed submissions need a `CommandFingerprint`. Use stable input bytes in plain
+Java. The String overload rejects malformed Unicode instead of replacing it
+during UTF-8 encoding. The Spring adapter fingerprints the submitted JSON data automatically.
 
 The library deliberately contains no message model, outbox schema, JDBC code, or application migrations.
 The host application owns persistence and the atomic persistence of `R`.
@@ -172,7 +174,8 @@ var command = new Greet("Ada");
 var direct = gateway.execute(new CommandSubmission<>(command, "greet"));
 
 var key = new IdempotencyKey(UUID.randomUUID());
-var submission = new CommandSubmission<>(command, "greet", key, "{\"name\":\"Ada\"}");
+var fingerprint = CommandFingerprinter.SHA256.fingerprint("{\"name\":\"Ada\"}");
+var submission = new CommandSubmission<>(command, "greet", key, fingerprint);
 CommandExecution<String> first = gateway.execute(submission);
 CommandExecution<String> replay = gateway.execute(submission);
 ```
@@ -230,8 +233,12 @@ an incompatible or absent store fails gateway construction.
 
 ### Store compatibility and migration
 
-Existing `CommandExecutionStore` implementations work unchanged without a
-resolver. To opt in, implement `ScopedCommandExecutionStore.executeScoped`.
+Replace `submission.payload()` with `submission.fingerprint().value()` for
+storage. Compare the full value, including version and key ID. Reject legacy
+entries as conflicts until they expire. Keep the command and submission out
+of storage. See [ADR 0013](../docs/adr/0013-command-fingerprints.md).
+
+The `CommandExecutionStore` method signature is unchanged. To opt in, implement `ScopedCommandExecutionStore.executeScoped`.
 Its first parameter is the scope, followed by the existing submission,
 candidate receipt and handler. The gateway calls `executeScoped` directly
 for every keyed submission to a scoped store. Without a resolver it passes
@@ -240,7 +247,7 @@ available for callers using the base store interface.
 
 1. Use the complete pair of scope and original retry key for atomic reservation,
    lookup, uniqueness, result persistence and cleanup. Keep the receipt and
-   canonical payload unchanged. The [example store](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/infrastructure/InMemoryExecutionStore.java)
+   fingerprint unchanged. The [example store](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/infrastructure/InMemoryExecutionStore.java)
    uses an immutable composite key under a process-local lock.
 2. Persist the ordered scope components losslessly. For example, use a canonical
    JSON array with exact comparison and a non-null scope column. Reserve the
@@ -259,10 +266,11 @@ each request and the disclosure of stored results.
 The current attempt ID matches the candidate receipt, including during replay
 lookup. On a hit, return the original receipt unchanged. The handler pipeline
 does not run, and the fresh attempt ID remains available to the store through
-`CommandContext.current()`. Metadata is outside the canonical payload and
+`CommandContext.current()`. Metadata is outside the fingerprint and
 the receipt. The host remains responsible for authorization and scoped lookup.
 
-The store receives only keyed submissions. Its generic method ties a command
+The store receives only keyed submissions. The submission still contains the live
+command during execution. Never retain or log it. Its generic method ties a command
 to its result type, including `Void` with a null result.
 
 ```java
@@ -273,10 +281,10 @@ to its result type, including `Void` with a null result.
 ```
 
 1. Scope the key to the caller and atomically reserve it or read its committed entry.
-2. On retry, verify the original command type and canonical payload. Reject conflicts
+2. On retry, verify the original command type and complete fingerprint. Reject conflicts
    with `IdempotencyConflictException`. Return `stored.asReplay()` without calling the supplier.
 3. For a fresh key, invoke the supplier once and create `new CommandExecution<>(candidate, result)`.
-   Persist the receipt and a stable snapshot of the typed result in the same transaction
+   Persist the fingerprint, receipt and a stable snapshot of the typed result in the same transaction
    as business changes. Preserve null results. Roll back the reservation on failure.
 4. Choose retention based on your retry window and privacy requirements. Use an outbox
    for external effects. For a durable store, version serialized results so a retry

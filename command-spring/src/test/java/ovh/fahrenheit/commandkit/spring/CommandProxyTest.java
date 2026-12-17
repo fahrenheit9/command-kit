@@ -23,6 +23,7 @@ import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandContext;
 import ovh.fahrenheit.commandkit.core.CommandExecution;
+import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.core.CommandReceipt;
@@ -197,7 +198,8 @@ class CommandProxyTest {
                     var key = new IdempotencyKey(UUID.randomUUID());
 
                     // Act
-                    var execution = gateway.execute(new CommandSubmission<>(new Inspect(), "inspect", key, "{}"));
+                    var execution = gateway.execute(new CommandSubmission<>(new Inspect(), "inspect", key,
+                            CommandFingerprinter.SHA256.fingerprint("{}")));
 
                     // Assert
                     assertThat(execution.result().commandId()).isEqualTo(execution.receipt().commandId());

@@ -1,24 +1,32 @@
 package ovh.fahrenheit.commandkit.spring;
 
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.core.json.JsonFactory;
+import tools.jackson.core.util.JsonGeneratorDelegate;
 import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
 import tools.jackson.databind.cfg.CoercionAction;
 import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.cfg.JsonNodeFeature;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.type.LogicalType;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
+import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.IdempotencyKey;
 
+import java.math.BigDecimal;
+
 /**
- * Decodes registered JSON command types and prepares canonical payloads for replay comparison.
+ * Decodes registered JSON command types and fingerprints the supplied JSON data for replay comparison.
  *
  * <p>Uses a private copy of the supplied mapper with strict deserialization rules.
  * Object properties are sorted recursively for comparison, while array order is
@@ -26,11 +34,27 @@ import ovh.fahrenheit.commandkit.core.IdempotencyKey;
  */
 public class CommandDecoder {
 
+    // A fixed writer keeps host formatting and serialization rules out of the replay contract.
+    private static final ObjectWriter CANONICAL = JsonMapper.builder(JsonFactory.builder()
+                    .addDecorator((factory, generator) -> new FingerprintGenerator(generator))
+                    .build())
+            .enable(JsonNodeFeature.WRITE_PROPERTIES_SORTED)
+            .build().writer();
+
+    private final CommandFingerprinter fingerprinter;
+
     private final ObjectMapper mapper;
 
     private final CommandTypeRegistry registry;
 
     public CommandDecoder(ObjectMapper mapper, CommandTypeRegistry registry) {
+        this(mapper, registry, CommandFingerprinter.SHA256);
+    }
+
+    @Autowired
+    public CommandDecoder(ObjectMapper mapper, CommandTypeRegistry registry,
+                          @Nullable CommandFingerprinter fingerprinter) {
+        this.fingerprinter = fingerprinter == null ? CommandFingerprinter.SHA256 : fingerprinter;
         this.mapper = mapper.rebuild()
                 .enable(JsonNodeFeature.USE_BIG_DECIMAL_FOR_FLOATS)
                 .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
@@ -57,7 +81,7 @@ public class CommandDecoder {
         }
     }
 
-    /** Canonicalizes the decoded payload only when a retry key is present. */
+    /** Fingerprints the original data tree only when a retry key is present. */
     public CommandSubmission<?> decode(CommandEnvelope envelope) {
         if (envelope.data() == null) {
             throw badRequest("Command data is required");
@@ -67,27 +91,8 @@ public class CommandDecoder {
             throw badRequest("idempotencyId must be supplied in the command envelope only");
         }
 
-        var command = decodePayload(envelope.type(), envelope.data());
-
-        if (envelope.idempotencyId() == null) {
-            return new CommandSubmission<>(command, envelope.type());
-        }
-
-        try {
-            var canonical = canonicalPayload(mapper.valueToTree(command));
-
-            return new CommandSubmission<>(command, envelope.type(), new IdempotencyKey(envelope.idempotencyId()),
-                    mapper.writeValueAsString(canonical));
-        } catch (JacksonException | IllegalArgumentException exception) {
-            throw badRequest("Invalid command data");
-        }
-    }
-
-    ////////////////////
-    // HELPER METHODS
-    ////////////////////
-
-    private Command<?> decodePayload(String type, JsonNode data) {
+        var type = envelope.type();
+        var data = envelope.data();
         var commandClass = registry.resolve(type);
 
         if (!(data instanceof ObjectNode object)) {
@@ -95,40 +100,47 @@ public class CommandDecoder {
         }
 
         try {
-            return mapper.readerFor(commandClass)
-                    .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-                    // Presence and business constraints belong to command validators.
-                    .without(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
-                    .without(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
-                    .without(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
-                    .without(DeserializationFeature.USE_NULL_FOR_MISSING_REFERENCE_VALUES)
-                    .readValue(object);
+            var key = envelope.idempotencyId() == null ? null : new IdempotencyKey(envelope.idempotencyId());
+            var fingerprint = key == null ? null : fingerprinter.fingerprint(CANONICAL.writeValueAsBytes(object));
+            var command = decodePayload(commandClass, object);
+
+            return new CommandSubmission<>(command, type, key, fingerprint);
         } catch (JacksonException | IllegalArgumentException exception) {
             throw badRequest("Invalid command data");
         }
     }
 
-    private JsonNode canonicalPayload(JsonNode node) {
-        if (node.isObject()) {
-            var canonical = mapper.createObjectNode();
+    private static final class FingerprintGenerator extends JsonGeneratorDelegate {
 
-            var names = new java.util.ArrayList<>(node.propertyNames());
-            java.util.Collections.sort(names);
-            names.forEach(name -> canonical.set(name, canonicalPayload(node.get(name))));
-
-            return canonical;
+        FingerprintGenerator(JsonGenerator generator) {
+            super(generator);
         }
 
-        if (node.isArray()) {
-            var canonical = mapper.createArrayNode();
+        @Override
+        public JsonGenerator writeNumber(BigDecimal value) {
+            // A scale-zero decimal such as 1e0 would otherwise serialize as the integer 1.
+            if (value.scale() == 0) {
+                return super.writeNumber(value.toString() + "E+0");
+            }
 
-            node.forEach(value -> canonical.add(canonicalPayload(value)));
-
-            return canonical;
+            return super.writeNumber(value);
         }
+    }
 
-        return node;
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private Command<?> decodePayload(Class<? extends Command<?>> commandClass, ObjectNode object) {
+        return mapper.readerFor(commandClass)
+                .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                // Presence and business constraints belong to command validators.
+                .without(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
+                .without(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
+                .without(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                .without(DeserializationFeature.USE_NULL_FOR_MISSING_REFERENCE_VALUES)
+                .readValue(object);
     }
 
     private ResponseStatusException badRequest(String reason) {

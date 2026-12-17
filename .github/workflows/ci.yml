@@ -114,6 +114,9 @@ jobs:
             fi
           fi
           echo "Skipping publication because this is not the current main snapshot." >> "$GITHUB_STEP_SUMMARY"
+      - name: Resolve Maven publishing plugins
+        if: steps.candidate.outputs.version != ''
+        run: bash scripts/resolve-publish-plugins.sh
       - name: Deploy parent and library modules to Central Portal Snapshots
         if: steps.candidate.outputs.version != ''
         env:

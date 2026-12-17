@@ -8,20 +8,28 @@ import java.util.Objects;
  * @param command the decoded business command
  * @param type the external command type name used for replay comparison
  * @param idempotencyKey the optional client-supplied retry key
- * @param payload the canonical payload, required for keyed submissions
+ * @param fingerprint the versioned input fingerprint, required for keyed submissions
  */
-public record CommandSubmission<R>(Command<R> command, String type, IdempotencyKey idempotencyKey, String payload) {
+public record CommandSubmission<R>(Command<R> command, String type, IdempotencyKey idempotencyKey,
+                                   CommandFingerprint fingerprint) {
 
     public CommandSubmission {
         Objects.requireNonNull(command, "Command is required");
         Objects.requireNonNull(type, "Command type is required");
 
         if (idempotencyKey != null) {
-            Objects.requireNonNull(payload, "Canonical command payload is required");
+            Objects.requireNonNull(fingerprint, "Command fingerprint is required");
+        } else if (fingerprint != null) {
+            throw new IllegalArgumentException("A fingerprint requires an idempotency key");
         }
     }
 
     public CommandSubmission(Command<R> command, String type) {
         this(command, type, null, null);
+    }
+
+    @Override
+    public String toString() {
+        return "CommandSubmission[redacted]";
     }
 }

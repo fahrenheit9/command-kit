@@ -42,7 +42,8 @@ class CommandGatewayTest {
         var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, replay, clock);
 
         // Act
-        var execution = gateway.execute(new CommandSubmission<>(new ExampleCommand("Hello"), "Example", key, "{}"));
+        var execution = gateway.execute(new CommandSubmission<>(new ExampleCommand("Hello"), "Example", key,
+                CommandFingerprinter.SHA256.fingerprint("{}")));
 
         // Assert
         assertThat(execution.replayed()).isTrue();
@@ -70,7 +71,8 @@ class CommandGatewayTest {
                 store, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
 
         // Act
-        var execution = gateway.execute(new CommandSubmission<>(new ExampleCommand("Hello"), "Example", key, "{}"));
+        var execution = gateway.execute(new CommandSubmission<>(new ExampleCommand("Hello"), "Example", key,
+                CommandFingerprinter.SHA256.fingerprint("{}")));
 
         // Assert
         assertThat(execution.result()).isEqualTo("Hello");
@@ -104,7 +106,8 @@ class CommandGatewayTest {
         var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC(), policy, null);
         var command = new ExampleCommand("Hello");
         var unkeyed = new CommandSubmission<>(command, "Example");
-        var keyed = new CommandSubmission<>(command, "Example", new IdempotencyKey(UUID.randomUUID()), "{}");
+        var keyed = new CommandSubmission<>(command, "Example", new IdempotencyKey(UUID.randomUUID()),
+                CommandFingerprinter.SHA256.fingerprint("{}"));
 
         // Act & Assert
         if (policy == IdempotencyPolicy.REQUIRED) {
@@ -133,7 +136,7 @@ class CommandGatewayTest {
         // Arrange
         var gateway = new CommandGateway(CommandBus.builder().build());
         var keyed = new CommandSubmission<>(new ExampleCommand("Hello"), "Example",
-                new IdempotencyKey(UUID.randomUUID()), "{}");
+                new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint("{}"));
 
         // Act & Assert
         assertThatThrownBy(() -> gateway.execute(keyed)).isInstanceOf(IdempotencyPolicyException.class);

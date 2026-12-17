@@ -178,7 +178,7 @@ class WebCommands {
 The only route is `POST /api/commands`. Override `commandkit.web.path` to change it.
 Include an optional `CommandExecutionStore` bean to accept a UUID `idempotencyId`.
 Set `commandkit.idempotency.policy` to `disabled`, `optional` or `required` to
-override the default. Only keyed submissions canonicalize payloads for comparison.
+override the default. Only keyed submissions compute an input fingerprint.
 See the [HTTP contract](../README.md#http-contract).
 
 ### Required and optional properties
@@ -233,13 +233,31 @@ Deploy readers that accept the new optional property to every server before
 clients start sending it. Older servers still reject unknown properties.
 Version the public command type when the operation changes meaning.
 
-The decoder compares retries using the serialized command after construction.
-Within one version, omitting `language`, sending `null` or sending `"en"` above
-produces the same comparison payload. Sending `"fr"` changes it. Adding even
-a nullable field or changing a default can change the payload relative to
-receipts stored by an older server. Plan for the retry window and test old
-receipts before rollout. A store detecting a mismatch returns a conflict
-(HTTP 409) for the same scoped key.
+The decoder fingerprints the original `data` tree before binding it to Java.
+Unchanged input keeps its fingerprint across compatible record changes.
+Omitting `language`, sending `null` and sending `"en"` are distinct requests
+even if all produce the same command. Changing the data or type for the same
+scoped key returns HTTP 409. Object order and formatting are ignored. Array
+order matters even for sets. Write-only inputs participate in comparison.
+
+### Protect sensitive inputs
+
+SHA-256 is the default. For passwords or predictable personal data, supply
+one `CommandFingerprinter` bean with a dedicated secret managed by the host.
+Both explicit MVC and Boot use this bean. The following example assumes that
+the host supplies the named `javax.crypto.SecretKey` bean.
+
+```java
+@Bean
+CommandFingerprinter commandFingerprinter(@Qualifier("replayKey") SecretKey key) {
+    return CommandFingerprinter.hmacSha256("primary-1", key);
+}
+```
+
+Use the same key and public key ID on all replicas across restarts. A change
+causes conflicts for outstanding retries. Store only the fingerprint and
+replay-safe execution data. See [ADR 0013](../docs/adr/0013-command-fingerprints.md)
+for the encoding, rotation and legacy store migration rules.
 
 ### JSON numbers and retry comparison
 
@@ -250,8 +268,8 @@ exact spelling. Unknown envelope fields and duplicate JSON keys return HTTP
 
 The envelope reads decimal tokens directly into decimal nodes. A `BigDecimal`
 field receives `12345678901234567.89` exactly and `1.10` with scale 2.
-The default replay payload preserves scale, so retrying with `1.1` instead
-of `1.10` can cause a conflict. Resend the same representation on retries.
+The fingerprint preserves integer versus decimal tokens and decimal scale.
+Retrying with `1` instead of `1e0`, or `1.1` instead of `1.10`, can cause a conflict. Resend the same representation on retries.
 A client that rounds before sending JSON or a command field declared as
 `double` can still lose precision. These rules leave other MVC endpoints
 and the host mapper unchanged.

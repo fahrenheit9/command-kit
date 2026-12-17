@@ -10,6 +10,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import ovh.fahrenheit.commandkit.spring.CommandDecoder;
+import ovh.fahrenheit.commandkit.spring.CommandEnvelope;
 
 import java.util.UUID;
 
@@ -29,6 +31,20 @@ class DemoApplicationTest {
 
     @Autowired
     private ObjectMapper mapper;
+
+    @Test
+    void bootUsesTheHostHmacKeyOnlyForKeyedRequests(@Autowired CommandDecoder decoder) {
+        // Arrange
+        var data = mapper.createObjectNode().put("name", "Ada");
+
+        // Act
+        var keyed = decoder.decode(new CommandEnvelope("CreateUser", data, UUID.randomUUID()));
+        var direct = decoder.decode(new CommandEnvelope("CreateUser", data, null));
+
+        // Assert
+        assertThat(keyed.fingerprint().value()).startsWith("v1:hmac-sha256:demo:");
+        assertThat(direct.fingerprint()).isNull();
+    }
 
     @Test
     @ExtendWith(OutputCaptureExtension.class)

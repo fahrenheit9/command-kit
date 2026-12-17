@@ -51,7 +51,7 @@ class CommandSecurityTest {
         context.withBean(Service.class).withUserConfiguration(PrimaryDecorator.class).run(application -> {
             var gateway = application.getBean(CommandGateway.class);
             var submission = new CommandSubmission<>(new Read("north"), "read",
-                    new IdempotencyKey(UUID.randomUUID()), "north");
+                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint("north"));
             login("Alice", "ROLE_READER");
 
             // Act
@@ -80,7 +80,7 @@ class CommandSecurityTest {
             var gateway = new CommandGateway(application.getBean(CommandBus.class), scanner::authorize,
                     store, Clock.systemUTC());
             var submission = new CommandSubmission<>(new Read("north"), "read",
-                    new IdempotencyKey(UUID.randomUUID()), "north");
+                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint("north"));
             login("Alice", "ROLE_READER");
 
             // Act
@@ -143,7 +143,8 @@ class CommandSecurityTest {
         context.withBean(Service.class).run(application -> {
             var gateway = application.getBean(CommandGateway.class);
             var key = new IdempotencyKey(UUID.randomUUID());
-            var submission = new CommandSubmission<>(new Read("north"), "read", key, "north");
+            var submission = new CommandSubmission<>(new Read("north"), "read", key,
+                    CommandFingerprinter.SHA256.fingerprint("north"));
             login("Alice", "ROLE_READER");
 
             // Act
@@ -164,7 +165,8 @@ class CommandSecurityTest {
             assertThat(other.result()).isEqualTo("secret-2");
 
             // Act & Assert
-            assertThatThrownBy(() -> gateway.execute(new CommandSubmission<>(new Read("south"), "read", key, "south")))
+            assertThatThrownBy(() -> gateway.execute(new CommandSubmission<>(new Read("south"), "read", key,
+                    CommandFingerprinter.SHA256.fingerprint("south"))))
                     .isInstanceOf(CommandAccessDeniedException.class);
 
             // Arrange
@@ -202,7 +204,7 @@ class CommandSecurityTest {
         context.run(application -> {
             var gateway = application.getBean(CommandGateway.class);
             var submission = new CommandSubmission<>(new Read("north"), "read",
-                    new IdempotencyKey(UUID.randomUUID()), "north");
+                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint("north"));
             login("Alice", "ROLE_READER");
 
             // Act & Assert
@@ -285,7 +287,7 @@ class CommandSecurityTest {
 
             var store = application.getBean(Store.class);
             var submission = new CommandSubmission<>(new Read("north"), "read",
-                    new IdempotencyKey(UUID.randomUUID()), "north");
+                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint("north"));
             login("Alice", "OTHER");
 
             // Act & Assert

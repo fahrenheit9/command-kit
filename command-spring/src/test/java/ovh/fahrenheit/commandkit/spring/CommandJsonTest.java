@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandExecution;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
+import ovh.fahrenheit.commandkit.core.CommandFingerprint;
+import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.core.CommandReceipt;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
@@ -65,7 +67,8 @@ class CommandJsonTest {
                     .andExpect(content().string(amount));
 
             // Assert
-            assertThat(store.payload).isEqualTo("{\"amount\":" + amount + ",\"units\":2}");
+            assertThat(store.fingerprint).isEqualTo(
+                    CommandFingerprinter.SHA256.fingerprint("{\"amount\":" + amount + ",\"units\":2}"));
             assertThat(prices.calls).isOne();
         });
     }
@@ -98,7 +101,7 @@ class CommandJsonTest {
                     .andExpect(status().isBadRequest());
 
             // Assert
-            assertThat(store.payload).isNull();
+            assertThat(store.fingerprint).isNull();
             assertThat(prices.calls).isZero();
         });
     }
@@ -123,7 +126,7 @@ class CommandJsonTest {
                     .andExpect(content().string("2"));
 
             // Assert
-            assertThat(store.payload).isNull();
+            assertThat(store.fingerprint).isNull();
             assertThat(prices.calls).isZero();
         });
     }
@@ -158,12 +161,12 @@ class CommandJsonTest {
 
     static class Store implements CommandExecutionStore {
 
-        String payload;
+        CommandFingerprint fingerprint;
 
         @Override
         public <R> CommandExecution<R> execute(CommandSubmission<R> submission, CommandReceipt receipt,
                                                Supplier<R> handler) {
-            payload = submission.payload();
+            fingerprint = submission.fingerprint();
 
             return new CommandExecution<>(receipt, handler.get());
         }

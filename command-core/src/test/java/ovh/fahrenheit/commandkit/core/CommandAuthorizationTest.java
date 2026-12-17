@@ -48,7 +48,8 @@ class CommandAuthorizationTest {
 
                     return IdempotencyScope.of("workspace");
                 }, () -> Map.of("user", "Alice"));
-        var keyed = new CommandSubmission<>(new Read(), "read", new IdempotencyKey(UUID.randomUUID()), "{}");
+        var keyed = new CommandSubmission<>(new Read(), "read", new IdempotencyKey(UUID.randomUUID()),
+                CommandFingerprinter.SHA256.fingerprint("{}"));
         var unkeyed = new CommandSubmission<>(new Read(), "read");
 
         // Act & Assert
