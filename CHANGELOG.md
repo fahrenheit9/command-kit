@@ -2,6 +2,8 @@
 
 ## Unreleased — 0.2.0
 
+- Allow interceptors to narrow type matches with an optional command context
+  predicate. Existing type-only interceptors keep their selection and order.
 - Authorize gateway submissions before retry lookup and enforce optional
   Spring Security `@CommandAuthorize` rules on direct dispatch and replay.
 - Add opt-in principal scopes and warn about global keys with Spring Security.

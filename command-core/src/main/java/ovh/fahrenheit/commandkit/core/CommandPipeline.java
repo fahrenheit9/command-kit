@@ -9,7 +9,7 @@ import java.util.Objects;
  * <p>The first applicable interceptor is outermost. Validators run in list order
  * inside all interceptors, immediately before dispatch. A validation failure stops
  * execution and propagates through the enclosing interceptors.
- *
+ * Selection runs from last to first while building the chain, before any interceptor enters.
  */
 public final class CommandPipeline extends ContextualCommandBus {
 
@@ -54,6 +54,10 @@ public final class CommandPipeline extends ContextualCommandBus {
     protected <R> R dispatchInContext(Command<R> command) {
         Objects.requireNonNull(command, "Command is required");
 
+        var type = commandType(command);
+        var context = CommandContext.current().orElseThrow(
+                () -> new IllegalStateException("Command context is required"));
+
         CommandChain<R> chain = () -> {
             for (var validator : validators) {
                 validate(validator, command);
@@ -65,7 +69,7 @@ public final class CommandPipeline extends ContextualCommandBus {
         for (int index = interceptors.size() - 1; index >= 0; index--) {
             var interceptor = interceptors.get(index);
 
-            if (interceptor.supports(commandType(command))) {
+            if (interceptor.supports(type) && interceptor.supports(type, context)) {
                 var next = chain;
 
                 chain = () -> interceptor.intercept(command, next);

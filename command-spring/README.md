@@ -111,10 +111,19 @@ behind a Spring AOP proxy. Declare a concrete generic argument. When type erasur
 prevents inference, use `CommandValidator.forType(Greet.class, command -> { ... })`
 or supply `commandType()`. Unresolved targets fail startup.
 
-The first applicable interceptor wraps all later ones. Use `@Order` to determine
-the order of each group. Call `chain.proceed()` to continue. Jakarta constraints
-run inside interceptors before matching custom validators. Supply a
-`jakarta.validation.Validator` bean for constraint checks in plain Spring.
+The first applicable interceptor wraps all later ones. Spring sorts interceptors
+by `@Order` or `Ordered`, with lower values running outermost. Equal order values
+retain the order supplied by Spring. Use distinct values when the relative
+order must hold across different registration sequences.
+
+Override `supports(commandType, context)` to select an interceptor using immutable
+command metadata after `supports(commandType)` succeeds. The default preserves
+type-only selection. See the [execution phases](../command-core/README.md#interceptor-selection-and-execution).
+
+Filtering out an interceptor leaves both validation stages active. Returning
+without `chain.proceed()` skips all remaining stages. Jakarta constraints run
+inside interceptors before matching custom validators in Spring order. Supply
+a `jakarta.validation.Validator` bean for constraint checks in plain Spring.
 A rejection skips the handler. Host advice determines HTTP error responses.
 
 See the [interceptor](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/infrastructure/ExampleCommandInterceptor.java)
