@@ -70,7 +70,7 @@ class PreparationTest(unittest.TestCase):
                      "scripts/check-release.py", "scripts/prepare-release.py"):
             self.copy(name)
 
-        for module in ET.parse(self.root / "pom.xml").findall("{*}modules/{*}module"):
+        for module in ET.parse(self.root / "pom.xml").findall(".//{*}modules/{*}module"):
             self.copy(f"{module.text}/pom.xml")
 
         self.log = self.root / "CHANGELOG.md"

@@ -13,7 +13,7 @@ if len(sys.argv) != 2 or not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9
     sys.exit("Expected X.Y.Z or X.Y.Z-SNAPSHOT")
 
 files = [root / "pom.xml", root / "README.md", root / "docs/index.html"]
-files.extend(root / module.text / "pom.xml" for module in pom.findall("{*}modules/{*}module"))
+files.extend(root / module.text / "pom.xml" for module in pom.findall(".//{*}modules/{*}module"))
 updates = {}
 
 for path in files:

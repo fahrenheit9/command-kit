@@ -28,7 +28,15 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
           cache: maven
-      - run: mvn -B -ntp clean verify
+      - run: mvn -B -ntp -Pcoverage clean verify
+      - name: Upload JaCoCo report
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-java-${{ matrix.java }}
+          path: coverage/target/site/jacoco-aggregate/
+          if-no-files-found: error
+      - name: Check aggregate coverage
+        run: python3 scripts/check-coverage.py
       - name: Run standalone and non-web examples
         run: |
           java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo | grep -Fx 'Hello, Ada!'
@@ -50,6 +58,15 @@ jobs:
       - name: Check documentation links
         run: python3 scripts/check-docs.py
       - run: python3 scripts/test_release.py
+
+  documentation:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
 
   snapshot:
     name: Publish Maven snapshot
