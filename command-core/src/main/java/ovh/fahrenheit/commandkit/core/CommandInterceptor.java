@@ -5,12 +5,21 @@ public interface CommandInterceptor {
 
     <R> R intercept(Command<R> command, CommandChain<R> chain);
 
-    /** First selection step. Return false to skip the context check and interception. */
+    /**
+     * Checks the command type first. Defaults to {@code true}.
+     * The pipeline evaluates {@code supports(type) && supports(type, context)},
+     * so returning {@code false} skips the context check and interception.
+     * Keep this predicate free of side effects.
+     */
     default boolean supports(Class<? extends Command<?>> commandType) {
         return true;
     }
 
-    /** Selects this interceptor for a command attempt after type matching. */
+    /**
+     * Narrows selection for this attempt only after {@link #supports(Class)} succeeds.
+     * Both predicates must pass. The default {@code true} preserves type-only selection.
+     * Keep this predicate free of side effects.
+     */
     default boolean supports(Class<? extends Command<?>> commandType, CommandContext context) {
         return true;
     }

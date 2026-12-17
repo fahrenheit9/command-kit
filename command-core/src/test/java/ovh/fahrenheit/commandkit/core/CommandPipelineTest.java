@@ -1,6 +1,8 @@
 package ovh.fahrenheit.commandkit.core;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
 
 import java.time.Clock;
@@ -143,6 +145,66 @@ class CommandPipelineTest {
     }
 
     @Test
+    void selectionRunsInReverseRegistrationOrderBeforeAnyInterceptorEnters() {
+        // Arrange
+        var events = new ArrayList<String>();
+        var pipeline = new CommandPipeline(bus(() -> {
+            events.add("handler");
+            return "result";
+        }), List.of(selecting("outer", events), selecting("middle", events), selecting("inner", events)),
+                List.of(validator(events, false)));
+
+        // Act
+        pipeline.dispatch(new SampleCommand());
+
+        // Assert
+        assertThat(events).containsExactly(
+                "inner-type", "inner-context", "middle-type", "middle-context", "outer-type", "outer-context",
+                "outer", "middle", "inner", "validate", "handler");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void selectionFailureAbortsDispatchAndClearsContext(boolean failOnType) {
+        // Arrange
+        var events = new ArrayList<String>();
+        var failure = new IllegalStateException("Selection failed");
+        var failing = new CommandInterceptor() {
+            @Override
+            public boolean supports(Class<? extends Command<?>> type) {
+                if (failOnType) {
+                    throw failure;
+                }
+
+                return true;
+            }
+
+            @Override
+            public boolean supports(Class<? extends Command<?>> type, CommandContext context) {
+                throw failure;
+            }
+
+            @Override
+            public <R> R intercept(Command<R> command, CommandChain<R> chain) {
+                throw new AssertionError("Failed selection reached interception");
+            }
+        };
+
+        var pipeline = new CommandPipeline(bus(() -> {
+            events.add("handler");
+            return "result";
+        }), List.of(selecting("outer", events), failing, selecting("inner", events)),
+                List.of(validator(events, false)));
+
+        // Act & Assert
+        assertThatThrownBy(() -> pipeline.dispatch(new SampleCommand())).isSameAs(failure);
+
+        // Assert
+        assertThat(events).containsExactly("inner-type", "inner-context");
+        assertThat(CommandContext.current()).isEmpty();
+    }
+
+    @Test
     void shortCircuitReturnsThroughOuterInterceptorWithoutEnteringRemainingStages() {
         // Arrange
         var events = new ArrayList<String>();
@@ -249,6 +311,28 @@ class CommandPipelineTest {
     ////////////////////
     // HELPER METHODS
     ////////////////////
+
+    private CommandInterceptor selecting(String name, List<String> events) {
+        return new CommandInterceptor() {
+            @Override
+            public boolean supports(Class<? extends Command<?>> type) {
+                events.add(name + "-type");
+                return true;
+            }
+
+            @Override
+            public boolean supports(Class<? extends Command<?>> type, CommandContext context) {
+                events.add(name + "-context");
+                return true;
+            }
+
+            @Override
+            public <R> R intercept(Command<R> command, CommandChain<R> chain) {
+                events.add(name);
+                return chain.proceed();
+            }
+        };
+    }
 
     private CommandInterceptor tracing(String name, List<String> events) {
         return new CommandInterceptor() {
