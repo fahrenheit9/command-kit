@@ -52,6 +52,35 @@ registration. Use `registerVoid` for consumers to avoid ambiguous Java lambda
 overloads. Add `.interceptor(instance)` before building to wrap validation and
 dispatch. Validators match exact command classes. Supply their type explicitly
 in Java, where lambdas may erase their generic type. See the [executable example](../examples/plain-java).
+Null interceptors and validators without a bound type fail during setup.
+
+## Interceptor selection and execution
+
+1. Authorization runs before selection and before gateway retry lookup.
+   A replay returns the stored execution without evaluating interceptor predicates.
+2. The pipeline builds the chain from last registration to first. For each
+   interceptor it checks `supports(commandType)` once. Only a match triggers
+   `supports(commandType, context)`, which defaults to `true`. Both must pass.
+   Keep predicates free of side effects. An exception stops chain construction.
+3. Selected interceptors enter in registration order. Each call to
+   `chain.proceed()` delegates to the next stage. Returning or throwing without
+   proceeding skips all remaining stages, including validation and the handler.
+4. Matching validators run in registration order before the handler. Filtering
+   out an interceptor leaves validation in place. A rejection stops dispatch.
+5. Results and exceptions unwind through entered interceptors in reverse order.
+   Use `finally` for cleanup on both paths.
+
+For example, an interceptor can narrow its existing type filter to a region
+using trusted host metadata. Missing attributes exclude this interceptor.
+
+```java
+@Override
+public boolean supports(Class<? extends Command<?>> type, CommandContext context) {
+    return "eu".equals(context.metadata().attributes().get("region"));
+}
+```
+
+Keep mandatory authorization in the authorizer. Avoid logging metadata values.
 
 ## Command context
 

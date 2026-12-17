@@ -3,6 +3,7 @@ package ovh.fahrenheit.commandkit.spring;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandChain;
+import ovh.fahrenheit.commandkit.core.CommandContext;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.core.CommandInterceptor;
 import ovh.fahrenheit.commandkit.core.CommandValidationException;
@@ -46,6 +47,60 @@ class CommandPipelineDiscoveryTest {
                     .containsExactly("outer-before", "inner-before", "validate", "handler",
                             "inner-after", "outer-after");
         });
+    }
+
+    @Test
+    void equalOrdersKeepSpringRegistrationOrderAndUnwindInReverse() {
+        // Arrange
+        var runner = context().withUserConfiguration(TiedInterceptors.class);
+
+        // Act
+        runner.run(application -> {
+            application.getBean(CommandBus.class).dispatch(new SampleCommand("Hello"));
+
+            // Assert
+            assertThat(application.getBean(Events.class).values)
+                    .containsExactly("outer-before", "z-before", "a-before", "inner-before",
+                            "validate", "handler", "inner-after", "a-after", "z-after", "outer-after");
+        });
+    }
+
+    @Test
+    void excludingAnInterceptorLeavesBothValidationStagesActive() {
+        // Arrange
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var runner = context().withBean("beanValidator", Validator.class, factory::getValidator)
+                    .withBean("excluded", CommandInterceptor.class, () -> new CommandInterceptor() {
+                        @Override
+                        public boolean supports(Class<? extends Command<?>> type, CommandContext context) {
+                            return false;
+                        }
+
+                        @Override
+                        public <R> R intercept(Command<R> command, CommandChain<R> chain) {
+                            throw new AssertionError("Excluded interceptor entered");
+                        }
+                    });
+
+            // Act
+            runner.run(application -> {
+                // Arrange
+                var commands = application.getBean(CommandBus.class);
+
+                // Act & Assert
+                assertThatThrownBy(() -> commands.dispatch(new SampleCommand(" ")))
+                        .isInstanceOf(ConstraintViolationException.class);
+
+                // Act & Assert
+                assertThatThrownBy(() -> commands.dispatch(new SampleCommand("reject")))
+                        .isInstanceOf(CommandValidationException.class);
+
+                // Assert
+                assertThat(application.getBean(Events.class).values)
+                        .containsOnlyOnce("validate")
+                        .doesNotContain("handler");
+            });
+        }
     }
 
     @Test
@@ -176,6 +231,22 @@ class CommandPipelineDiscoveryTest {
             } finally {
                 events.values.add(name + "-after");
             }
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    public static class TiedInterceptors {
+
+        @Bean
+        @Order(15)
+        CommandInterceptor z(Events events) {
+            return new TracingInterceptor(events, "z");
+        }
+
+        @Bean
+        @Order(15)
+        CommandInterceptor a(Events events) {
+            return new TracingInterceptor(events, "a");
         }
     }
 
