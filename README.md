@@ -227,6 +227,11 @@ Unknown fields such as `idempotencyID` and duplicate JSON keys return HTTP 400.
 Integer fields require JSON integers. Fields declared as `BigDecimal` retain
 decimal precision and scale, including the trailing zero in `1.10`.
 
+The decoder accepts an empty `data` object and omitted or null command fields.
+Enforce required values with a `CommandValidator` or Jakarta Validation.
+Without a validator, incomplete commands can reach the handler.
+See [property semantics and rolling updates](command-spring/README.md#required-and-optional-properties).
+
 An unknown public type returns HTTP 400. If a valid, allowlisted command
 reaches dispatch without a handler, the endpoint returns HTTP 500 with an
 empty body. The default Spring scanner warns at startup for each such class.

@@ -91,7 +91,7 @@ class DirectCommandHttpTest {
         {"type":"greet","data":{"name":42}}
         """,
         """
-        {"type":"greet","data":{}}
+        {"type":"greet","data":{"unexpected":true}}
         """
     })
     void rejectsUnlistedCommandsAndInvalidData(String body) throws Exception {

@@ -181,6 +181,66 @@ Set `commandkit.idempotency.policy` to `disabled`, `optional` or `required` to
 override the default. Only keyed submissions canonicalize payloads for comparison.
 See the [HTTP contract](../README.md#http-contract).
 
+### Required and optional properties
+
+The envelope requires a JSON object in `data`. An empty object is valid.
+Unknown properties and incompatible types still produce HTTP 400 before the
+gateway runs. The decoder leaves required fields and business constraints to
+validators. No nullability annotation is needed to omit a property.
+
+| Record component | Missing property or explicit JSON `null` |
+| --- | --- |
+| `String email` or `Integer age` | `null` |
+| `Optional<String> phone` | `Optional.empty()` |
+| `int count` or `boolean enabled` | `0` or `false` |
+| `String language` with the constructor below | `"en"` |
+
+Use boxed types when a validator must distinguish a missing value from zero
+or false. Apply deterministic defaults in the constructor for both Java and
+HTTP callers. If a partial update distinguishes omission from clearing a
+value, model those operations explicitly.
+
+```java
+public record Register(
+        @NotBlank String name,
+        @Email String email,
+        Optional<String> phone,
+        String language
+) implements Command<String> {
+
+    public Register {
+        if (language == null) {
+            language = "en";
+        }
+    }
+}
+```
+
+With a Jakarta validator bean, `@NotBlank` rejects missing, null and blank
+names. Without Jakarta Validation, register a `CommandValidator<Register>`
+to enforce the same rule. Without either validator, incomplete commands can
+reach the handler. A constructor that rejects an input during binding still
+causes HTTP 400.
+
+Validation runs inside the execution pipeline after authorization and any
+retry lookup. A stored replay skips validation. Account for missing inputs
+in authorization rules and map validation errors through host error handling
+without returning rejected values (see the [demo advice](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/web/CommandErrorAdvice.java)).
+
+#### Rolling updates and retries
+
+Deploy readers that accept the new optional property to every server before
+clients start sending it. Older servers still reject unknown properties.
+Version the public command type when the operation changes meaning.
+
+The decoder compares retries using the serialized command after construction.
+Within one version, omitting `language`, sending `null` or sending `"en"` above
+produces the same comparison payload. Sending `"fr"` changes it. Adding even
+a nullable field or changing a default can change the payload relative to
+receipts stored by an older server. Plan for the retry window and test old
+receipts before rollout. A store detecting a mismatch returns a conflict
+(HTTP 409) for the same scoped key.
+
 ### JSON numbers and retry comparison
 
 The envelope accepts only `type`, `data` and optional `idempotencyId`, with

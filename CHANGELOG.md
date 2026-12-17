@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.2.0
 
+- Delegate required HTTP command fields to validators. Review existing commands
+  for missing constraints before upgrading. An empty payload object can now
+  reach the handler. See [property semantics](command-spring/README.md#required-and-optional-properties).
 - Preserve decimal precision and scale in HTTP commands and replay payloads.
   Reject unknown envelope fields, duplicate keys and implicit conversion of
   strings or floating-point numbers to integers. Existing retry payloads

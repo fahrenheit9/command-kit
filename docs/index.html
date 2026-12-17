@@ -281,6 +281,8 @@ CommandTypeRegistry commandTypes() {
   -H 'Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72' \
   -d '{"type":"greet","data":{"name":"Ada"}}'</code></pre>
             <p>Expect <code>Hello, Ada!</code> with HTTP 200. The decoder resolves the external <code>type</code> through the registry. Send a JSON object in <code>data</code>. To retry, add a UUID <code>idempotencyId</code> alongside those fields as in the <a href="#examples">web demo</a>. Omit it entirely for an unkeyed call.</p>
+            <p>The decoder accepts <code>data: {}</code>. Missing or null properties become <code>null</code> for ordinary references, <code>Optional.empty()</code> for <code>Optional&lt;T&gt;</code> and Java defaults for primitives. Use <code>Integer</code> when zero differs from absence. Enforce required values with a <code>CommandValidator</code> or Jakarta Validation. Without a validator, incomplete commands can reach the handler.</p>
+            <p>Deploy servers that accept a new optional field before clients send it. Older servers reject unknown fields. Retry comparison uses the constructed command, so a new field or a changed default can cause HTTP 409 against an older receipt.</p>
             <p>Unknown envelope fields such as <code>idempotencyID</code> and duplicate JSON keys return HTTP 400. Integer fields require JSON integers. A <code>BigDecimal</code> field preserves the value and scale of <code>1.10</code>. Use the same decimal scale when retrying a request.</p>
             <h3>Response headers</h3>
 <pre><code>HTTP/1.1 200 OK
