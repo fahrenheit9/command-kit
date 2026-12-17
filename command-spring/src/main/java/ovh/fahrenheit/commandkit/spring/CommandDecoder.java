@@ -98,8 +98,11 @@ public class CommandDecoder {
             return mapper.readerFor(commandClass)
                     .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                     .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-                    .with(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
-                    .with(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
+                    // Presence and business constraints belong to command validators.
+                    .without(DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
+                    .without(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)
+                    .without(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+                    .without(DeserializationFeature.USE_NULL_FOR_MISSING_REFERENCE_VALUES)
                     .readValue(object);
         } catch (JacksonException | IllegalArgumentException exception) {
             throw badRequest("Invalid command data");

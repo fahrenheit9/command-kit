@@ -64,7 +64,7 @@ class CommandHttpTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"null", "[]", "{}", "{\"content\":42}", "{\"content\":\"Hello\",\"extra\":1}"})
+    @ValueSource(strings = {"null", "[]", "{\"content\":42}", "{\"content\":\"Hello\",\"extra\":1}"})
     void malformedPayloadNeverReachesGateway(String data) throws Exception {
         // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", data)))
