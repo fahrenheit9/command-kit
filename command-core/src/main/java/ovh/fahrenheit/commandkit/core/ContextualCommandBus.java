@@ -9,11 +9,7 @@ public abstract class ContextualCommandBus implements CommandBus {
 
     @Override
     public <R> R dispatch(Command<R> command) {
-        return CommandContext.dispatch(command, metadataProvider(), () -> {
-            CommandContext.authorize(authorizer(), command);
-
-            return dispatchInContext(command);
-        });
+        return CommandContext.dispatch(command, metadataProvider(), () -> dispatchInContext(command));
     }
 
     /** Optional host provider used when this bus starts a root command. */

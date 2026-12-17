@@ -85,6 +85,35 @@ gateway-only checks. Throw `CommandAccessDeniedException` with
 adapter sends an empty response with no execution headers. Host filters may
 reject requests earlier. Keep independent read checks in your store.
 
+### Decorating a protected bus
+
+A replay can return a stored result without calling `dispatch`. For example,
+a reader who loses access must receive a denial even when retrying their own
+previously successful request. A principal scope alone cannot detect this change.
+
+The default gateway obtains the scanner policy independently of the selected
+bus. It checks the optional host authorizer first, then the scanner rules,
+before resolving a scope or reading the store. A primary decorator can simply
+forward `dispatch`. Remove any old `authorizer()` override.
+
+Direct calls reach the scanner through the decorator. The scanner checks access
+before its interceptors and handlers. Code in an outer decorator can run before
+that check. Keep sensitive operations behind the scanner and use a
+`CommandInterceptor` for work that requires prior authorization.
+
+If you replace the gateway, supply the handler policy explicitly. For example,
+with the Spring scanner and no additional host restrictions, use
+
+```java
+var gateway = new CommandGateway(bus, scanner::authorize, store, Clock.systemUTC());
+```
+
+If you also have a host policy, call it first and then `scanner.authorize(command)`
+in the supplied authorizer. The scanner reuses its decision only within the
+same attempt for the same command object. A new submission checks current
+permissions again. A custom gateway owns these checks even if a Spring
+`CommandAuthorizer` bean exists.
+
 ## Validation and interception
 
 ```java

@@ -17,6 +17,7 @@ import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandChain;
+import ovh.fahrenheit.commandkit.core.CommandContext;
 import ovh.fahrenheit.commandkit.core.CommandHandlerNotFoundException;
 import ovh.fahrenheit.commandkit.core.CommandInterceptor;
 import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
@@ -48,10 +49,6 @@ import java.util.Set;
 @Slf4j
 public class CommandHandlerScanner extends ContextualCommandBus implements BeanPostProcessor,
         BeanFactoryAware, SmartInitializingSingleton {
-
-    private static final CommandAuthorizer PUBLIC = command -> {
-        // Unannotated handlers inherit the application's entry point policy.
-    };
 
     private final List<HandlerMethod> discoveredHandlers = new ArrayList<>();
 
@@ -122,7 +119,7 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
 
             var annotation = handler.method().getDeclaredAnnotation(CommandAuthorize.class);
             if (annotation == null) {
-                rules.put(handler.commandClass(), PUBLIC);
+                rules.put(handler.commandClass(), CommandAuthorizer.PERMIT_ALL);
             } else {
                 if (!securityAvailable(beanFactory.getBeanClassLoader())) {
                     throw new BeanCreationException(handler.beanName(), "@CommandAuthorize requires spring-security-core");
@@ -154,17 +151,18 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
         metadataProvider = beanFactory.getBeanProvider(CommandMetadataProvider.class).getIfAvailable();
         authorizer = accessPolicy(Map.copyOf(rules));
         dispatcher = new CommandPipeline(builder.build(), interceptors, validators);
+
         log.info("Command handler registry initialized with {} handlers", discoveredHandlers.size());
         discoveredHandlers.clear();
     }
 
-    @Override
-    public CommandAuthorizer authorizer() {
+    /** Shared entry point for direct dispatch and gateway authorization before replay. */
+    public void authorize(Command<?> command) {
         if (dispatcher == null) {
             throw new IllegalStateException("Command handlers are not initialized yet");
         }
 
-        return authorizer;
+        CommandContext.authorizeOnce(authorizer, command);
     }
 
     static boolean securityAvailable(ClassLoader loader) {
@@ -178,13 +176,9 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
 
     @Override
     protected <R> R dispatchInContext(Command<R> command) {
-        var ready = dispatcher;
+        authorize(command);
 
-        if (ready == null) {
-            throw new IllegalStateException("Command handlers are not initialized yet");
-        }
-
-        return forward(ready, command);
+        return forward(dispatcher, command);
     }
 
     ////////////////////

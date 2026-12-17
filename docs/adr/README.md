@@ -21,5 +21,6 @@ decision can precede its implementation.
 | [0009](0009-single-command-metadata-provider.md) | Use one optional metadata provider per root command | Automatic host attributes |
 | [0010](0010-authorization-before-replay.md) | Authorize each attempt before replay lookup | Gateway authorization |
 | [0011](0011-optional-spring-security.md) | Keep Spring Security optional | Handler authorization |
+| [0012](0012-simple-command-bus.md) | Keep dispatch independent of access policy | Bus decorators and replay |
 
 All listed decisions are accepted.

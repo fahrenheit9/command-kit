@@ -39,7 +39,7 @@ class CommandGatewayTest {
             return "Business result";
         }).build();
 
-        var gateway = new CommandGateway(bus, replay, clock);
+        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, replay, clock);
 
         // Act
         var execution = gateway.execute(new CommandSubmission<>(new ExampleCommand("Hello"), "Example", key, "{}"));
@@ -66,7 +66,8 @@ class CommandGatewayTest {
 
         var bus = CommandDispatcher.builder().register(ExampleCommand.class, ExampleCommand::content).build();
 
-        var gateway = new CommandGateway(bus, store, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+                store, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
 
         // Act
         var execution = gateway.execute(new CommandSubmission<>(new ExampleCommand("Hello"), "Example", key, "{}"));
@@ -100,7 +101,7 @@ class CommandGatewayTest {
             }
         };
 
-        var gateway = new CommandGateway(bus, store, Clock.systemUTC(), policy);
+        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC(), policy, null);
         var command = new ExampleCommand("Hello");
         var unkeyed = new CommandSubmission<>(command, "Example");
         var keyed = new CommandSubmission<>(command, "Example", new IdempotencyKey(UUID.randomUUID()), "{}");

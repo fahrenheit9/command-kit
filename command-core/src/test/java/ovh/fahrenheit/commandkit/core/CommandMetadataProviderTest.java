@@ -80,13 +80,14 @@ class CommandMetadataProviderTest {
                 return new CommandExecution<>(candidate, handler.get());
             }
         };
-        var gateway = new CommandGateway(CommandBus.builder().build(), store, Clock.systemUTC(),
+        var gateway = new CommandGateway(CommandBus.builder().build(), CommandAuthorizer.PERMIT_ALL,
+                store, Clock.systemUTC(),
                 IdempotencyPolicy.REQUIRED, () -> {
                     events.add("scope");
                     return IdempotencyScope.of("workspace");
-                }, new CommandGateway.Extensions(() -> {
+                }, () -> {
                     throw new IllegalStateException("Host unavailable");
-                }, null));
+                });
         var submission = new CommandSubmission<>(new Inspect(), "inspect", new IdempotencyKey(UUID.randomUUID()), "{}");
 
         // Act & Assert

@@ -2,6 +2,10 @@
 
 ## Unreleased — 0.2.0
 
+- Keep dispatch-only bus decorators independent of authorization. Spring
+  checks handler access before replay even through nested decorators.
+  Manual gateways with storage now require an explicit `CommandAuthorizer`.
+  See the [migration guide](command-spring/README.md#decorating-a-protected-bus).
 - Allow interceptors to narrow type matches with an optional command context
   predicate. Existing type-only interceptors keep their selection and order.
 - Authorize gateway submissions before retry lookup and enforce optional

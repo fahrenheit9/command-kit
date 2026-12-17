@@ -133,7 +133,8 @@ class CommandContextTest {
                 return new CommandExecution<>(original, null, true);
             }
         };
-        var gateway = new CommandGateway(CommandBus.builder().build(), store, Clock.systemUTC());
+        var gateway = new CommandGateway(CommandBus.builder().build(), CommandAuthorizer.PERMIT_ALL,
+                store, Clock.systemUTC());
         var submission = new CommandSubmission<>(new Inspect(), "inspect", key, "{}");
 
         // Act
@@ -165,7 +166,7 @@ class CommandContextTest {
             }
         };
         var bus = CommandBus.builder().register(Inspect.class, command -> current()).build();
-        var gateway = new CommandGateway(bus, store, Clock.systemUTC());
+        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC());
         var submission = new CommandSubmission<>(new Inspect(), "inspect", new IdempotencyKey(UUID.randomUUID()), "{}");
 
         // Act & Assert

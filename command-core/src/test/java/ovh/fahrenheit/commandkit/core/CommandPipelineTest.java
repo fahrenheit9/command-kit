@@ -254,11 +254,6 @@ class CommandPipelineTest {
 
         var commands = new CommandBus() {
             @Override
-            public CommandAuthorizer authorizer() {
-                return command -> events.add("authorize");
-            }
-
-            @Override
             public <R> R dispatch(Command<R> command) {
                 throw new AssertionError("Replay reached the handler");
             }
@@ -292,7 +287,7 @@ class CommandPipelineTest {
             }
         };
 
-        var gateway = new CommandGateway(pipeline, store, Clock.systemUTC());
+        var gateway = new CommandGateway(pipeline, command -> events.add("authorize"), store, Clock.systemUTC());
 
         // Act & Assert
         assertThat(gateway.execute(new CommandSubmission<>(new SampleCommand(), "Sample", key, "{}")).receipt())

@@ -321,8 +321,8 @@ Idempotency-Replayed: false</code></pre>
                 </table>
             </div>
             <h3>Call the gateway directly</h3>
-            <p>Use <code>new CommandGateway(bus)</code> for unkeyed calls. For retries, pass your application’s <code>CommandExecutionStore</code> as shown here or inject the Boot gateway with a store bean.</p>
-<pre><code>var gateway = new CommandGateway(bus, store, Clock.systemUTC());
+            <p>Use <code>new CommandGateway(bus)</code> for unkeyed calls. For retries, choose an access policy and pass your application’s <code>CommandExecutionStore</code> as shown here or inject the Boot gateway with a store bean.</p>
+<pre><code>var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC());
 var command = new Greet("Ada");
 var direct = gateway.execute(new CommandSubmission&lt;&gt;(command, "greet"));
 
@@ -343,7 +343,7 @@ CommandExecution&lt;String&gt; replay = gateway.execute(submission);</code></pre
                     </tbody>
                 </table>
             </div>
-            <p>The default is <code>disabled</code> without a store and <code>optional</code> with one. Both optional and required policies need a store at startup. Pass <code>IdempotencyPolicy.REQUIRED</code> as the fourth gateway constructor argument to require keys in Java. Policy violations raise <code>IdempotencyPolicyException</code>. Direct bus dispatch bypasses the gateway.</p>
+            <p>The default is <code>disabled</code> without a store and <code>optional</code> with one. Both optional and required policies need a store at startup. Append <code>IdempotencyPolicy.REQUIRED, null</code> to the gateway constructor above to require keys in Java. Policy violations raise <code>IdempotencyPolicyException</code>. Direct bus dispatch bypasses the gateway.</p>
             <a class="return" href="#contents">Back to contents ↑</a>
         </section>
         <section id="storage">
@@ -355,7 +355,7 @@ CommandExecution&lt;String&gt; replay = gateway.execute(submission);</code></pre
 IdempotencyScopeResolver idempotencyScopeResolver(CurrentWorkspace workspace) {
     return () -&gt; IdempotencyScope.of("workspace", workspace.requireId());
 }</code></pre>
-            <p>The resolver runs once per permitted keyed request. Returning null or a global scope fails the request. Unkeyed calls skip resolution. A resolver requires a scoped store at construction. In plain Java, pass the resolver after the policy as the fifth gateway argument.</p>
+            <p>The resolver runs once per permitted keyed request. Returning null or a global scope fails the request. Unkeyed calls skip resolution. A resolver requires a scoped store at construction. In plain Java, pass the resolver after the policy as the sixth gateway argument.</p>
             <aside><strong>Changing scopes can run a command twice.</strong> A retry in a new namespace cannot find the old receipt. Migrate entries using verified ownership or let the previous retry window expire before switching. Never fall back to a global lookup on a scoped miss.</aside>
             <h3>Implement the store</h3>
 <pre><code>&lt;R&gt; CommandExecution&lt;R&gt; execute(
@@ -386,10 +386,8 @@ public String handle(Greet command) {
             <h3>Authorize each attempt</h3>
             <p>Register a <code>CommandAuthorizer</code> bean for additional gateway checks. In plain Java, pass your own policy to the gateway. Here <code>permissions</code> is an application service that throws on denial.</p>
 <pre><code>CommandAuthorizer policy = command -&gt; permissions.requireAccess(command);
-var extensions = new CommandGateway.Extensions(null, policy);
-var gateway = new CommandGateway(bus, store, Clock.systemUTC(),
-        IdempotencyPolicy.OPTIONAL, null, extensions);</code></pre>
-            <p>The gateway binds metadata, then checks the gateway policy and the bus rule before retry policy, scope resolution or storage. The same rule covers fresh execution and replay. A new submission rechecks current rights. Direct bus calls bypass gateway-only policies. If a stored result needs a separate read permission, enforce it in your store.</p>
+var gateway = new CommandGateway(bus, policy, store, Clock.systemUTC());</code></pre>
+            <p>The gateway binds metadata, then checks the supplied policy before retry policy, scope resolution or storage. Spring wires the host and scanner checks independently of bus decorators. When building a gateway manually, include <code>scanner::authorize</code> for Spring handlers. Use <code>PERMIT_ALL</code> only for unrestricted results. A new submission rechecks current rights. Direct bus calls bypass gateway-only policies. If a stored result needs a separate read permission, enforce it in your store.</p>
             <h3>Isolate retries by user</h3>
             <p>With Spring Security on the classpath, the default gateway warns when it accepts global keys. To isolate private results, supply a <code>ScopedCommandExecutionStore</code> and the following bean.</p>
 <pre><code>@Bean
