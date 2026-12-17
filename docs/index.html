@@ -281,6 +281,7 @@ CommandTypeRegistry commandTypes() {
   -H 'Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72' \
   -d '{"type":"greet","data":{"name":"Ada"}}'</code></pre>
             <p>Expect <code>Hello, Ada!</code> with HTTP 200. The decoder resolves the external <code>type</code> through the registry. Send a JSON object in <code>data</code>. To retry, add a UUID <code>idempotencyId</code> alongside those fields as in the <a href="#examples">web demo</a>. Omit it entirely for an unkeyed call.</p>
+            <p>Unknown envelope fields such as <code>idempotencyID</code> and duplicate JSON keys return HTTP 400. Integer fields require JSON integers. A <code>BigDecimal</code> field preserves the value and scale of <code>1.10</code>. Use the same decimal scale when retrying a request.</p>
             <h3>Response headers</h3>
 <pre><code>HTTP/1.1 200 OK
 Cache-Control: no-store

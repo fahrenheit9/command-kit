@@ -181,6 +181,21 @@ Set `commandkit.idempotency.policy` to `disabled`, `optional` or `required` to
 override the default. Only keyed submissions canonicalize payloads for comparison.
 See the [HTTP contract](../README.md#http-contract).
 
+### JSON numbers and retry comparison
+
+The envelope accepts only `type`, `data` and optional `idempotencyId`, with
+exact spelling. Unknown envelope fields and duplicate JSON keys return HTTP
+400 before the gateway runs. For integer fields, send `2`. Values such as
+`2.5`, `2.0` and `"2"` fail validation even with permissive MVC defaults.
+
+The envelope reads decimal tokens directly into decimal nodes. A `BigDecimal`
+field receives `12345678901234567.89` exactly and `1.10` with scale 2.
+The default replay payload preserves scale, so retrying with `1.1` instead
+of `1.10` can cause a conflict. Resend the same representation on retries.
+A client that rounds before sending JSON or a command field declared as
+`double` can still lose precision. These rules leave other MVC endpoints
+and the host mapper unchanged.
+
 ### Request context
 
 The MVC endpoint accepts one optional `Correlation-Id` UUID and returns the

@@ -2,6 +2,10 @@
 
 ## Unreleased — 0.2.0
 
+- Preserve decimal precision and scale in HTTP commands and replay payloads.
+  Reject unknown envelope fields, duplicate keys and implicit conversion of
+  strings or floating-point numbers to integers. Existing retry payloads
+  created from rounded values may conflict after upgrading.
 - Keep dispatch-only bus decorators independent of authorization. Spring
   checks handler access before replay even through nested decorators.
   Manual gateways with storage now require an explicit `CommandAuthorizer`.
