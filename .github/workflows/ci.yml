@@ -10,76 +10,13 @@ on:
         description: Publish the verified snapshot from main
         type: boolean
         default: false
-  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        java: ['21', '25']
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - name: Validate workflows and external action pins
-        if: matrix.java == '25'
-        run: |
-          archive="$RUNNER_TEMP/actionlint.tar.gz"
-          curl -fsSL --retry 3 https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$archive"
-          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum --check
-          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
-          "$RUNNER_TEMP/actionlint" -shellcheck="" -pyflakes=""
-          /usr/bin/python3 scripts/check-action-pins.py
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
-        with:
-          distribution: temurin
-          java-version: ${{ matrix.java }}
-          cache: maven
-      - run: mvn -B -ntp -Pcoverage clean verify
-      - name: Check aggregate coverage
-        id: coverage
-        run: python3 scripts/check-coverage.py
-      - name: Generate line coverage badge
-        if: matrix.java == '25'
-        uses: emibcn/badge-action@4209421db54c8764d8932070ffd0f81715a629bf # v2.0.2
-        with:
-          label: coverage
-          status: '${{ steps.coverage.outputs.lines }}%'
-          color: '167747'
-          style: flat
-          path: coverage/target/site/jacoco-aggregate/badge.svg
-      - name: Upload JaCoCo report
-        if: ${{ !cancelled() && steps.coverage.outcome != 'skipped' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: jacoco-java-${{ matrix.java }}
-          path: coverage/target/site/jacoco-aggregate/
-          if-no-files-found: error
-      - name: Run standalone and non-web examples
-        run: |
-          java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo | grep -Fx 'Hello, Ada!'
-          java -jar examples/spring-bus/target/spring-bus-*.jar | grep -Fx 'Hello, Ada!'
-      - name: Check the packaged MVC endpoint and replay
-        run: |
-          java -jar examples/spring-demo/target/spring-demo-*.jar --server.address=127.0.0.1 --server.port=18080 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:18080/users -o /dev/null
-          for replay in false true; do
-            curl -fsS -D "$RUNNER_TEMP/headers.txt" -o /dev/null http://127.0.0.1:18080/api/commands \
-              -H 'Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72' \
-              -H 'Content-Type: application/json' \
-              -d '{"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'
-            grep -i "^Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72" "$RUNNER_TEMP/headers.txt"
-            grep -i "^Idempotency-Replayed: $replay" "$RUNNER_TEMP/headers.txt"
-          done
-      - name: Check documentation links
-        run: python3 scripts/check-docs.py
-      - run: python3 scripts/test_release.py
+    uses: ./.github/workflows/verify.yml
 
   documentation:
     needs: verify

@@ -33,7 +33,7 @@ under `.github/workflows/` follow the caller's commit.
 
 Run `actionlint` and `python3 scripts/check-action-pins.py` (requires PyYAML)
 from the repository root. CI checks both on Java 25. When upgrading actionlint,
-update the Linux amd64 archive URL and SHA-256 together in `ci.yml` after
+update the Linux amd64 archive URL and SHA-256 together in `verify.yml` after
 checking the upstream release digest.
 
 Only the tag and branch update jobs retain checkout credentials for pushes.
