@@ -21,6 +21,38 @@ to the verified `ovh.fahrenheit` namespace in Central Portal.
 9. In Settings → Pages, select GitHub Actions as the source. Run Verify manually on `main`
    for the first deployment. The static site needs no paid hosting or custom domain.
 
+## Review workflow dependencies
+
+Dependabot checks GitHub Actions weekly. For each update, review the upstream
+diff and release notes, including any nested actions and changes to permissions
+or credential handling. Match the release tag to its commit in the original
+repository using `git ls-remote --tags https://github.com/OWNER/REPO.git`.
+Use the peeled commit for annotated tags. Keep the full commit SHA after
+`@` and the exact version in a trailing comment. Local reusable workflows
+under `.github/workflows/` follow the caller's commit.
+
+Run `actionlint` and `python3 scripts/check-action-pins.py` (requires PyYAML)
+from the repository root. CI checks both on Java 25. When upgrading actionlint,
+update the Linux amd64 archive URL and SHA-256 together in `ci.yml` after
+checking the upstream release digest.
+
+Only the tag and branch update jobs retain checkout credentials for pushes.
+Keep signing and Central credentials in their respective protected environments.
+Review the environment restrictions and required approvals before a release.
+
+## Rehearse without publishing
+
+Run **Prepare Release** on the source branch with `dry_run=true` (default).
+This checks both versions without creating a tag. To verify an existing release
+tag containing this workflow at the tip of its source branch, dispatch
+**Publish Maven Central** on that tag with the source branch, next snapshot
+version and `dry_run=true` (default). It validates the tag and runs CI, skipping
+signing, Central deployment, GitHub Release creation and branch updates.
+CI still uploads test coverage reports.
+
+Never push a tag for a rehearsal. A matching tag push triggers real publication.
+A live **Prepare Release** run explicitly passes `dry_run=false` to publication.
+
 ## Snapshot publishing
 
 1. Enable snapshot publishing for the verified namespace in the

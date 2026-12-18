@@ -53,3 +53,14 @@ line between phases. Omit phases that have no corresponding statements.
 
 Repeat phases when a stateful scenario needs intermediate checks. Give independent
 behaviors separate tests and use parameterized tests for variations of the same case.
+
+## Review dependency updates
+
+Dependabot checks Maven daily at 06:00 UTC and GitHub Actions weekly.
+Review Spring Boot parent updates separately and let the parent manage
+Spring Framework versions. Dependabot groups minor and patch updates for
+Maven plugins and leaves major updates separate.
+
+Review upstream changes and the proposed diff, then wait for Java 21 and 25
+CI checks to pass before merging manually. For changes to publishing plugins,
+follow the rehearsal instructions in [RELEASING.md](RELEASING.md).
