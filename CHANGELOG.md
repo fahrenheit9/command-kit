@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 0.2.0
+## 0.2.0
 
 - Redact retry keys in diagnostic strings, including receipts. Execution
   diagnostics show only the command ID and replay flag. Use the typed

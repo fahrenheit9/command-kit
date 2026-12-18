@@ -47,7 +47,7 @@ starter metadata and may be unavailable before the first deployment or after exp
 <dependency>
     <groupId>ovh.fahrenheit.commandkit</groupId>
     <artifactId>command-spring-starter</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
