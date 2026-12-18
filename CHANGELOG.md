@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased — 0.3.0
+
 ## 0.2.0
 
 - Redact retry keys in diagnostic strings, including receipts. Execution
