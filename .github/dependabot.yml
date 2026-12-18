@@ -5,3 +5,17 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+
+  - package-ecosystem: maven
+    directory: "/"
+    schedule:
+      interval: cron
+      cronjob: "0 6 * * *"
+    groups:
+      maven-plugins:
+        patterns:
+          - "*:maven-*-plugin"
+          - "*:*-maven-plugin"
+        update-types:
+          - minor
+          - patch
