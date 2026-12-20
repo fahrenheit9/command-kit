@@ -1,6 +1,6 @@
 # Command Kit
 
-[![MvnRepository](https://badges.mvnrepository.com/badge/ovh.fahrenheit.commandkit/command-kit-parent/badge.svg?label=MvnRepository)](https://mvnrepository.com/artifact/ovh.fahrenheit.commandkit/command-kit-parent)
+[![Maven Central](https://img.shields.io/maven-central/v/ovh.fahrenheit.commandkit/command-core)](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core)
 [![Published snapshot](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fovh%2Ffahrenheit%2Fcommandkit%2Fcommand-spring-starter%2Fmaven-metadata.xml&query=%2Fmetadata%2Fversioning%2Fversions%2Fversion%5Blast%28%29%5D&label=Snapshot&color=1d4ed8)](#development-snapshots)
 [![Verify](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml)
 [![Line coverage](https://fahrenheit9.github.io/command-kit/coverage/badge.svg)](https://fahrenheit9.github.io/command-kit/coverage/)
@@ -20,8 +20,21 @@ discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is
 | Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
 | Spring MVC | Spring integration above plus MVC and Jackson 3 | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
 
-For stable builds, use the [published version](https://mvnrepository.com/artifact/ovh.fahrenheit.commandkit/command-kit-parent)
-and the documentation at its matching Git tag. This guide follows `main`.
+### Stable release
+
+Add [Command Kit](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/0.2.0)
+to your Maven dependencies. For Spring or Spring Boot, use the artifact ID from the table above.
+
+```xml
+<dependency>
+    <groupId>ovh.fahrenheit.commandkit</groupId>
+    <artifactId>command-core</artifactId>
+    <version>0.2.0</version>
+</dependency>
+```
+
+See the [release documentation](https://github.com/fahrenheit9/command-kit/tree/v0.2.0)
+for the released API. The latest [development examples](https://github.com/fahrenheit9/command-kit/blob/main/README.md#development-snapshots) follow `main`.
 
 ### Development snapshots
 
@@ -41,7 +54,7 @@ For local development, run `mvn install` from the repository root. To use the
 
 Add the dependency below, changing the artifact ID to match the table.
 Run `mvn -U verify` to refresh a cached snapshot. The snapshot badge reads the
-starter metadata and may be unavailable before the first deployment or after expiry.
+starter metadata and may be unavailable after a snapshot expires.
 
 ```xml
 <dependency>
