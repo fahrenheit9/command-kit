@@ -1,5 +1,7 @@
 """Exercise release checks against a temporary Maven reactor."""
 
+import html
+import re
 import runpy
 import shutil
 import subprocess
@@ -10,6 +12,33 @@ import unittest
 from pathlib import Path
 
 validate = runpy.run_path(str(Path(__file__).with_name("check-release.py")))["validate"]
+
+
+class DocumentationAssertions:
+
+    def check_examples(self, root, stable, snapshot):
+        for path in (root / "README.md", root / "docs/index.html"):
+            with self.subTest(path=path):
+                source = html.unescape(path.read_text())
+                self.assertEqual(re.findall(r"<version>(.*?)</version>", source), [stable, snapshot])
+                self.assertIn(f"/command-core/{stable}", source)
+                self.assertIn(f"/command-kit/tree/v{stable}", source)
+                if path.suffix == ".html":
+                    self.assertIn(f"/command-spring-starter/{stable}", source)
+
+
+class DocumentationTest(DocumentationAssertions, unittest.TestCase):
+
+    def test_documented_versions_match_reactor_and_changelog(self):
+        root = Path(__file__).resolve().parents[1]
+        reactor = ET.parse(root / "pom.xml").findtext("{*}version")
+        changelog = (root / "CHANGELOG.md").read_text()
+        stable = re.search(r"^## (\d+\.\d+\.\d+)$", changelog, re.MULTILINE)[1]
+        snapshot = reactor.removesuffix("-SNAPSHOT") + "-SNAPSHOT"
+        if not reactor.endswith("-SNAPSHOT"):
+            self.assertEqual(stable, reactor)
+
+        self.check_examples(root, stable, snapshot)
 
 
 class ReleaseTest(unittest.TestCase):
@@ -59,7 +88,7 @@ class ReleaseTest(unittest.TestCase):
                 validate(self.root, "v1.2.3", ["origin/main"])
 
 
-class PreparationTest(unittest.TestCase):
+class PreparationTest(DocumentationAssertions, unittest.TestCase):
 
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -87,10 +116,13 @@ class PreparationTest(unittest.TestCase):
         self.run_command(*self.script, "prepare", "main", "1.2.3", "1.3.0-SNAPSHOT")
         self.assertEqual(validate(self.root, "v1.2.3", ["origin/main"]), "### Fixed\n\n- Replay")
 
+        self.check_examples(self.root, "1.2.3", "1.2.3-SNAPSHOT")
+
         self.run_command(*self.script, "advance", "main", "1.2.3", "1.3.0-SNAPSHOT")
+        self.check_examples(self.root, "1.2.3", "1.3.0-SNAPSHOT")
         self.assertIn("## Unreleased — 1.3.0\n\n## 1.2.3", self.log.read_text())
         self.assertIn("## 1.2.2\n\nOlder", self.log.read_text())
-        for path in [*self.root.rglob("pom.xml"), self.root / "README.md", self.root / "docs/index.html"]:
+        for path in self.root.rglob("pom.xml"):
             self.assertIn("1.3.0-SNAPSHOT", path.read_text())
 
     def test_backport_generates_notes_since_last_release(self):

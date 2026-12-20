@@ -71,7 +71,7 @@ A live **Prepare Release** run explicitly passes `dry_run=false` to publication.
 ## Version policy
 
 Use stable tags `vMAJOR.MINOR.PATCH`. Develop on `main`. Keep one branch per
-maintained minor series, such as `maintenance/0.1`. Limit patch releases to
+maintained minor series, such as `maintenance/0.2`. Limit patch releases to
 compatible fixes. Announce breaking changes in the changelog and increment
 the major version, or the minor version during initial 0.x development.
 
@@ -88,8 +88,8 @@ manual procedure below and keep the protections in place.
 
    | Branch | Current version | Release version | Next development version |
    | --- | --- | --- | --- |
-   | `main` | `0.1.0-SNAPSHOT` | `0.1.0` | `0.2.0-SNAPSHOT` |
-   | `maintenance/0.1` | `0.1.1-SNAPSHOT` | `0.1.1` | `0.1.2-SNAPSHOT` |
+   | `main` | `0.3.0-SNAPSHOT` | `0.3.0` | `0.4.0-SNAPSHOT` |
+   | `maintenance/0.2` | `0.2.1-SNAPSHOT` | `0.2.1` | `0.2.2-SNAPSHOT` |
 
 2. Leave **Preview and test only** checked. Review the notes in the run summary
    and the diff in the logs. The preview verifies the stable build and validates
@@ -110,9 +110,10 @@ manual procedure below and keep the protections in place.
 
 ## Publish manually from main
 
-1. On a release preparation branch, run `python3 scripts/set-version.py 0.1.0`.
-   This updates all reactor POMs and both installation examples.
-2. Replace the unreleased heading in CHANGELOG.md with `## 0.1.0` and review the notes.
+1. On a release preparation branch, run `python3 scripts/set-version.py 0.3.0`.
+   This updates all reactor POMs, the stable dependencies and the release links in
+   the README and website. The tag retains the snapshot example from that cycle.
+2. Replace the unreleased heading in CHANGELOG.md with `## 0.3.0` and review the notes.
    Run `mvn clean verify`, `python3 scripts/test_release.py` and `python3 scripts/check-docs.py`.
    Submit the changes for review and merge after CI passes.
 3. From a clean checkout, select the reviewed merge commit and verify the notes.
@@ -121,14 +122,14 @@ manual procedure below and keep the protections in place.
    ```sh
    git fetch origin --tags
    git switch --detach origin/main
-   python3 scripts/check-release.py v0.1.0
+   python3 scripts/check-release.py v0.3.0
    ```
 
 4. Once the checks pass, tag that commit. **Pushing the tag triggers publication.**
 
    ```sh
-   git tag -a v0.1.0 -m "Command Kit 0.1.0"
-   git push origin refs/tags/v0.1.0
+   git tag -a v0.3.0 -m "Command Kit 0.3.0"
+   git push origin refs/tags/v0.3.0
    ```
 
 5. The workflow checks the tag, branch ancestry, module versions and notes, then gates
@@ -137,8 +138,9 @@ manual procedure below and keep the protections in place.
    Javadoc for all three libraries. All examples stay out of the deployment.
 6. After Central confirms publication, the workflow creates the GitHub Release.
    Only the highest stable version gets the Latest label.
-7. On main, prepare the next cycle with `python3 scripts/set-version.py 0.2.0-SNAPSHOT`
-   and add `## Unreleased — 0.2.0` above the previous notes.
+7. On main, prepare the next cycle with `python3 scripts/set-version.py 0.4.0-SNAPSHOT`
+   and add `## Unreleased — 0.4.0` above the previous notes. This updates the snapshot
+   examples while keeping the published release in the stable examples.
 
 ## Backport while main advances
 
@@ -146,16 +148,16 @@ Create the maintenance branch once from the latest published tag in its series.
 
 ```sh
 git fetch origin --tags
-git switch -c maintenance/0.1 v0.1.0
-git push -u origin maintenance/0.1
-git switch -c fix/0.1-replay
-python3 scripts/prepare-release.py advance maintenance/0.1 0.1.0 0.1.1-SNAPSHOT
+git switch -c maintenance/0.2 v0.2.0
+git push -u origin maintenance/0.2
+git switch -c fix/0.2-replay
+python3 scripts/prepare-release.py advance maintenance/0.2 0.2.0 0.2.1-SNAPSHOT
 ```
 
 Cherry-pick the relevant fix with `git cherry-pick -x <commit>` or implement it
-with a regression test. Review the change against `maintenance/0.1`. Forward-port
+with a regression test. Review the change against `maintenance/0.2`. Forward-port
 any applicable fix to main separately. After merging the fix, run **Prepare Release**
-on `maintenance/0.1` with the versions in the table above. Reuse the branch for subsequent patches.
+on `maintenance/0.2` with the versions in the table above. Reuse the branch for subsequent patches.
 
 ## Recovery
 
@@ -168,8 +170,8 @@ failed GitHub job. If the artifact needs a correction, publish a new patch.
 
 If the branch moved after publication, apply the snapshot update on a new branch
 from its latest commit and submit a pull request. For example, run
-`python3 scripts/prepare-release.py advance main 0.1.0 0.2.0-SNAPSHOT`
-if the reactor still has version `0.1.0`. Keep the published tag unchanged.
+`python3 scripts/prepare-release.py advance main 0.3.0 0.4.0-SNAPSHOT`
+if the reactor still has version `0.3.0`. Keep the published tag unchanged.
 
 See [Central requirements](https://central.sonatype.org/publish/requirements/)
 and the [publishing plugin](https://central.sonatype.org/publish/publish-portal-maven/).

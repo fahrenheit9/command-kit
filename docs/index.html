@@ -30,7 +30,7 @@
                 </div>
                 <p class="status">Java 21+ · Maven Central · MIT license</p>
                 <div class="badges">
-                    <a href="https://mvnrepository.com/artifact/ovh.fahrenheit.commandkit/command-kit-parent"><img src="https://badges.mvnrepository.com/badge/ovh.fahrenheit.commandkit/command-kit-parent/badge.svg?label=MvnRepository" alt="Stable version on MvnRepository" height="20"></a>
+                    <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core"><img src="https://img.shields.io/maven-central/v/ovh.fahrenheit.commandkit/command-core" alt="Stable version on Maven Central" height="20"></a>
                     <a href="#snapshots"><img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fovh%2Ffahrenheit%2Fcommandkit%2Fcommand-spring-starter%2Fmaven-metadata.xml&amp;query=%2Fmetadata%2Fversioning%2Fversions%2Fversion%5Blast%28%29%5D&amp;label=Snapshot&amp;color=1d4ed8" alt="Published snapshot" height="20"></a>
                 </div>
             </div>
@@ -54,11 +54,12 @@ public class GreetingApplicationService {
         <section id="quickstart">
             <p class="eyebrow">Quick start / Maven Central</p>
             <h2>Run your first command.</h2>
-            <p>In a Java 21+ Maven project, add <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/0.1.0">command-core 0.1.0</a> to the dependencies in <code>pom.xml</code>. Maven downloads the library from Central using its default configuration.</p>
+            <p>Use the stable release from Maven Central or <a href="#snapshots">install a development snapshot</a>.</p>
+            <p>In a Java 21+ Maven project, add <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/0.2.0">command-core</a> to the dependencies in <code>pom.xml</code>. Maven downloads the library from Central using its default configuration.</p>
 <pre><code>&lt;dependency&gt;
     &lt;groupId&gt;ovh.fahrenheit.commandkit&lt;/groupId&gt;
     &lt;artifactId&gt;command-core&lt;/artifactId&gt;
-    &lt;version&gt;0.1.0&lt;/version&gt;
+    &lt;version&gt;0.2.0&lt;/version&gt;
 &lt;/dependency&gt;</code></pre>
             <p>Save this class as <code>src/main/java/Hello.java</code>. The command declares its result type, and the bus routes it to the registered function.</p>
 <pre><code>import ovh.fahrenheit.commandkit.core.Command;
@@ -80,12 +81,12 @@ public class Hello {
 }</code></pre>
             <p>Run <code>Hello.main</code> in your IDE or execute the following command from your project root. Expect <strong>Hello, Ada!</strong></p>
 <pre><code>mvn compile exec:java -Dexec.mainClass=Hello</code></pre>
-            <h3>Using Spring Boot 3.5?</h3>
-            <p>Change the artifact ID to <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.1.0">command-spring-starter</a> and keep version <code>0.1.0</code>. Register the service shown at the top of this page, inject <code>CommandBus</code> and call <code>bus.dispatch(new Greet("Ada"))</code>. See the <a href="https://github.com/fahrenheit9/command-kit/tree/v0.1.0">0.1.0 documentation</a> for the released API and examples.</p>
+            <h3>Using Spring Boot 4.2?</h3>
+            <p>Change the artifact ID to <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.2.0">command-spring-starter</a> and keep the same version. Register the service shown at the top of this page, inject <code>CommandBus</code> and call <code>bus.dispatch(new Greet("Ada"))</code>. See the <a href="https://github.com/fahrenheit9/command-kit/tree/v0.2.0">release documentation</a> for the released API and examples.</p>
         </section>
         <nav class="contents" id="contents" aria-label="Documentation contents">
             <strong>Development guide</strong>
-            <p>This guide follows <a href="https://github.com/fahrenheit9/command-kit/tree/main">main</a> and targets Spring Boot 4.2. The context API, command authorization, scoped retries and Jackson 3 integration described below require the development build. For the published version, use the <a href="#quickstart">Maven quick start</a>.</p>
+            <p>This guide follows <a href="https://github.com/fahrenheit9/command-kit/tree/main">main</a> and targets Spring Boot 4.2. The stable release includes the context API, command authorization, scoped retries and Jackson 3 integration. To get started, follow the <a href="#quickstart">Maven quick start</a>.</p>
             <a href="#architecture">Architecture</a>
             <a href="#sequences">Sequence diagrams</a>
             <a href="#examples">Run local examples</a>
@@ -297,7 +298,7 @@ java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
                 <article><h3>Spring Boot</h3><p>Use <code>command-spring-starter</code> and inject <code>CommandBus</code>. HTTP endpoints are off by default.</p></article>
             </div>
             <h3 id="snapshots">Use a development snapshot</h3>
-            <p>Check the <a href="https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/commandkit/command-spring-starter/maven-metadata.xml">published snapshot versions</a> before selecting a build. The snapshot badge reads this list and may be unavailable before the first deployment or after expiry. For a remote snapshot, add the following repository to your Maven project.</p>
+            <p>Check the <a href="https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/commandkit/command-spring-starter/maven-metadata.xml">published snapshot versions</a> before selecting a build. The snapshot badge reads this list and may be unavailable after a snapshot expires. For a remote snapshot, add the following repository to your Maven project.</p>
 <pre><code>&lt;repositories&gt;
     &lt;repository&gt;
         &lt;id&gt;central-snapshots&lt;/id&gt;
