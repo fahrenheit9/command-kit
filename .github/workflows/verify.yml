@@ -36,7 +36,7 @@ jobs:
         run: python3 scripts/check-coverage.py
       - name: Generate line coverage badge
         if: matrix.java == '25'
-        uses: emibcn/badge-action@4209421db54c8764d8932070ffd0f81715a629bf # v2.0.2
+        uses: emibcn/badge-action@f9150fde070fcca0c4e832437611b44838fcd325 # v2.0.4
         with:
           label: coverage
           status: '${{ steps.coverage.outputs.lines }}%'
