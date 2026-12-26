@@ -42,6 +42,19 @@ An unknown public command type still returns HTTP 400.
 Runtime exceptions and errors
 propagate directly. Checked exceptions are wrapped with their cause.
 
+### Transaction boundaries
+
+For keyed execution, configure the host store to start or join a transaction
+with `PROPAGATION_REQUIRED`. A proxied `@Transactional` handler joins by
+default when it uses the same transaction manager and resources. An outer
+caller controls the final commit. Catching a child failure can still lead to
+`UnexpectedRollbackException` if the child marked the transaction rollback-only.
+
+Avoid `REQUIRES_NEW` for participating writes. They can survive a failed
+receipt write and run again on retry. Direct dispatch and unkeyed gateway
+calls leave transaction management to the application. See
+[execution guarantees](../docs/adr/0014-execution-guarantees.md).
+
 ### Synchronous retries on the bus
 
 If Spring advice retries a forwarded `dispatch` call on the same thread
