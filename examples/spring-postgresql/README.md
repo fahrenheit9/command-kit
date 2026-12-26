@@ -1,0 +1,150 @@
+# PostgreSQL execution store example
+
+This executable Spring Boot example uses the Command Kit starter, Flyway and jOOQ.
+It stays out of Maven Central. The published Command Kit libraries keep their
+existing dependencies and store SPI. The application owns the transaction,
+database schema, migrations and result formats.
+
+## What changes from the in-memory demo?
+
+The regular JAR of [spring-demo](../spring-demo/README.md) provides the user model,
+four commands, handlers, validation, interceptor, controllers and error handling.
+[PostgresDemo](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/PostgresDemo.java)
+imports the shared configuration and supplies a persistent execution store,
+a [jOOQ user repository](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/JooqUserRepository.java)
+and a stable HMAC key. The in-memory configuration stays in the other application.
+
+## Run the application
+
+Point `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and
+`SPRING_DATASOURCE_PASSWORD` at a dedicated, initially empty PostgreSQL database.
+The database user needs permission to create tables and indexes. Set
+`DEMO_HMAC_KEY` to a Base64-encoded random secret of at least 32 bytes.
+For a local trial, run `export DEMO_HMAC_KEY="$(openssl rand -base64 32)"`
+once in the shell that launches the application. Keep the same key across
+restarts and replicas. Replacing it changes fingerprints for existing retries.
+
+From the repository root, build and run the example on port 8080.
+
+```sh
+mvn -pl examples/spring-postgresql -am package
+java -jar examples/spring-postgresql/target/spring-postgresql-*.jar
+```
+
+Submit this request twice, restarting the application between calls if desired.
+
+```sh
+curl -i http://localhost:8080/api/commands -H 'Content-Type: application/json' \
+  -d '{"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'
+curl http://localhost:8080/users
+```
+
+Both responses contain the same user ID and `Command-Id`. The second response
+sets `Idempotency-Replayed: true` and the user list contains one Ada.
+The [other HTTP examples](../spring-demo/README.md) work unchanged.
+
+## Generate the classes
+
+From the repository root, run the following command with Java 21 or newer.
+
+```sh
+mvn -pl examples/spring-postgresql -am clean compile
+```
+
+The [Maven build](pom.xml) runs jOOQ's DDLDatabase during `generate-sources`.
+It reads the example SQL migrations without a running PostgreSQL server or Docker.
+PostgreSQL applies the scope column's `COLLATE "C"` clause. The generator skips
+only that clause because its DDL parser cannot interpret the array collation.
+The generated tables and records live under `target/generated-sources/jooq`.
+Edit the migrations and regenerate instead of modifying or committing those files.
+
+## Adapt the example
+
+Copy these four files together into your application.
+
+| Class | Responsibility |
+| --- | --- |
+| [PostgresExecutionStore](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/PostgresExecutionStore.java) | Coordinates the Spring transaction and handler invocation. |
+| [ExecutionRepository](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/ExecutionRepository.java) | Reserves keys, locks rows, saves outcomes and deletes expired entries with jOOQ. |
+| [ExecutionMapper](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/ExecutionMapper.java) | Encodes results, checks replay compatibility and restores receipts. |
+| [ResultFormat](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/ResultFormat.java) | Defines the application codec and its version for one command. |
+
+Use your own jOOQ code generation or copy the plugin
+configuration and adjust its script path, output package and imports. The
+example uses the Command Kit starter, Spring Boot jOOQ and Flyway starters,
+the PostgreSQL Flyway module and the JDBC driver.
+
+## Manage migrations
+
+Boot runs Flyway against [db/migration](src/main/resources/db/migration)
+at startup. V1 creates the execution table and V2 adds the cleanup index.
+V3 creates the example application's `demo_users` table. The test-only V4
+migration creates the effects table for failure and concurrency tests.
+
+If you ran the earlier development version with a messages table, start this
+example with a fresh database. Its V3 migration changed before release.
+
+When integrating with an existing Flyway history, copy only the first two
+scripts into the host application's migration directory under the next
+available versions. Keep applied migrations immutable. Use a trusted schema
+on the connection search path for migrations and queries.
+
+## Register the store
+
+Follow the `commandStore` bean in `PostgresDemo`. The
+[starter](../../command-spring-starter/README.md) discovers the store.
+Set a trusted scope resolver for tenant isolation. Without one, keys are global.
+
+Supply one format per concrete keyed command class. Choose a stable result
+name and positive version independent of the HTTP command name. The host
+encodes a replay-safe snapshot and decodes only the expected type. Never
+resolve Java classes from stored data. SQL NULL represents a null result
+(including Void) and bypasses both functions. An empty byte array is distinct
+and can represent a non-null marker such as `NoResult.INSTANCE`.
+
+A different command type or fingerprint conflicts. A format mismatch or
+decoder failure stops replay without running the handler. Keep old readers
+compatible within a version. Before switching to an incompatible format,
+migrate stored results and their format metadata together or drain the retry
+window. Never delete live entries to force a new attempt.
+
+## Transaction guarantees
+
+Use PostgreSQL READ COMMITTED and the same Spring JDBC transaction manager
+and data source for all writes. A `TransactionAwareDataSourceProxy` lets jOOQ
+use the connection bound to the current Spring transaction. The store starts or joins a REQUIRED transaction.
+An insert reserves the ordered scope and key. A competing insert waits for
+commit or rollback, subject to host timeouts. On commit the contender locks
+and reads the original receipt and result. On rollback it can claim the key.
+An outer transaction controls the final outcome. A handler using REQUIRES_NEW
+can commit independently and break this guarantee.
+
+No automatic retries run. After an uncertain commit, retry with the same scope,
+key and input in a fresh transaction. Protect stored scope components, keys
+and result bytes. Keep SQL bind values and database error details out of logs.
+See [ADR 0014](../../docs/adr/0014-execution-guarantees.md) for external effects.
+
+## Optional cleanup
+
+Run a bounded batch from a separate maintenance job. Choose retention longer
+than the retry window plus the longest transaction and expected clock skew.
+Completion time comes from PostgreSQL when the result is written, before commit.
+
+```java
+int removed = store.deleteCompletedBefore(clock.instant().minus(Duration.ofDays(30)), 500);
+```
+
+Rows at the cutoff, incomplete rows and locked rows are skipped. A skipped row
+can be collected in a later batch. Until deletion the original outcome still
+replays. If cleanup deletes a row between conflict detection and lookup, lookup
+fails closed. After deletion the same key can execute again, even for an old
+retry. Leave cleanup disabled when keys must remain reserved indefinitely.
+
+## Verification
+
+Run `mvn -Ppostgresql -pl examples/spring-postgresql -am verify` from the repository root with a
+Docker-compatible runtime. Testcontainers starts PostgreSQL 17. Spring Boot
+uses `@ServiceConnection` to configure the test database and applies the same
+migrations as the application. An isolated schema exercises the V1 to V2 upgrade. The shared
+contract checks simultaneous identical and conflicting requests. Adapter tests
+cover transactions, connection loss, migration, scope isolation and cleanup.

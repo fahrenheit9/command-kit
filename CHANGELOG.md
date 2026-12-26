@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.3.0
 
+- Add a [PostgreSQL example](examples/spring-postgresql/README.md) using Spring Boot, Flyway and generated jOOQ classes
+  with scoped reservations, versioned result formats, application-owned migrations
+  and bounded cleanup. The optional `postgresql` profile runs integration tests in containers.
 - Clarify [keyed execution and rollback guarantees](docs/adr/0014-execution-guarantees.md)
   and verify Spring transaction participation. The store API is unchanged.
 
