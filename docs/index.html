@@ -280,7 +280,7 @@ mvn clean verify
 java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo
 java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
             <p>Both examples print <code>Hello, Ada!</code> and exit. On Windows use a semicolon between classpath entries. For the HTTP example, start the server and send a command from a second terminal.</p>
-<pre><code>java -jar examples/spring-demo/target/spring-demo-*.jar</code></pre>
+<pre><code>java -jar examples/spring-demo/target/spring-demo-*-exec.jar</code></pre>
 <pre><code>curl -i -X POST http://localhost:8080/api/commands \
   -H 'Content-Type: application/json' \
   -d '{"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'</code></pre>

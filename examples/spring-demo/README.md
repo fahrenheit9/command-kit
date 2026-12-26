@@ -50,12 +50,18 @@ payload returns 409. Unknown users produce 404. Invalid payloads produce 400.
 
 ## Where the data lives
 
+[CommandConfiguration](src/main/java/ovh/fahrenheit/commandkit/example/configuration/CommandConfiguration.java)
+registers all four commands, their handlers, the validator, interceptor and web layer.
+[InMemoryConfiguration](src/main/java/ovh/fahrenheit/commandkit/example/configuration/InMemoryConfiguration.java)
+supplies the in-memory user repository, execution store and ephemeral fingerprint key.
+
+Maven builds a regular JAR for the [PostgreSQL example](../spring-postgresql/README.md)
+and an executable `-exec.jar` for this in-memory application. Both use the same
 [UserApplicationService](src/main/java/ovh/fahrenheit/commandkit/example/user/UserApplicationService.java)
-stores users in a map keyed by user ID. [CommandConfiguration](src/main/java/ovh/fahrenheit/commandkit/example/configuration/CommandConfiguration.java)
-registers all four commands and an [InMemoryExecutionStore](src/main/java/ovh/fahrenheit/commandkit/example/infrastructure/InMemoryExecutionStore.java).
+and expose the same HTTP API.
 
 A synchronized method checks a process-local HashMap keyed by the client retry key.
-Each successful entry holds the submission, receipt and result (null for void).
+Each successful entry retains comparison metadata, a receipt and a result (null for void).
 A replay returns the original business result without running the handler. Exceptions leave
 no new entry. Deleting a user leaves the replay history intact, including previous names.
 
