@@ -21,6 +21,37 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CommandContextTest {
 
     @Test
+    void recursiveGatewayCallsKeepImmediateParentsAndRestoreEachFrame() {
+        // Arrange
+        var gateway = new AtomicReference<CommandGateway>();
+        var attempts = new ArrayList<CommandContext>();
+        var bus = CommandBus.builder().register(Inspect.class, command -> {
+            var frame = current();
+            attempts.add(frame);
+            if (attempts.size() < 3) {
+                var child = gateway.get().execute(new CommandSubmission<>(command, "inspect"));
+
+                assertThat(child.receipt().idempotencyKey()).isNull();
+                assertThat(child.result().causationId()).isEqualTo(frame.commandId());
+                assertThat(current()).isSameAs(frame);
+            }
+
+            return frame;
+        }).build();
+        gateway.set(new CommandGateway(bus));
+
+        // Act
+        var root = gateway.get().execute(new CommandSubmission<>(new Inspect(), "inspect"));
+
+        // Assert
+        assertThat(attempts).hasSize(3);
+        assertThat(attempts).extracting(CommandContext::commandId).doesNotHaveDuplicates();
+        assertThat(attempts).extracting(CommandContext::correlationId)
+                .containsOnly(root.result().correlationId());
+        assertEmptyContext();
+    }
+
+    @Test
     void redispatchingTheSameInstanceFromAHandlerStartsAChild() {
         // Arrange
         var bus = new AtomicReference<CommandBus>();

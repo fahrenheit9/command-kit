@@ -290,6 +290,11 @@ to its result type, including `Void` with a null result.
    for external effects. For a durable store, version serialized results so a retry
    after deployment still returns the original business response.
 
+A result returned inside an outer transaction remains provisional until commit.
+If the outcome is uncertain, resubmit with the same scoped key and input after
+the transaction ends. See [execution guarantees](../docs/adr/0014-execution-guarantees.md)
+for concurrent submissions, rollback and recovery.
+
 ## Safe logging
 
 Select individual fields for logs and traces. Use the command class name,

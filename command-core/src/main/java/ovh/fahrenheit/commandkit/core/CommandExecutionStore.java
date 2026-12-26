@@ -7,6 +7,11 @@ import java.util.function.Supplier;
  *
  * <p>Implement {@link ScopedCommandExecutionStore} to support host-defined retry namespaces.
  *
+ * <p>Reserve the key and run the supplier synchronously in the transaction covering
+ * the business writes, receipt and result. Roll back the reservation on failure.
+ * If the store joins an outer transaction, the returned execution remains provisional
+ * until that transaction commits. Never replay another transaction's uncommitted result.
+ *
  * <p>Implementations must arbitrate concurrent submissions sharing a retry key and
  * persist a new receipt together with the handler result in one transaction.
  * A replay with the same type and fingerprint returns the original receipt and result without

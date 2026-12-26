@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.3.0
 
+- Clarify [keyed execution and rollback guarantees](docs/adr/0014-execution-guarantees.md)
+  and verify Spring transaction participation. The store API is unchanged.
+
 ## 0.2.0
 
 - Redact retry keys in diagnostic strings, including receipts. Execution
