@@ -1,0 +1,514 @@
+package ovh.fahrenheit.commandkit.spring;
+
+import org.flywaydb.core.Flyway;
+import org.jooq.DSLContext;
+import org.jooq.SQLDialect;
+import org.jooq.impl.DSL;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionSystemException;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
+import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
+import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.core.CommandId;
+import ovh.fahrenheit.commandkit.core.CommandReceipt;
+import ovh.fahrenheit.commandkit.core.CommandSubmission;
+import ovh.fahrenheit.commandkit.core.IdempotencyConflictException;
+import ovh.fahrenheit.commandkit.core.IdempotencyKey;
+import ovh.fahrenheit.commandkit.core.IdempotencyScope;
+import ovh.fahrenheit.commandkit.core.NoResult;
+import ovh.fahrenheit.commandkit.example.postgresql.PostgresDemo;
+import ovh.fahrenheit.commandkit.example.postgresql.PostgresExecutionStore;
+import ovh.fahrenheit.commandkit.example.postgresql.ResultFormat;
+import ovh.fahrenheit.commandkit.example.user.command.CreateUserCommand;
+
+import javax.sql.DataSource;
+import java.security.SecureRandom;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(classes = PostgresDemo.class)
+@AutoConfigureMockMvc
+@Testcontainers
+class PostgresExecutionStoreIT extends ExecutionStoreContract {
+
+    @Container
+    @ServiceConnection
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
+
+    static final ResultFormat<String> TEXT = new ResultFormat<>(Write.class, "text", 1,
+            value -> value.getBytes(UTF_8), bytes -> new String(bytes, UTF_8));
+
+    @DynamicPropertySource
+    static void configureKey(DynamicPropertyRegistry properties) {
+        var key = new byte[32];
+        new SecureRandom().nextBytes(key);
+        properties.add("demo.hmac-key", () -> Base64.getEncoder().encodeToString(key));
+    }
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    DataSource source;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    DSLContext sql;
+
+    @Autowired
+    PlatformTransactionManager manager;
+
+    @Autowired
+    CommandGateway gateway;
+
+    PostgresExecutionStore store;
+
+    @BeforeEach
+    void resetData() {
+        jdbc.execute("TRUNCATE command_kit_execution, effects, demo_users");
+        store = new PostgresExecutionStore(sql, manager, TEXT);
+    }
+
+    @Override
+    CommandExecutionStore newStore(Runnable beforeReservation) {
+        var independent = new DataSourceTransactionManager(source) {
+            @Override
+            protected void prepareTransactionalConnection(Connection connection,
+                                                            TransactionDefinition definition)
+                    throws SQLException {
+                super.prepareTransactionalConnection(connection, definition);
+                beforeReservation.run();
+            }
+        };
+
+        return new PostgresExecutionStore(sql, independent, TEXT);
+    }
+
+    @Override
+    int committedEffects() {
+        return jdbc.queryForObject("SELECT count(*) FROM effects", Integer.class);
+    }
+
+    @Override
+    void writeEffect(String text) {
+        jdbc.update("INSERT INTO effects VALUES (?)", text);
+    }
+
+    @Test
+    void bootGatewayPersistsAndReplaysOneUser() {
+        // Arrange
+        var command = new CreateUserCommand("Hello");
+        var request = new CommandSubmission<>(command, "CreateUser", key,
+                CommandFingerprinter.SHA256.fingerprint(command.name()));
+
+        // Act
+        var first = gateway.execute(request);
+        var replay = gateway.execute(request);
+
+        // Assert
+        assertThat(first.replayed()).isFalse();
+        assertThat(replay).isEqualTo(first.asReplay());
+        assertThat(jdbc.queryForList("SELECT id FROM demo_users", UUID.class)).containsExactly(first.result().value());
+    }
+
+    @Test
+    void outerRollbackDiscardsBothTheUserAndReceipt() {
+        // Arrange
+        var command = new CreateUserCommand("Rollback");
+        var request = new CommandSubmission<>(command, "CreateUser", key,
+                CommandFingerprinter.SHA256.fingerprint(command.name()));
+
+        // Act
+        new TransactionTemplate(manager).executeWithoutResult(status -> {
+            gateway.execute(request);
+            status.setRollbackOnly();
+        });
+
+        // Assert
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM demo_users", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM command_kit_execution", Integer.class)).isZero();
+    }
+
+    @Test
+    void sharedHttpApiReplaysRegistrationsAndVoidCommands() throws Exception {
+        // Arrange
+        var registration = """
+                {"name":"Ada","email":"ada@example.org"}
+                """;
+        var registerKey = UUID.randomUUID();
+
+        // Act & Assert
+        var id = submit("RegisterUser", registration, registerKey)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        submit("RegisterUser", registration, registerKey)
+                .andExpect(header().string("Idempotency-Replayed", "true"))
+                .andExpect(content().json(id));
+        submit("RegisterUser", registration, UUID.randomUUID()).andExpect(status().isConflict());
+
+        // Arrange
+        var renameKey = UUID.randomUUID();
+        var rename = """
+                {"id":%s,"name":"Grace"}
+                """.formatted(id);
+
+        // Act & Assert
+        submit("RenameUser", rename, renameKey).andExpect(status().isNoContent());
+        submit("RenameUser", rename, renameKey)
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("Idempotency-Replayed", "true"));
+        mvc.perform(get("/users")).andExpect(content().json("""
+                [{"id":%s,"name":"Grace"}]
+                """.formatted(id)));
+
+        // Arrange
+        var deleteKey = UUID.randomUUID();
+        var delete = """
+                {"id":%s}
+                """.formatted(id);
+
+        // Act & Assert
+        submit("DeleteUser", delete, deleteKey).andExpect(status().isNoContent());
+        submit("DeleteUser", delete, deleteKey)
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("Idempotency-Replayed", "true"));
+        submit("DeleteUser", delete, UUID.randomUUID()).andExpect(status().isNotFound());
+        mvc.perform(get("/users")).andExpect(content().json("[]"));
+    }
+
+    @Test
+    void scopesPreserveBoundariesCaseAndGlobalIsolation() {
+        // Arrange
+        var request = submission("same");
+        var one = IdempotencyScope.of("a:b", "c");
+        var two = IdempotencyScope.of("a", "b:c");
+
+        // Act
+        var first = store.executeScoped(one, request, receipt(), () -> "one");
+        var second = store.executeScoped(two, request, receipt(), () -> "two");
+        var third = store.executeScoped(IdempotencyScope.of("A", "b:c"), request, receipt(), () -> "three");
+        var global = store.execute(request, receipt(), () -> "global");
+
+        // Assert
+        assertThat(first.result()).isEqualTo("one");
+        assertThat(second.result()).isEqualTo("two");
+        assertThat(third.result()).isEqualTo("three");
+        assertThat(global.result()).isEqualTo("global");
+        assertThat(store.executeScoped(one, request, receipt(), () -> "unexpected")).isEqualTo(first.asReplay());
+    }
+
+    @Test
+    void replaysVoidNullAndNoResultAndRejectsConflictingRetries() {
+        // Arrange
+        record Delete() implements Command<Void> {
+        }
+        record Notify() implements Command<NoResult> {
+        }
+        var formats = new PostgresExecutionStore(sql, manager, TEXT,
+                new ResultFormat<>(Delete.class, "delete", 1, ignored -> null, bytes -> null),
+                new ResultFormat<>(Notify.class, "notify", 1, ignored -> new byte[0], bytes -> NoResult.INSTANCE));
+
+        // Act & Assert
+        verifyReplayAndConflict(formats, new Delete(), null);
+        verifyReplayAndConflict(formats, new Notify(), NoResult.INSTANCE);
+        verifyReplayAndConflict(formats, new Write("nullable"), null);
+    }
+
+    @Test
+    void commitFailureReleasesTheReservationAndRollsBackBusinessWrites() {
+        // Arrange
+        var request = submission("first");
+
+        // Act & Assert
+        assertThatThrownBy(() -> store.execute(request, receipt(), () -> {
+            writeEffect("first");
+            writeEffect("first");
+
+            return "duplicate";
+        })).isInstanceOf(DataIntegrityViolationException.class).hasRootCauseInstanceOf(SQLException.class);
+        assertThat(committedEffects()).isZero();
+
+        // Act
+        var retry = store.execute(request, receipt(), () -> {
+            writeEffect("first");
+
+            return "ok";
+        });
+
+        // Assert
+        assertThat(retry.replayed()).isFalse();
+        assertThat(committedEffects()).isOne();
+    }
+
+    @Test
+    void disconnectedTransactionCanBeRetriedFromAnotherInstance() {
+        // Arrange
+        var request = submission("first");
+        var restarted = new PostgresExecutionStore(sql, new DataSourceTransactionManager(source), TEXT);
+
+        // Act & Assert
+        assertThatThrownBy(() -> new TransactionTemplate(manager).executeWithoutResult(status -> {
+            store.execute(request, receipt(), () -> {
+                writeEffect("first");
+
+                return "uncommitted";
+            });
+
+            try {
+                DataSourceUtils.getConnection(source).close();
+            } catch (SQLException failure) {
+                throw new AssertionError(failure);
+            }
+        })).isInstanceOf(TransactionSystemException.class);
+
+        // Act
+        var recovered = restarted.execute(request, receipt(), () -> {
+            writeEffect("second");
+
+            return "committed";
+        });
+
+        // Assert
+        assertThat(recovered.replayed()).isFalse();
+        assertThat(jdbc.queryForList("SELECT message FROM effects", String.class)).containsExactly("second");
+        assertThat(store.execute(request, receipt(), this::unexpected)).isEqualTo(recovered.asReplay());
+    }
+
+    @Test
+    void cleanupBoundsEachBatch() {
+        // Arrange
+        var request = submission("first");
+        store.execute(request, receipt(), () -> "one");
+        store.executeScoped(IdempotencyScope.of("another"), request, receipt(), () -> "two");
+        var cutoff = Instant.parse("2030-01-01T00:00:00Z");
+        jdbc.update("UPDATE command_kit_execution SET completed_at = '2029-01-01'");
+
+        // Act & Assert
+        assertThatThrownBy(() -> store.deleteCompletedBefore(cutoff, 0)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(store.deleteCompletedBefore(cutoff, 1)).isOne();
+        assertThat(store.deleteCompletedBefore(cutoff, 1)).isOne();
+        assertThat(store.deleteCompletedBefore(cutoff, 1)).isZero();
+    }
+
+    @Test
+    void resultEncodingFailureRollsBackWritesAndReleasesKey() {
+        // Arrange
+        var broken = new PostgresExecutionStore(sql, manager, new ResultFormat<>(Write.class, "text", 1, value -> {
+            throw new IllegalArgumentException("Invalid result");
+        }, TEXT.decode()));
+        var request = submission("first");
+
+        // Act & Assert
+        assertThatThrownBy(() -> broken.execute(request, receipt(), () -> {
+            writeEffect("first");
+
+            return "invalid";
+        })).hasMessage("Invalid result");
+        assertThat(committedEffects()).isZero();
+        assertThat(store.execute(request, receipt(), () -> "retry").replayed()).isFalse();
+    }
+
+    @Test
+    void outerRollbackAndRecursiveClaimsLeaveNoCommittedResult() {
+        // Arrange
+        var request = submission("first");
+
+        // Act
+        new TransactionTemplate(manager).executeWithoutResult(status -> {
+            store.execute(request, receipt(), () -> {
+                writeEffect("first");
+
+                return "first";
+            });
+            status.setRollbackOnly();
+        });
+
+        // Assert
+        assertThat(committedEffects()).isZero();
+
+        // Act & Assert
+        assertThatThrownBy(() -> store.execute(request, receipt(), () ->
+                store.execute(request, receipt(), () -> "nested").result()))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("in progress");
+        assertThat(store.execute(request, receipt(), () -> "ok").replayed()).isFalse();
+    }
+
+    @Test
+    void upgradePreservesOldResultsAndRejectsIncompatibleDataBeforeDispatch() {
+        // Arrange
+        var upgrade = new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        upgrade.setSchema("upgrade");
+        var migrations = Flyway.configure().dataSource(upgrade).schemas("upgrade");
+        migrations.target("1").load().migrate();
+
+        var jdbc = new JdbcTemplate(upgrade);
+        var store = new PostgresExecutionStore(DSL.using(new TransactionAwareDataSourceProxy(upgrade), SQLDialect.POSTGRES),
+                new DataSourceTransactionManager(upgrade), TEXT);
+        var request = submission("legacy");
+        jdbc.update("""
+                INSERT INTO command_kit_execution VALUES
+                ('{}', ?, '11111111-1111-1111-1111-111111111111', '2025-01-01T00:00:00.123456789Z',
+                 'write', ?, 'text', 1, decode('6f6c64','hex'), now())
+                """, key.value(), request.fingerprint().value());
+
+        // Act
+        migrations.target("2").load().migrate();
+        var replay = store.execute(request, receipt(), () -> "unexpected");
+
+        // Assert
+        assertThat(replay.replayed()).isTrue();
+        assertThat(replay.result()).isEqualTo("old");
+        assertThat(replay.receipt().acceptedAt()).isEqualTo(Instant.parse("2025-01-01T00:00:00.123456789Z"));
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM pg_indexes WHERE schemaname = 'upgrade' AND tablename = 'command_kit_execution'
+                AND indexname = 'command_kit_execution_completed_idx'
+                """, Integer.class)).isOne();
+
+        // Act & Assert
+        assertThatThrownBy(() -> jdbc.update("UPDATE command_kit_execution SET result_version = 0"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO command_kit_execution SELECT * FROM command_kit_execution"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+
+        // Arrange
+        jdbc.update("UPDATE command_kit_execution SET result_version = 2");
+
+        // Act & Assert
+        assertThatThrownBy(() -> store.execute(request, receipt(), this::unexpected))
+                .isInstanceOf(IllegalStateException.class);
+
+        // Arrange
+        jdbc.update("UPDATE command_kit_execution SET fingerprint = 'unsupported'");
+
+        // Act & Assert
+        assertThatThrownBy(() -> store.execute(request, receipt(), this::unexpected))
+                .isInstanceOf(IdempotencyConflictException.class);
+    }
+
+    @Test
+    void cleanupSkipsActiveAndLockedRowsAndAllowsReuseOnlyAfterDeletion() throws Exception {
+        // Arrange
+        var clock = Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneOffset.UTC);
+        var request = submission("first");
+        var cutoff = clock.instant();
+        var tenant = IdempotencyScope.of("tenant");
+
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            // Act & Assert
+            new TransactionTemplate(manager).executeWithoutResult(status -> {
+                store.execute(request, receipt(), () -> {
+                    assertThat(store.deleteCompletedBefore(cutoff, 1)).isZero();
+
+                    return "active";
+                });
+                jdbc.update("UPDATE command_kit_execution SET completed_at = ?", java.sql.Timestamp.from(cutoff));
+            });
+            assertThat(store.deleteCompletedBefore(cutoff, 1)).isZero();
+
+            // Arrange
+            store.executeScoped(tenant, request, receipt(), () -> "tenant");
+            jdbc.update("UPDATE command_kit_execution SET completed_at = '2029-01-01'");
+
+            // Act & Assert
+            new TransactionTemplate(manager).executeWithoutResult(status -> {
+                assertThat(store.execute(request, receipt(), this::unexpected).replayed()).isTrue();
+                var cleanup = worker.submit(() -> store.deleteCompletedBefore(cutoff, 2));
+                try {
+                    assertThat(cleanup.get(5, TimeUnit.SECONDS)).isOne();
+                } catch (Exception exception) {
+                    throw new AssertionError(exception);
+                }
+            });
+        }
+
+        // Act & Assert
+        assertThat(store.execute(request, receipt(), this::unexpected).replayed()).isTrue();
+        assertThat(store.deleteCompletedBefore(cutoff, 1)).isOne();
+        assertThat(store.execute(submission("new"), receipt(), () -> "new").replayed()).isFalse();
+    }
+
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private ResultActions submit(String type, String data, UUID retryKey) throws Exception {
+        return mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content("""
+                {"type":"%s","data":%s,"idempotencyId":"%s"}
+                """.formatted(type, data, retryKey)));
+    }
+
+    private CommandReceipt receipt() {
+        return new CommandReceipt(CommandId.random(), key, "write", Instant.now());
+    }
+
+    private String unexpected() {
+        throw new AssertionError("The handler must not run");
+    }
+
+    private <R> void verifyReplayAndConflict(PostgresExecutionStore formats, Command<R> command, R result) {
+        var retryKey = new IdempotencyKey(UUID.randomUUID());
+        var request = new CommandSubmission<>(command, "test", retryKey, CommandFingerprinter.SHA256.fingerprint("{}"));
+        var original = new CommandReceipt(CommandId.random(), retryKey, "test", Instant.now());
+        var candidate = new CommandReceipt(CommandId.random(), retryKey, "test", Instant.now());
+
+        formats.execute(request, original, () -> result);
+        var replay = formats.execute(request, candidate, () -> {
+            throw new AssertionError("Unexpected second invocation");
+        });
+
+        assertThat(replay.replayed()).isTrue();
+        assertThat(replay.receipt()).isEqualTo(original);
+        assertThat(replay.result()).isEqualTo(result);
+
+        var changedInput = new CommandSubmission<>(command, request.type(), retryKey,
+                CommandFingerprinter.SHA256.fingerprint("changed"));
+        var changedType = new CommandSubmission<>(command, "other", retryKey, request.fingerprint());
+        var otherReceipt = new CommandReceipt(CommandId.random(), retryKey, changedType.type(), Instant.now());
+
+        assertThatThrownBy(() -> formats.execute(changedInput, candidate, () -> result))
+                .isInstanceOf(IdempotencyConflictException.class);
+        assertThatThrownBy(() -> formats.execute(changedType, otherReceipt, () -> result))
+                .isInstanceOf(IdempotencyConflictException.class);
+    }
+}

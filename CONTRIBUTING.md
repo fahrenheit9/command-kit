@@ -1,7 +1,9 @@
 # Contributing
 
 Use Java 21 or newer and Maven 3.9 or newer. Run `mvn clean verify` from the repository root.
-No PostgreSQL, RabbitMQ, Docker, or external account is required for the tests.
+The default build needs no external services. The optional `postgresql` profile
+runs PostgreSQL 17 in Testcontainers and requires a Docker-compatible runtime.
+CI enables this profile on Java 21 and 25.
 
 Keep production code in command-core free of Spring, Jackson, SQL, and domain dependencies.
 Follow AGENTS.md for formatting and English comments. Include meaningful tests for behavior changes.
@@ -15,7 +17,7 @@ For documentation, run `python3 scripts/check-docs.py` and preview with
 Run both steps from the repository root to reproduce the CI coverage check.
 
 ```sh
-mvn -Pcoverage clean verify
+mvn -Pcoverage,postgresql clean verify
 python3 scripts/check-coverage.py
 ```
 
