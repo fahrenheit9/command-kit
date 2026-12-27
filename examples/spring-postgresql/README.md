@@ -45,6 +45,46 @@ Both responses contain the same user ID and `Command-Id`. The second response
 sets `Idempotency-Replayed: true` and the user list contains one Ada.
 The [other HTTP examples](../spring-demo/README.md) work unchanged.
 
+## Local observability stack
+
+The optional [Compose project](observability/compose.yaml) starts PostgreSQL 18,
+the application, Prometheus, the OpenTelemetry Collector, Tempo and Grafana.
+The `observability` Maven profile adds dependencies only to this example.
+Use Java 21+, Maven 3.9+, Docker Compose v2+, OpenSSL and Python 3.
+
+From the repository root, build the demo and generate a local, ignored `.env`
+once for a fresh stack. The application listens on loopback port 18089.
+Grafana allows anonymous viewing on loopback port 3000. Use synthetic data only.
+
+```sh
+mvn -Pobservability -pl examples/spring-postgresql -am clean package
+cd examples/spring-postgresql/observability
+(umask 077; printf 'POSTGRES_PASSWORD=%s\nDEMO_HMAC_KEY=%s\n' \
+  "$(openssl rand -hex 24)" "$(openssl rand -base64 32)" > .env)
+docker compose up -d
+python3 verify.py
+```
+
+[verify.py](observability/verify.py) waits for startup and checks the live panel
+queries, trace contents, HTTP responses and stored user count. Leave the app
+idle during the check. It sends `CreateUser` with a fresh key (200), repeats
+the request (200), changes the name under the same key (409) and submits a
+blank name with another key (400). Run it again to add another set of requests.
+
+Open the [Grafana dashboard](http://127.0.0.1:3000/d/command-kit/). Expect four
+additional submissions, two executions, one replay, one conflict and one
+validation failure. The graphs show counts and mean latency by outcome.
+Select the printed replay trace ID in the table. The submission span has no
+execution or validation child. See the [walkthrough and sample curl requests](../../docs/guide/postgresql-observability.md#repeat-the-requests-by-hand).
+
+The database is temporary. Stopping PostgreSQL clears its contents.
+From the Compose directory, remove the stack and generated settings.
+
+```sh
+docker compose down -v
+rm .env
+```
+
 ## Generate the classes
 
 From the repository root, run the following command with Java 21 or newer.

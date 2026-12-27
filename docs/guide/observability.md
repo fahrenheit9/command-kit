@@ -5,6 +5,8 @@ validation checks through a shared Micrometer `ObservationRegistry`. The host
 chooses the meter registry, tracing bridge, sampling and exporters. Both
 observation and logging are off by default. The core library remains JDK-only.
 
+[Run the PostgreSQL demo with Grafana, Prometheus, Tempo and the OpenTelemetry Collector](./postgresql-observability).
+
 ## Spring Boot
 
 In a Boot 4.2 application with the [Command Kit starter](./boot), use the

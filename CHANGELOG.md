@@ -2,6 +2,8 @@
 
 ## Unreleased — 0.5.0
 
+- Run the PostgreSQL demo with an optional Compose stack, a provisioned Grafana
+  dashboard and a live check for execution, replay, conflict and validation failure.
 - Add opt-in Micrometer observations for gateway submissions, executions and
   Spring validation. The logging interceptor now emits a single structured
   outcome per execution. Update parsers that relied on the previous messages.
