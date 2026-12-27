@@ -240,6 +240,9 @@ Micrometer observation registry for metrics and traces. Enable structured
 execution logs separately with `commandkit.logging.enabled=true`. A replay adds
 a submission without repeating the execution. See [metrics, traces and logs](docs/guide/observability.md).
 
+[Run the PostgreSQL observability demo](examples/spring-postgresql/README.md#local-observability-stack)
+with Grafana, Prometheus, Tempo and the OpenTelemetry Collector.
+
 ## HTTP contract
 
 From 0.4.0, add [command-spring-web](command-spring-web/README.md) at the same

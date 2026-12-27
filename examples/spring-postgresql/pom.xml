@@ -148,6 +148,27 @@
 
     <profiles>
         <profile>
+            <id>observability</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-actuator</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-opentelemetry</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>io.micrometer</groupId>
+                    <artifactId>micrometer-registry-prometheus</artifactId>
+                </dependency>
+            </dependencies>
+            <build>
+                <finalName>observability-demo</finalName>
+            </build>
+        </profile>
+
+        <profile>
             <id>postgresql</id>
             <build>
                 <plugins>

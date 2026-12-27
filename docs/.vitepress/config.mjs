@@ -61,7 +61,8 @@ export default defineConfig({
       ] },
       { text: 'Testing and examples', items: [
         { text: 'Testing commands', link: '/guide/testing' },
-        { text: 'Run the examples', link: '/guide/examples' }
+        { text: 'Run the examples', link: '/guide/examples' },
+        { text: 'PostgreSQL observability', link: '/guide/postgresql-observability' }
       ] },
       { text: 'Reference', items: [
         { text: 'Sequence diagrams', link: '/guide/sequences' },

@@ -47,3 +47,5 @@ Flyway applies the migrations at startup. Maven generates jOOQ classes from the 
 ```bash
 mvn -Ppostgresql -pl examples/spring-postgresql -am verify
 ```
+
+To inspect execution counts and traces, [start the optional Grafana stack](./postgresql-observability).
