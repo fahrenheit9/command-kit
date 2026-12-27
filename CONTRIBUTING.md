@@ -66,3 +66,25 @@ Maven plugins and leaves major updates separate.
 Review upstream changes and the proposed diff, then wait for Java 21 and 25
 CI checks to pass before merging manually. For changes to publishing plugins,
 follow the rehearsal instructions in [RELEASING.md](RELEASING.md).
+
+## Maven build
+
+The root POM owns Java 21 compilation, parameter names, UTF-8 encoding and Maven
+plugin versions. Only the Spring integrations and Spring examples import
+`spring-boot-dependencies`. Only executable Spring examples activate the Boot
+plugin. Keep JUnit and AssertJ test-scoped in the framework-free modules.
+
+When updating `spring-boot.version`, compare the jOOQ runtime version managed by
+the BOM with `jooq.version` in the PostgreSQL example. The latter controls both
+the code generator and its metadata extension. Imported BOM properties are
+unavailable to plugin configuration.
+
+Run these checks from the repository root before and after build changes.
+Compare the active plugins and dependencies in the effective POMs. The runtime
+tree for `command-core` should contain only the module itself.
+
+```sh
+mvn -Pcoverage,postgresql help:effective-pom -Doutput=target/effective-pom.xml
+mvn -pl command-core -am dependency:tree -Dscope=runtime
+python3 scripts/test_release.py
+```

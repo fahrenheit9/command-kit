@@ -41,6 +41,32 @@ class DocumentationTest(DocumentationAssertions, unittest.TestCase):
         self.check_examples(root, stable, snapshot)
 
 
+class PublicationModelTest(unittest.TestCase):
+
+    root = Path(__file__).resolve().parents[1]
+
+    def test_core_has_no_inherited_framework_or_production_dependencies(self):
+        parent = ET.parse(self.root / "pom.xml")
+        self.assertIsNone(parent.find("{*}parent"))
+
+        for module in (".", "command-core"):
+            with self.subTest(module=module):
+                pom = ET.parse(self.root / module / "pom.xml")
+                for dependency in pom.findall("{*}dependencies/{*}dependency"):
+                    self.assertEqual(dependency.findtext("{*}scope"), "test",
+                                     dependency.findtext("{*}artifactId"))
+                for managed in pom.findall("{*}dependencyManagement/{*}dependencies/{*}dependency"):
+                    self.assertNotEqual(managed.findtext("{*}groupId"), "org.springframework.boot")
+
+    def test_examples_are_excluded_from_snapshot_and_release_deployment(self):
+        for module in ET.parse(self.root / "pom.xml").findall("{*}modules/{*}module"):
+            if module.text.startswith("examples/"):
+                with self.subTest(module=module.text):
+                    pom = ET.parse(self.root / module.text / "pom.xml")
+                    for flag in ("maven.deploy.skip", "central.publishing.skip"):
+                        self.assertEqual(pom.findtext("{*}properties/{*}" + flag), "true", flag)
+
+
 class ReleaseTest(unittest.TestCase):
 
     def setUp(self):

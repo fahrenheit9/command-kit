@@ -2,6 +2,11 @@
 
 ## Unreleased — 0.4.0
 
+- Remove Spring Boot parent inheritance from the Maven build. Only Spring integrations
+  and Spring examples import the Boot BOM. Library dependencies and Java APIs are
+  unchanged. Builds inheriting `command-kit-parent` directly must now configure
+  any Boot defaults they rely on.
+
 ## 0.3.0
 
 - Add [command-test](command-test/README.md) with a recording bus and a scoped in-memory execution store for tests. Existing APIs are unchanged.
