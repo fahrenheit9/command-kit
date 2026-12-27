@@ -2,6 +2,11 @@
 
 ## Unreleased — 0.5.0
 
+- Observe gateway attempts, replays and failures with `CommandObserver`. Customize
+  failure categories with `CommandFailureClassifier`. Command fields stay private
+  unless explicitly selected by a host `CommandAuditExtractor`. Existing gateways keep their
+  behavior without observers. No storage migration is required.
+
 ## 0.4.0
 
 - Fail at startup when a detectable lazy handler would be missing from the frozen Spring registry.

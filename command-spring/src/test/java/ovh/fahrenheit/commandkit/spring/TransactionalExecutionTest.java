@@ -24,15 +24,22 @@ import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecution;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
+import ovh.fahrenheit.commandkit.core.CommandFailureClassifier;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.core.CommandId;
+import ovh.fahrenheit.commandkit.core.CommandObservation;
+import ovh.fahrenheit.commandkit.core.CommandObservation.Stage;
 import ovh.fahrenheit.commandkit.core.CommandReceipt;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.IdempotencyConflictException;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -121,6 +128,73 @@ class TransactionalExecutionTest extends ExecutionStoreContract {
         assertThat(retry.result()).isEqualTo("first");
         assertThat(committedEffects()).isOne();
         assertThat(receipts()).isOne();
+    }
+
+    @Test
+    void retriesReportDistinctAttemptsAndOnlyOneDispatch() {
+        // Arrange
+        var events = new ArrayList<CommandObservation>();
+        var calls = new AtomicInteger();
+        var gateway = gateway(bus).withObservers(List.of(events::add), CommandFailureClassifier.DEFAULT,
+                command -> Map.of("selection", Integer.toString(calls.incrementAndGet())));
+
+        // Act
+        var first = gateway.execute(submission("first"));
+        gateway.execute(submission("first"));
+
+        // Assert
+        assertThat(events).extracting(CommandObservation::stage).containsExactly(
+                Stage.SUBMITTED, Stage.DISPATCHING, Stage.RETURNED, Stage.SUBMITTED, Stage.REPLAYED);
+        assertThat(events.getLast().executionId()).isEqualTo(first.receipt().commandId());
+        assertThat(events.get(2).auditAttributes()).containsEntry("selection", "1");
+        assertThat(events.getLast().auditAttributes()).containsEntry("selection", "2");
+        assertThat(events.getLast().attemptId()).isEqualTo(events.get(3).attemptId())
+                .isNotEqualTo(first.receipt().commandId());
+
+        // Arrange
+        events.clear();
+
+        // Act & Assert
+        assertThatThrownBy(() -> gateway.execute(submission("changed")))
+                .isInstanceOf(IdempotencyConflictException.class);
+        assertThat(events).extracting(CommandObservation::stage).containsExactly(Stage.SUBMITTED, Stage.FAILED);
+        assertThat(events.getLast().failure()).isEqualTo(CommandObservation.Failure.CONFLICT);
+        assertThat(committedEffects()).isOne();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void hostConfirmsEffectsOnlyAfterOuterCommit(boolean rollback) {
+        // Arrange
+        var returned = new ArrayList<CommandId>();
+        var committed = new ArrayList<CommandId>();
+        var gateway = gateway(bus).withObservers(event -> {
+            if (event.stage() == Stage.RETURNED) {
+                returned.add(event.executionId());
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        committed.add(event.executionId());
+                    }
+                });
+            }
+        });
+
+        // Act
+        new TransactionTemplate(manager).executeWithoutResult(status -> {
+            var result = gateway.execute(submission("first"));
+            if (rollback) {
+                status.setRollbackOnly();
+            }
+
+            // Assert
+            assertThat(returned).containsExactly(result.receipt().commandId());
+            assertThat(committed).isEmpty();
+        });
+
+        // Assert
+        assertThat(committed).hasSize(rollback ? 0 : 1);
+        assertThat(committedEffects()).isEqualTo(committed.size());
     }
 
     @Test

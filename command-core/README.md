@@ -20,6 +20,12 @@ during UTF-8 encoding. The Spring adapter fingerprints the submitted JSON data a
 The library deliberately contains no message model, outbox schema, JDBC code, or application migrations.
 The host application owns persistence and the atomic persistence of `R`.
 
+Use `gateway.withObservers(observer)` to create a gateway with synchronous attempt
+notifications. Use `gateway.withObservers(List.of(observer), classifier)` to classify
+domain failures. Only the overload with an explicit `CommandAuditExtractor`
+shares selected command fields with observers. See [gateway lifecycle and audit](../docs/guide/audit.md) for
+event order, failure isolation and host transaction responsibilities.
+
 Build and test from the repository root:
 
 ```sh

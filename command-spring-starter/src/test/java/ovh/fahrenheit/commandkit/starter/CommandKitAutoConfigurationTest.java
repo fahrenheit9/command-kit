@@ -14,9 +14,14 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Lazy;
 import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandAuditExtractor;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
+import ovh.fahrenheit.commandkit.core.CommandFailureClassifier;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.core.CommandObservation;
+import ovh.fahrenheit.commandkit.core.CommandObserver;
+import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
 import ovh.fahrenheit.commandkit.core.IdempotencyScope;
 import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
@@ -28,9 +33,11 @@ import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
 import ovh.fahrenheit.commandkit.spring.CommandLoggingInterceptor;
 import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 
+import java.util.ArrayList;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 class CommandKitAutoConfigurationTest {
@@ -46,6 +53,34 @@ class CommandKitAutoConfigurationTest {
 
     private final WebApplicationContextRunner web = mvc
             .withBean(CommandTypeRegistry.class, () -> new CommandTypeRegistry(Map.of()));
+
+    @Test
+    void gatewayUsesHostObserverAndBusinessFailureClassifier() {
+        // Arrange
+        var events = new ArrayList<CommandObservation>();
+        var rejection = new IllegalArgumentException("Business rule");
+        var bus = CommandBus.builder().register(Greet.class, command -> {
+            throw rejection;
+        }).build();
+        var runner = local.withBean(CommandBus.class, () -> bus)
+                .withBean(CommandObserver.class, () -> events::add)
+                .withBean(CommandAuditExtractor.class, () -> command -> Map.of("operation", "greet"))
+                .withBean(CommandFailureClassifier.class, () -> (cause, fallback) ->
+                        cause == rejection ? CommandObservation.Failure.BUSINESS : fallback);
+
+        runner.run(context -> {
+            // Arrange
+            var gateway = context.getBean(CommandGateway.class);
+            var request = new CommandSubmission<>(new Greet(), "greet");
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(request)).isSameAs(rejection);
+            assertThat(events).hasSize(3);
+            assertThat(events.getFirst().auditAttributes()).isEmpty();
+            assertThat(events.getLast().auditAttributes()).containsEntry("operation", "greet");
+            assertThat(events.getLast().failure()).isEqualTo(CommandObservation.Failure.BUSINESS);
+        });
+    }
 
     @Test
     void globalLazyInitializationRejectsUndiscoveredHandlers() {

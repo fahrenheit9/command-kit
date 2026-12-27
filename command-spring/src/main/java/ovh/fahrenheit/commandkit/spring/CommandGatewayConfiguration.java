@@ -5,11 +5,14 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
+import ovh.fahrenheit.commandkit.core.CommandAuditExtractor;
 import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
+import ovh.fahrenheit.commandkit.core.CommandFailureClassifier;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
+import ovh.fahrenheit.commandkit.core.CommandObserver;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
 import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
 
@@ -26,6 +29,9 @@ public final class CommandGatewayConfiguration {
                                   ObjectProvider<CommandMetadataProvider> metadata,
                                   ObjectProvider<CommandAuthorizer> authorizers,
                                   ObjectProvider<CommandHandlerScanner> scanners,
+                                  ObjectProvider<CommandAuditExtractor> extractors,
+                                  ObjectProvider<CommandObserver> observers,
+                                  ObjectProvider<CommandFailureClassifier> classifiers,
                                   ConfigurableListableBeanFactory beans, Environment environment) {
         var store = stores.getIfAvailable();
         var policy = environment.getProperty("commandkit.idempotency.policy");
@@ -45,7 +51,9 @@ public final class CommandGatewayConfiguration {
         };
 
         var gateway = new CommandGateway(commands, access, store, Clock.systemUTC(), configured, resolver,
-                metadata.getIfAvailable());
+                metadata.getIfAvailable()).withObservers(observers.orderedStream().toList(),
+                classifiers.getIfAvailable(() -> CommandFailureClassifier.DEFAULT),
+                extractors.getIfAvailable(() -> CommandAuditExtractor.NONE));
 
         if (configured != IdempotencyPolicy.DISABLED && resolver == null
                 && CommandHandlerScanner.securityAvailable(beans.getBeanClassLoader())) {

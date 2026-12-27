@@ -223,6 +223,16 @@ It runs once per root command, including replay attempts.
 See [context and trusted metadata](command-core/README.md#command-context)
 for host integration, replay semantics and thread boundaries.
 
+## Gateway audit (0.5.0+)
+
+Register a `CommandObserver` bean with Spring Boot or use
+`new CommandGateway(bus).withObservers(observer)` in plain Java.
+Command fields stay private by default. A host `CommandAuditExtractor` can
+[allow specific fields](docs/guide/audit.md#allow-specific-command-fields) after authorization.
+Each submission has a fresh attempt ID, including retries served from storage.
+A returned result can still roll back. Record committed effects in the host transaction.
+See [gateway events, failure categories and audit examples](docs/guide/audit.md).
+
 ## HTTP contract
 
 From 0.4.0, add [command-spring-web](command-spring-web/README.md) at the same
