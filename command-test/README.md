@@ -1,8 +1,8 @@
 # Command Kit test utilities
 
 Add this dependency to the module under test. Set `command-kit.version` to the
-same development version as your other Command Kit modules. The first release
-with these helpers is planned for 0.3.0.
+same version as your other Command Kit modules. These helpers target 0.3.0
+and later. For development builds, see [snapshot setup](../README.md#development-snapshots).
 
 ```xml
 <dependency>
