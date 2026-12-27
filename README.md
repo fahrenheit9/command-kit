@@ -61,7 +61,7 @@ starter metadata and may be unavailable after a snapshot expires.
 <dependency>
     <groupId>ovh.fahrenheit.commandkit</groupId>
     <artifactId>command-spring-starter</artifactId>
-    <version>0.3.0-SNAPSHOT</version>
+    <version>0.4.0-SNAPSHOT</version>
 </dependency>
 ```
 
