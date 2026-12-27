@@ -1,0 +1,56 @@
+# Spring MVC transport
+
+Use this module to expose selected commands over HTTP. It includes
+`command-spring`, Spring MVC and Jackson 3 Databind as transitive dependencies.
+The web module has no Spring Boot runtime dependency. The application supplies
+the servlet runtime.
+
+## Migration from 0.3.x
+
+Starting with 0.4.0, add this dependency to each application or library that
+references the HTTP API. Set `command-kit.version` to the same version as the
+other Command Kit artifacts. See [development builds](../README.md#development-snapshots)
+for snapshot instructions.
+
+```xml
+<dependency>
+    <groupId>ovh.fahrenheit.commandkit</groupId>
+    <artifactId>command-spring-web</artifactId>
+    <version>${command-kit.version}</version>
+</dependency>
+```
+
+Local applications can keep `command-spring` or `command-spring-starter` alone.
+Adding MVC or Jackson to a local application no longer supplies the Command Kit
+HTTP classes. Without this module, setting `commandkit.web.enabled=true` alone
+leaves the route absent.
+
+The Java packages of `@EnableCommandKitWeb`, `CommandTypeRegistry`,
+`CommandEnvelope`, `CommandDecoder` and `CommandController` are unchanged.
+Existing imports work on the classpath. The JARs share packages, so keep them
+on the classpath when combining them. The request format, response headers,
+authorization checks and replay rules are unchanged.
+
+## Choose one configuration path
+
+- **Spring Boot** — Keep `command-spring-starter` and
+  `org.springframework.boot:spring-boot-starter-webmvc`. Set
+  `commandkit.web.enabled=true` and supply a
+  [registry bean](../command-spring-starter/README.md#expose-the-http-endpoint).
+  The starter configures the bus and gateway. In a servlet application it
+  also registers this module’s controller and decoder when HTTP is enabled.
+- **Explicit Spring MVC** — Use `@EnableCommandKitWeb` and provide a Jackson 3
+  `tools.jackson.databind.ObjectMapper` and a `CommandTypeRegistry`.
+  The annotation enables local handler discovery and the gateway.
+  See the [complete configuration](../command-spring/README.md#spring-mvc).
+
+Only allowlisted names can be submitted. See the [HTTP contract](../README.md#http-contract)
+and the [MVC demo](../examples/spring-demo/README.md) for request examples.
+Keep component scanning within your application so the controller is registered
+through your chosen configuration.
+
+## Verify the integration
+
+Run `mvn -pl command-spring-web,command-spring-starter -am test` from the root.
+The web module tests explicit MVC configuration without the Command Kit starter.
+The starter tests exercise opt-in HTTP, custom beans and disabled configurations.

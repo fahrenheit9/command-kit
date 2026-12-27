@@ -302,7 +302,7 @@ java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
             <h2>Choose how to dispatch.</h2>
             <div class="cards">
                 <article><h3>Plain Java</h3><p>Use <code>command-core</code> and register handlers with <code>CommandBus.builder()</code>. Only the JDK is required.</p></article>
-                <article><h3>Spring</h3><p>Use <code>command-spring</code> with <code>@EnableCommandKit</code> for local dispatch. Enable the HTTP endpoint with <code>@EnableCommandKitWeb</code>.</p></article>
+                <article><h3>Spring</h3><p>Use <code>command-spring</code> with <code>@EnableCommandKit</code> for local dispatch. For HTTP, add <a href="#http">command-spring-web</a> and use <code>@EnableCommandKitWeb</code>.</p></article>
                 <article><h3>Spring Boot</h3><p>Use <code>command-spring-starter</code> and inject <code>CommandBus</code>. HTTP endpoints are off by default.</p></article>
             </div>
             <h3 id="snapshots">Use a development snapshot</h3>
@@ -432,7 +432,8 @@ String greeting = CommandContext.withMetadata(metadata,
         <section id="http">
             <p class="eyebrow">06 / HTTP API</p>
             <h2>Expose selected commands over HTTP.</h2>
-            <p>For Boot, add <code>org.springframework.boot:spring-boot-starter-webmvc</code> and enable the route in <code>application.properties</code>.</p>
+            <p>Starting with 0.4.0, add <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-spring-web">ovh.fahrenheit.commandkit:command-spring-web</a> at the same version as your other Command Kit libraries. It supplies Spring MVC, Jackson 3 and the HTTP classes. When upgrading from 0.3.x, keep your Java imports, allowlist and client requests. Local dispatch needs no changes.</p>
+            <p>For Boot, keep <code>command-spring-starter</code>, add <code>org.springframework.boot:spring-boot-starter-webmvc</code> and enable the route in <code>application.properties</code>.</p>
 <pre><code>commandkit.web.enabled=true
 commandkit.web.path=/api/commands</code></pre>
             <p>For explicit Spring MVC, use <code>@EnableCommandKitWeb</code> instead of <code>@EnableCommandKit</code> and provide a Jackson 3 <code>tools.jackson.databind.ObjectMapper</code> bean. In either setup, publish only the names clients may invoke.</p>
@@ -601,7 +602,7 @@ if (!retry.equals(first.asReplay())) {
         <section id="releases">
             <p class="eyebrow">11 / Resources</p>
             <h2>Examples and releases.</h2>
-            <p>CI verifies the four examples on Java 21 and 25. Maven Central publishes the parent POM and four libraries. The examples, migrations and generated jOOQ classes stay in the example projects. See <a href="https://github.com/fahrenheit9/command-kit/releases">GitHub Releases</a> for available versions and release notes.</p>
+            <p>CI verifies the four examples on Java 21 and 25. The 0.4.0 release build includes the parent POM and five libraries. The examples, migrations and generated jOOQ classes stay in the example projects. See <a href="https://github.com/fahrenheit9/command-kit/releases">GitHub Releases</a> for available versions and release notes.</p>
             <p>The <a href="https://github.com/fahrenheit9/command-kit/tree/main/docs/adr">architecture decision records</a> explain the project scope and the choices behind the public API.</p>
             <p>Maintainers can follow the <a href="https://github.com/fahrenheit9/command-kit/blob/main/RELEASING.md">release guide</a> to publish a new version or backport a fix.</p>
             <p>Native images are outside the verified JVM matrix. Test reflection, proxies and JSON binding in your own native executable. See the <a href="https://github.com/fahrenheit9/command-kit/blob/main/CONTRIBUTING.md">contribution guide</a> for development conventions.</p>

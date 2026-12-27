@@ -2,6 +2,14 @@
 
 ## Unreleased — 0.4.0
 
+- **HTTP dependency change** — Add [command-spring-web](command-spring-web/README.md)
+  for MVC and Jackson decoding. The Boot starter configures HTTP when the web
+  module is present and the endpoint is enabled. Java imports and the HTTP
+  contract remain unchanged. Local Spring and Boot users need no changes.
+- Remove Spring Boot parent inheritance from the Maven build. Only Spring integrations
+  and Spring examples import the Boot BOM. Builds inheriting `command-kit-parent` directly must now configure
+  any Boot defaults they rely on.
+
 ## 0.3.0
 
 - Add [command-test](command-test/README.md) with a recording bus and a scoped in-memory execution store for tests. Existing APIs are unchanged.

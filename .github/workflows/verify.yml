@@ -53,6 +53,11 @@ jobs:
       - name: Run standalone and non-web examples
         run: |
           java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo | grep -Fx 'Hello, Ada!'
+          jar tf examples/spring-bus/target/spring-bus-*.jar > "$RUNNER_TEMP/local-bus.txt"
+          if grep -E '^BOOT-INF/lib/(command-spring-web-|spring-web|jackson-)' "$RUNNER_TEMP/local-bus.txt"; then
+            echo "Unexpected HTTP dependency in the local bus example"
+            exit 1
+          fi
           java -jar examples/spring-bus/target/spring-bus-*.jar | grep -Fx 'Hello, Ada!'
       - name: Check the packaged MVC endpoint and replay
         run: |

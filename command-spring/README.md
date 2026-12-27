@@ -1,7 +1,8 @@
 # Explicit Spring integration
 
 Use `ovh.fahrenheit.commandkit:command-spring` for Spring Framework applications
-or explicit configuration. Spring MVC and Jackson are optional. The
+or explicit configuration. Local dispatch requires neither Spring MVC nor Jackson.
+For HTTP, add [command-spring-web](../command-spring-web/README.md). The
 [Boot starter](../command-spring-starter/README.md) configures the same bus automatically.
 
 ## Local dispatch
@@ -173,7 +174,8 @@ and [validator](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/
 
 ## Spring MVC
 
-Add Spring MVC, Jackson 3 Databind, a `tools.jackson.databind.ObjectMapper` bean and a registry.
+Add [command-spring-web](../command-spring-web/README.md) for Spring MVC and Jackson 3
+Databind. Register a `tools.jackson.databind.ObjectMapper` bean and a registry.
 `@EnableCommandKitWeb` also enables the bus and gateway.
 
 ```java
@@ -321,7 +323,9 @@ With `@EnableCommandKitWeb`, the shared gateway picks up an optional
 ## Tests and migration
 
 [EnableCommandKitTest](src/test/java/ovh/fahrenheit/commandkit/spring/EnableCommandKitTest.java)
-shows how to test the annotations with isolated contexts.
+checks local dispatch without web dependencies.
+[EnableCommandKitWebTest](../command-spring-web/src/test/java/ovh/fahrenheit/commandkit/spring/EnableCommandKitWebTest.java)
+checks explicit web configuration with and without storage.
 [CommandPipelineDiscoveryTest](src/test/java/ovh/fahrenheit/commandkit/spring/CommandPipelineDiscoveryTest.java)
 checks execution order. Run `mvn -pl command-spring -am test` from the root.
 
@@ -333,7 +337,7 @@ checks execution order. Run `mvn -pl command-spring -am test` from the root.
 - Replace `@EnableCommandKitWeb(Mode...)` with `@EnableCommandKitWeb`. With the starter,
   replace `commandkit.web.mode` and the per-mode paths with `commandkit.web.enabled=true`
   and `commandkit.web.path`. Set `commandkit.idempotency.policy=required` if the old
-  endpoint required a key. Declare MVC and Jackson explicitly if needed.
+  endpoint required a key. Add `command-spring-web` for HTTP.
 - Change clients from `PUT /command` to `POST /api/commands`. Read the business
   result on 200 and expect an empty body on 204. Read `Command-Id` and
   `Idempotency-Replayed` from headers instead of parsing a 202 receipt.

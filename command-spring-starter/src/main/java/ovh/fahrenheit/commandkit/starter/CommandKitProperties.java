@@ -18,7 +18,7 @@ record CommandKitProperties(@DefaultValue("true") boolean enabled,
     }
 
     /**
-     * @param enabled expose the Spring MVC command endpoint
+     * @param enabled expose the Spring MVC command endpoint when command-spring-web is installed
      * @param path POST endpoint for synchronous command execution
      */
     record Web(@DefaultValue("false") boolean enabled,

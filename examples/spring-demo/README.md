@@ -1,6 +1,9 @@
 # Spring MVC demo
 
-The Boot starter reads `commandkit.web.enabled=true` from [application.properties](src/main/resources/application.properties). It creates the bus, decoder, gateway and command controller.
+The Boot starter creates the local bus and gateway. It also registers the
+[web module](../../command-spring-web/README.md) decoder and controller when
+`commandkit.web.enabled=true` in
+[application.properties](src/main/resources/application.properties).
 
 Run the [quick start](../../README.md#try-it-locally) from the repository root.
 The demo accepts four commands at `POST /api/commands`. Creation and registration return
