@@ -33,3 +33,15 @@ class Commands {
 - Register eager singleton beans. Each public instance method marked `@CommandHandler` accepts one concrete command and returns its declared result. A `Command<Void>` handler can return `void`.
 - Expose handler methods on the interface for JDK proxies. Keep methods overridable for class proxies. Declare `@CommandHandler` and any `@CommandAuthorize` directly on the concrete service method. Annotations on interfaces or inherited methods fail startup. The bus calls the final Spring proxy so transactional advice applies.
 - Call `bus.dispatch(new Greet("Ada"))` after singleton initialization. Invalid signatures and duplicate handlers fail startup. A missing handler throws `CommandHandlerNotFoundException` at dispatch.
+
+## Handler initialization
+
+The scanner freezes the handler registry at startup. Since 0.4.0, startup fails if a
+lazy bean still waiting for initialization declares a detectable `@CommandHandler`.
+This also applies when other handlers have already registered.
+
+Remove `@Lazy` from the service or its `@Bean` method. With global lazy initialization,
+use `@Lazy(false)` on each handler service or factory method. Declare the concrete
+service as the factory return type so Spring can inspect it without creating the bean.
+If a factory hides the implementation behind an interface, discovery can only reject
+a late handler when the bean is created. The registry stays frozen.

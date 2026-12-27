@@ -18,7 +18,7 @@ class DocumentationAssertions:
     def check_examples(self, root, stable, snapshot):
         source = (root / "README.md").read_text()
         self.assertEqual(re.findall(r"<version>(.*?)</version>", source), [stable, snapshot])
-        self.assertIn(f"/command-core/{stable}", source)
+        self.assertIn(f"/command-spring-starter/{stable}", source)
         self.assertIn(f"/command-kit/tree/v{stable}", source)
 
 

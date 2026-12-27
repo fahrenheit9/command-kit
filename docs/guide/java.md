@@ -1,6 +1,6 @@
 # Plain Java
 
-Use the `Greet` record from the [quick start](./quickstart). In a main method, register one handler per concrete command class and build an immutable bus.
+Use the `Greet` record from the [quick start](./quickstart#plain-java). In a main method, register one handler per concrete command class and build an immutable bus.
 
 ```java
 record Print(String message) implements Command<Void> {

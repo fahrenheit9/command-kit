@@ -44,6 +44,9 @@ for destination in bookmarks.values():
 stable, snapshot = re.findall(r"<version>(.*?)</version>", (repo / "README.md").read_text())
 quickstart = documents[root / "guide/quickstart.html"]
 installation = documents[root / "guide/installation.html"]
+if "class LocalBusDemo" not in "".join(quickstart.text):
+    errors.append("Quick start is missing the Spring Boot demo source")
+
 for suffix in (f"/command-core/{stable}", f"/command-spring-starter/{stable}", f"/command-kit/tree/v{stable}"):
     if not any(link.endswith(suffix) for link in quickstart.links):
         errors.append(f"Missing release link ending in {suffix}")

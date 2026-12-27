@@ -1,19 +1,19 @@
 # Choose your integration
 
+**Spring Boot** — Use `command-spring-starter` and inject `CommandBus`. HTTP endpoints are off by default.
+
 **Plain Java** — Use `command-core` and register handlers with `CommandBus.builder()`. Only the JDK is required.
 
 **Spring** — Use `command-spring` with `@EnableCommandKit` for local dispatch. For HTTP, add [command-spring-web](./http) and use `@EnableCommandKitWeb`.
 
-**Spring Boot** — Use `command-spring-starter` and inject `CommandBus`. HTTP endpoints are off by default.
-
 ## Stable release
 
-In a Java 21+ Maven project, add [command-core](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/__STABLE__) to the dependencies in `pom.xml`. Maven downloads the library from Central using its default configuration.
+In a Spring Boot 4.2 project with Java 21+, add [command-spring-starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/__STABLE__) to the dependencies in `pom.xml`. Maven downloads the library from Central using its default configuration.
 
 ```xml
 <dependency>
     <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-core</artifactId>
+    <artifactId>command-spring-starter</artifactId>
     <version>__STABLE__</version>
 </dependency>
 ```

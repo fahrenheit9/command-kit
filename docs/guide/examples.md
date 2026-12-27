@@ -6,8 +6,8 @@ With Java 21+ and Maven 3.9+, build the repository and run the two local example
 git clone https://github.com/fahrenheit9/command-kit.git
 cd command-kit
 mvn clean verify
-java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo
 java -jar examples/spring-bus/target/spring-bus-*.jar
+java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo
 ```
 
 Both examples print `Hello, Ada!` and exit. On Windows use a semicolon between classpath entries. For the HTTP example, start the server and send a command from a second terminal.
