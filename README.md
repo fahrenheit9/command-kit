@@ -111,7 +111,7 @@ Run from the root with Java 21+ and Maven 3.9+. The first two programs print
 mvn clean verify
 java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo
 java -jar examples/spring-bus/target/spring-bus-*.jar
-java -jar examples/spring-demo/target/spring-demo-*.jar
+java -jar examples/spring-demo/target/spring-demo-*-exec.jar
 ```
 
 See [plain Java](examples/plain-java), [Spring Boot without Web](examples/spring-bus)
@@ -266,6 +266,11 @@ Omit the field for an unkeyed call. A null, blank or malformed key returns 400.
 Use `required` when callers must provide a retry key.
 
 ## Idempotency boundary
+
+The [PostgreSQL example](examples/spring-postgresql/README.md) implements
+`ScopedCommandExecutionStore` using Spring Boot, Flyway and generated jOOQ classes.
+Adapt its schema and codecs to your application. The published libraries
+do not include the example, migrations or jOOQ.
 
 Keep the domain ID, server-generated `CommandId` and client-supplied `IdempotencyKey`
 separate. The host compares the type and versioned input fingerprint and commits the
