@@ -200,6 +200,6 @@ Derive identity from authenticated server state. Treat correlation IDs, payload 
 
 ## Log command outcomes safely {#safe-logging}
 
-Enable `commandkit.logging.enabled=true` in Boot to log the command class and execution outcome. The interceptor reports the exception class on failure. Replays skip the interceptor.
+Enable `commandkit.logging.enabled=true` in Boot to log the command class and execution outcome. The [structured log](./observability#structured-execution-logs) includes duration, correlation ID and the exception class on failure. Replays skip the interceptor.
 
 For structured logs, select fields such as the server command ID, correlation ID and replay flag. Serializers can read record fields directly, bypassing `toString()` redaction. Keep request bodies, commands, results, raw retry keys and fingerprints out of logs. Jackson’s `WRITE_ONLY` still allows a record’s generated string to include a password.

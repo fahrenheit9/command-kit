@@ -101,7 +101,7 @@ refer to the original execution without exposing the retry key.
 
 ## Classify failures
 
-FAILED carries a category. The caller receives the original runtime exception with
+FAILED carries a category. Spring gateways also classify Jakarta constraint violations as VALIDATION. A JVM error during routing signals INFRASTRUCTURE to observers and propagates to the caller. The caller receives the original runtime exception with
 its cause intact. HTTP response mapping stays in the transport adapter.
 
 | Failure | Default category |

@@ -7,6 +7,7 @@ Add `command-spring-starter` and register a [service with a handler](./spring). 
 | Property | Default | Effect |
 | --- | --- | --- |
 | `commandkit.enabled` | true | Enable auto-configuration. |
+| `commandkit.observation.enabled` | false | Enable [Micrometer observations](./observability) with the host registry. |
 | `commandkit.logging.enabled` | false | Log command type and outcome at DEBUG and failures at WARN. |
 | `commandkit.web.enabled` | false | Expose the servlet MVC endpoint. |
 | `commandkit.web.path` | /api/commands | Choose a POST path starting with a slash. |

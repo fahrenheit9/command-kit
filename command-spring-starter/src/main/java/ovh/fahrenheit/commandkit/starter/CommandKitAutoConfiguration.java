@@ -1,13 +1,16 @@
 package ovh.fahrenheit.commandkit.starter;
 
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
@@ -15,6 +18,7 @@ import ovh.fahrenheit.commandkit.spring.CommandAuthorize;
 import ovh.fahrenheit.commandkit.spring.CommandGatewayConfiguration;
 import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
 import ovh.fahrenheit.commandkit.spring.CommandLoggingInterceptor;
+import ovh.fahrenheit.commandkit.spring.CommandTelemetry;
 import ovh.fahrenheit.commandkit.spring.internal.CommandMethods;
 
 /** Enables a local bus by default. Storage and execution logging are opt-in. */
@@ -52,6 +56,18 @@ public class CommandKitAutoConfiguration {
     @ConditionalOnMissingBean
     CommandLoggingInterceptor commandLoggingInterceptor() {
         return new CommandLoggingInterceptor();
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(ObservationRegistry.class)
+    @ConditionalOnProperty(prefix = "commandkit.observation", name = "enabled", havingValue = "true")
+    static class Observations {
+
+        @Bean
+        @ConditionalOnMissingBean
+        CommandTelemetry commandTelemetry(ObservationRegistry registry) {
+            return new CommandTelemetry(registry);
+        }
     }
 
     @ConditionalOnMissingBean(CommandGateway.class)

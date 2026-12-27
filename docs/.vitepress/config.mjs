@@ -46,6 +46,7 @@ export default defineConfig({
         { text: 'Plain Java', link: '/guide/java' },
         { text: 'Validation and interceptors', link: '/guide/pipeline' },
         { text: 'Gateway lifecycle and audit', link: '/guide/audit' },
+        { text: 'Metrics, traces and logs', link: '/guide/observability' },
         { text: 'Context and metadata', link: '/guide/context' }
       ] },
       { text: 'Spring integration', items: [

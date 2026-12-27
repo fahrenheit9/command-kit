@@ -145,16 +145,18 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
 
         var interceptors = new ArrayList<>(beanFactory.getBeanProvider(CommandInterceptor.class)
                 .orderedStream().toList());
+        var instrumentation = beanFactory.getBeanProvider(ValidationInstrumentation.class).getIfAvailable();
         var beanValidator = beanFactory.getBeanProvider(jakarta.validation.Validator.class).getIfAvailable();
 
         if (beanValidator != null) {
             // The innermost interceptor checks constraints before any custom validator.
-            interceptors.add(new BeanValidationInterceptor(beanValidator));
+            interceptors.add(new BeanValidationInterceptor(beanValidator, instrumentation));
         }
 
         List<CommandValidator<?>> validators = new ArrayList<>();
         beanFactory.getBeanProvider(CommandValidator.class).orderedStream()
-                .forEach(validator -> validators.add(bindValidator((CommandValidator<?>) validator)));
+                .forEach(validator -> validators.add(instrument(bindValidator((CommandValidator<?>) validator),
+                        instrumentation)));
 
         metadataProvider = beanFactory.getBeanProvider(CommandMetadataProvider.class).getIfAvailable();
         authorizer = accessPolicy(Map.copyOf(rules));
@@ -208,6 +210,16 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
                         + "when spring.main.lazy-initialization=true.");
             }
         }
+    }
+
+    private <C extends Command<?>> CommandValidator<C> instrument(CommandValidator<C> validator,
+                                                                  ValidationInstrumentation instrumentation) {
+        if (instrumentation == null) {
+            return validator;
+        }
+
+        return CommandValidator.forType(validator.commandType(),
+                command -> instrumentation.observeValidation(() -> validator.validate(command)));
     }
 
     private CommandAuthorizer accessPolicy(Map<Class<?>, CommandAuthorizer> rules) {
@@ -319,16 +331,29 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
         }
     }
 
-    private record BeanValidationInterceptor(jakarta.validation.Validator validator) implements CommandInterceptor {
+    private record BeanValidationInterceptor(jakarta.validation.Validator validator,
+                                             ValidationInstrumentation instrumentation) implements CommandInterceptor {
 
         @Override
         public <R> R intercept(Command<R> command, CommandChain<R> chain) {
+            if (instrumentation == null) {
+                validate(command);
+            } else {
+                instrumentation.observeValidation(() -> validate(command));
+            }
+
+            return chain.proceed();
+        }
+
+        ////////////////////
+        // HELPER METHODS
+        ////////////////////
+
+        private void validate(Command<?> command) {
             var violations = validator.validate(command);
             if (!violations.isEmpty()) {
                 throw new jakarta.validation.ConstraintViolationException(violations);
             }
-
-            return chain.proceed();
         }
     }
 

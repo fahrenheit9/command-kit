@@ -14,6 +14,7 @@ are shared by default. See [gateway lifecycle and audit](../docs/guide/audit.md)
 | Property | Default | Effect |
 | --- | --- | --- |
 | `commandkit.enabled` | `true` | Enable the starter's auto-configuration |
+| `commandkit.observation.enabled` | `false` | Use the host `ObservationRegistry` for [metrics and traces](../docs/guide/observability.md) |
 | `commandkit.logging.enabled` | `false` | Register the execution logging interceptor |
 | `commandkit.web.enabled` | `false` | Expose the command endpoint in Spring MVC |
 | `commandkit.web.path` | `/api/commands` | Set the POST path starting with `/` |

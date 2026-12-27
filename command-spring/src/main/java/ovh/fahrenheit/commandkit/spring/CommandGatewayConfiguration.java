@@ -1,5 +1,6 @@
 package ovh.fahrenheit.commandkit.spring;
 
+import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -12,6 +13,7 @@ import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandFailureClassifier;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
+import ovh.fahrenheit.commandkit.core.CommandObservation;
 import ovh.fahrenheit.commandkit.core.CommandObserver;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
 import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
@@ -50,9 +52,11 @@ public final class CommandGatewayConfiguration {
             }
         };
 
+        var classifier = classifiers.getIfAvailable(() -> CommandFailureClassifier.DEFAULT);
         var gateway = new CommandGateway(commands, access, store, Clock.systemUTC(), configured, resolver,
                 metadata.getIfAvailable()).withObservers(observers.orderedStream().toList(),
-                classifiers.getIfAvailable(() -> CommandFailureClassifier.DEFAULT),
+                (cause, fallback) -> classifier.classify(cause, cause instanceof ConstraintViolationException
+                        ? CommandObservation.Failure.VALIDATION : fallback),
                 extractors.getIfAvailable(() -> CommandAuditExtractor.NONE));
 
         if (configured != IdempotencyPolicy.DISABLED && resolver == null

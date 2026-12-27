@@ -6,12 +6,18 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * @param enabled enable Command Kit auto-configuration
  * @param logging execution logging settings
+ * @param observation optional Micrometer instrumentation
  * @param web optional MVC endpoint settings
  */
 @ConfigurationProperties("commandkit")
 record CommandKitProperties(@DefaultValue("true") boolean enabled,
                             @DefaultValue Logging logging,
+                            @DefaultValue Observation observation,
                             @DefaultValue Web web) {
+
+    /** @param enabled observe gateway submissions and bus executions */
+    record Observation(@DefaultValue("false") boolean enabled) {
+    }
 
     /** @param enabled log execution outcomes on the default bus */
     record Logging(@DefaultValue("false") boolean enabled) {
