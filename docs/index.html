@@ -101,7 +101,7 @@ public class Hello {
             <a href="#http">HTTP API</a>
             <a href="#idempotency">Gateway and retries</a>
             <a href="#storage">Storage and scopes</a>
-            <a href="#security">Access control</a>
+            <a href="#security">Spring Security</a>
             <a href="#releases">Examples and releases</a>
         </nav>
         <section id="architecture">
@@ -199,7 +199,7 @@ public class Hello {
                     </div>
                 </div>
             </details>
-            <details>
+            <details id="denied-retry">
                 <summary>Access denied on a retry</summary>
                 <p>A <a href="#security">handler rule</a> can deny even a previously successful request. The gateway stops before scope resolution or store access.</p>
                 <div class="sequence" role="region" aria-label="Access denied on a retry">
@@ -542,34 +542,163 @@ IdempotencyScopeResolver idempotencyScopeResolver(CurrentWorkspace workspace) {
             <a class="return" href="#contents">Back to contents ↑</a>
         </section>
         <section id="security">
-            <p class="eyebrow">09 / Access control</p>
-            <h2>Protect the replay path.</h2>
-            <p>Keep authentication and the HTTP filter chain in your application. With Spring Security available, place <code>@CommandAuthorize</code> on any handler that needs a specific rule. Unannotated handlers inherit your application’s access policy. A servlet filter only covers HTTP requests.</p>
+            <p class="eyebrow">09 / Spring Security</p>
+            <h2>Check access on every command and retry.</h2>
+            <p>A manager can edit a document today and lose access tomorrow. A retry can return a saved result without invoking the handler. Place <code>@CommandAuthorize</code> on the handler so the default gateway checks the caller’s current rights before looking up that result.</p>
+            <p><a href="#security-setup">Setup</a> · <a href="#security-roles">Role hierarchy</a> · <a href="#security-prefix">Role prefixes</a> · <a href="#security-permissions">Document permissions</a> · <a href="#security-combined">Combined rule</a> · <a href="#security-replay">Revoked access</a> · <a href="#security-scope">User isolation</a></p>
+
+            <h3 id="security-setup">Protect a handler</h3>
+            <p>With Boot, add <code>spring-boot-starter-security</code>. With explicit Spring, add <code>spring-security-core</code> and use <code>@EnableCommandKit</code> for local dispatch or <code>@EnableCommandKitWeb</code> for MVC. The host authenticates the caller and owns the HTTP filter chain. Command rules work without <code>@EnableMethodSecurity</code>.</p>
 <pre><code>@CommandHandler
 @CommandAuthorize("hasAuthority('GREET')")
 public String handle(Greet command) {
     return "Hello, " + command.name() + "!";
 }</code></pre>
-            <p>Add <code>spring-boot-starter-security</code> for Boot or <code>spring-security-core</code> for explicit Spring integration. The default scanner parses rules at startup. Protected handlers require an authenticated caller and a true expression. Missing security classes or malformed expressions fail startup. A custom Boot bus replaces the scanner and cannot use these annotations.</p>
-            <p>Use <code>isAuthenticated()</code> for any signed-in user, <code>hasRole('ADMIN')</code> for the standard <code>ROLE_ADMIN</code> authority, or delegate resource checks to a host bean with <code>@access.canGreet(authentication, #command)</code>. The bus checks direct and nested dispatch before interceptors. Calling a service method directly bypasses Command Kit.</p>
-            <h3 id="safe-logging">Log command outcomes safely</h3>
-            <p>Enable <code>commandkit.logging.enabled=true</code> in Boot to log the command class and execution outcome. The interceptor reports the exception class on failure. Replays skip the interceptor.</p>
-            <p>For structured logs, select fields such as the server command ID, correlation ID and replay flag. Serializers can read record fields directly, bypassing <code>toString()</code> redaction. Keep request bodies, commands, results, raw retry keys and fingerprints out of logs. Jackson’s <code>WRITE_ONLY</code> still allows a record’s generated string to include a password.</p>
+            <p>Declare both annotations directly on the concrete service method. The default scanner parses expressions at startup. A protected handler requires an authenticated, non-anonymous caller even for a constant <code>true</code> rule. Leave public handlers unannotated. Host policies still apply.</p>
+            <p>Use <code>isAuthenticated()</code> for any signed-in user, <code>hasAuthority('GREET')</code> for an exact authority or <code>@access.canGreet(authentication, #command)</code> to call a host bean. The variable <code>#command</code> always names the payload, regardless of the Java parameter name. Keep expressions in trusted application code.</p>
+            <div class="table-scroll">
+                <table>
+                    <caption>What changes when upgrading from 0.3.x</caption>
+                    <thead><tr><th scope="col">Expression or setting</th><th scope="col">0.3.x</th><th scope="col">0.4.0 and later</th></tr></thead>
+                    <tbody>
+                        <tr><td>Authentication, exact authorities, <code>#command</code> and bean calls</td><td>Supported</td><td>Supported</td></tr>
+                        <tr><td>Inherited authorities</td><td>Direct authorities only</td><td>Uses the host’s <code>RoleHierarchy</code></td></tr>
+                        <tr><td>Role prefix</td><td>Fixed <code>ROLE_</code></td><td>Uses <code>GrantedAuthorityDefaults</code>, including an empty prefix</td></tr>
+                        <tr><td><code>hasPermission</code></td><td>Always false</td><td>Delegates to the host’s <code>PermissionEvaluator</code></td></tr>
+                        <tr><td>Gateway retries</td><td>Recheck the rule before lookup</td><td>Recheck the rule with the same host settings as direct dispatch</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <p>Review existing security beans when upgrading. The scanner resolves them at startup for protected handlers. If multiple beans of one type are available, select one with <code>@Primary</code>. Ambiguous beans, missing Spring Security support or invalid expression syntax fail startup. A custom Boot bus replaces the scanner and cannot use these annotations.</p>
+
+            <h3 id="security-roles">Let administrators inherit manager access</h3>
+            <p>Suppose a rule requires <code>hasRole('MANAGER')</code>. By default, a caller with only <code>ROLE_ADMIN</code> lacks that role. Declare a hierarchy in your Spring configuration to grant managers the user role and administrators both roles.</p>
+<pre><code>@Bean
+static RoleHierarchy roleHierarchy() {
+    return RoleHierarchyImpl.fromHierarchy("""
+            ROLE_ADMIN &gt; ROLE_MANAGER
+            ROLE_MANAGER &gt; ROLE_USER
+            """);
+}</code></pre>
+            <p>With this bean, both <code>ROLE_ADMIN</code> and <code>ROLE_MANAGER</code> satisfy the rule. A caller with only <code>ROLE_USER</code> still fails. Without a hierarchy bean, only directly granted authorities count.</p>
+
+            <h3 id="security-prefix">Match the roles issued by your identity provider</h3>
+            <p>For authorities such as <code>APP_MANAGER</code>, set the role prefix to <code>APP_</code>. Explicit Spring applications need <code>spring-security-config</code> for <code>GrantedAuthorityDefaults</code>. The Boot security starter includes it. Replace the previous hierarchy with this one so its entries match the actual authority names.</p>
+<pre><code>@Bean
+static GrantedAuthorityDefaults authorityDefaults() {
+    return new GrantedAuthorityDefaults("APP_");
+}
+
+@Bean
+static RoleHierarchy roleHierarchy() {
+    return RoleHierarchyImpl.fromHierarchy("""
+            APP_ADMIN &gt; APP_MANAGER
+            APP_MANAGER &gt; APP_USER
+            """);
+}</code></pre>
+            <p>Keep the expression <code>hasRole('MANAGER')</code> unchanged. It now checks <code>APP_MANAGER</code>. To accept a bare <code>MANAGER</code> authority, use <code>new GrantedAuthorityDefaults("")</code> and adjust the hierarchy accordingly. Without a defaults bean, the prefix is <code>ROLE_</code>. The expression <code>hasAuthority('APP_MANAGER')</code> always uses the complete name.</p>
+
+            <h3 id="security-permissions">Check access to a specific document</h3>
+            <p>A manager may edit only some documents. You can call an application bean directly with <code>@documentAccess.canEdit(authentication, #command.documentId)</code>. If your application already exposes a Spring Security <code>PermissionEvaluator</code>, reuse it through <code>hasPermission</code>. A setting private to a method security expression handler is invisible to the command scanner.</p>
+            <p>The following example uses Java’s <code>UUID</code> and <code>Serializable</code>. Put the public types in separate files. The application supplies a <code>Documents</code> bean that checks current access against trusted server data and persists updates.</p>
+<pre><code>public record UpdateDocument(UUID documentId, String content) implements Command&lt;Void&gt; {
+}
+
+public interface Documents {
+
+    boolean canEdit(Authentication caller, UUID documentId);
+
+    void update(UUID documentId, String content);
+}</code></pre>
+            <p>Register the evaluator as a Spring component. Both overloads use the same policy. Unknown targets, resource types and actions return false.</p>
+<pre><code>@Component
+public class DocumentPermissions implements PermissionEvaluator {
+
+    private final Documents documents;
+
+    public DocumentPermissions(Documents documents) {
+        this.documents = documents;
+    }
+
+    @Override
+    public boolean hasPermission(Authentication caller, Object target, Object permission) {
+        return target instanceof UpdateDocument command
+                &amp;&amp; hasPermission(caller, command.documentId(), "Document", permission);
+    }
+
+    @Override
+    public boolean hasPermission(Authentication caller, Serializable id,
+                                 String type, Object permission) {
+        return "Document".equals(type)
+                &amp;&amp; "EDIT".equals(permission)
+                &amp;&amp; id instanceof UUID documentId
+                &amp;&amp; documents.canEdit(caller, documentId);
+    }
+}</code></pre>
+            <p>Use <code>hasPermission(#command, 'EDIT')</code> to pass the entire command, or <code>hasPermission(#command.documentId, 'Document', 'EDIT')</code> to pass only its resource ID and type. Without an evaluator bean both forms return false. Keep document content, identifiers and caller details out of evaluator logs.</p>
+
+            <h3 id="security-combined">Require both a role and edit permission</h3>
+            <p>With the <code>APP_</code> hierarchy and evaluator above, the following service requires a manager role and edit access to the requested document.</p>
+<pre><code>@Service
+public class DocumentApplicationService {
+
+    private final Documents documents;
+
+    public DocumentApplicationService(Documents documents) {
+        this.documents = documents;
+    }
+
+    @CommandHandler
+    @CommandAuthorize("""
+            hasRole('MANAGER') and
+            hasPermission(#command.documentId, 'Document', 'EDIT')
+            """)
+    public void handle(UpdateDocument command) {
+        documents.update(command.documentId(), command.content());
+    }
+}</code></pre>
+            <div class="table-scroll">
+                <table>
+                    <caption>Decisions for one document with the APP_ hierarchy</caption>
+                    <thead><tr><th scope="col">Caller</th><th scope="col">Granted authority</th><th scope="col">Can edit?</th><th scope="col">Decision</th></tr></thead>
+                    <tbody>
+                        <tr><td>Alice</td><td><code>APP_ADMIN</code></td><td>Yes</td><td>Allow through inherited manager role</td></tr>
+                        <tr><td>Bob</td><td><code>APP_MANAGER</code></td><td>Yes</td><td>Allow</td></tr>
+                        <tr><td>Charles</td><td><code>APP_USER</code></td><td>Yes</td><td>Deny because the role is missing</td></tr>
+                        <tr><td>David</td><td><code>APP_ADMIN</code></td><td>No</td><td>Deny because edit permission is missing</td></tr>
+                        <tr><td>Emma</td><td><code>APP_MANAGER</code></td><td>No</td><td>Deny because edit permission is missing</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <h3 id="security-replay">What happens when Alice loses access?</h3>
+            <p>For HTTP, <a href="#http">allowlist</a> <code>UpdateDocument</code> and configure a <a href="#storage">scoped execution store</a>. Assume Alice stays signed in and the HTTP filters let the request reach the controller.</p>
+            <ol>
+                <li>Alice submits an update with a fresh retry key. Both checks pass. The store commits the update and receipt. The void handler produces HTTP 204.</li>
+                <li>While she still has access, Alice repeats the same request. The gateway checks her permissions again. The store returns the original receipt with <code>Idempotency-Replayed: true</code>. The handler runs only once across both calls.</li>
+                <li>The application revokes Alice’s edit permission. She still holds <code>APP_ADMIN</code> and retries with the same key and payload. The evaluator now returns false. The gateway stops before scope resolution or store access.</li>
+            </ol>
+<pre><code>HTTP/1.1 403 Forbidden
+Cache-Control: no-store</code></pre>
+            <p>The MVC adapter returns an empty body without execution headers. It returns HTTP 401 for a missing or anonymous caller. Direct dispatch raises <code>CommandAccessDeniedException</code>. See the <a href="#denied-retry">denied retry sequence</a> and the <a href="https://github.com/fahrenheit9/command-kit/blob/main/command-spring/src/test/java/ovh/fahrenheit/commandkit/spring/CommandExpressionTest.java">authorization tests</a>.</p>
             <h3>Authorize each attempt</h3>
             <p>Register a <code>CommandAuthorizer</code> bean for additional gateway checks. In plain Java, pass your own policy to the gateway. Here <code>permissions</code> is an application service that throws on denial.</p>
 <pre><code>CommandAuthorizer policy = command -&gt; permissions.requireAccess(command);
 var gateway = new CommandGateway(bus, policy, store, Clock.systemUTC());</code></pre>
             <p>The gateway binds metadata, then checks the supplied policy before retry policy, scope resolution or storage. Spring wires the host and scanner checks independently of bus decorators. When building a gateway manually, include <code>scanner::authorize</code> for Spring handlers. Use <code>PERMIT_ALL</code> only for unrestricted results. A new submission rechecks current rights. Direct bus calls bypass gateway-only policies. If a stored result needs a separate read permission, enforce it in your store.</p>
-            <h3>Isolate retries by user</h3>
+            <h3 id="security-scope">Isolate retries by user</h3>
             <p>With Spring Security on the classpath, the default gateway warns when it accepts global keys. To isolate private results, supply a <code>ScopedCommandExecutionStore</code> and the following bean.</p>
 <pre><code>@Bean
 IdempotencyScopeResolver idempotencyScopeResolver() {
     return SpringSecurityIdempotencyScopeResolver.byPrincipal();
 }</code></pre>
             <p>Use this resolver only when <code>Authentication.getName()</code> is stable and unique across tenants and issuers. Otherwise supply a trusted mapping with <code>SpringSecurityIdempotencyScopeResolver.by(...)</code>. Both factories reject anonymous keyed calls, even for public commands. Unkeyed calls skip scope resolution. Review <a href="#storage">scope migration</a> before switching to avoid executing previous retries again.</p>
-            <aside><strong>Handler checks alone cannot protect a stored result.</strong> A replay skips interceptors, validators and the handler, including method-level checks such as <code>@PreAuthorize</code>. If permissions change after the first call, verify access again before disclosing the saved response.</aside>
+            <aside><strong>Method advice alone cannot protect a stored result.</strong> A replay skips interceptors, validators and the handler, including method-level checks such as <code>@PreAuthorize</code>. If permissions change after the first call, verify access again before disclosing the saved response.</aside>
             <p>Two users sharing a workspace scope can match the same key, type and payload. Include a verified user ID in the scope when results are private to a user. This gives each user an independent execution for that key. For globally unique operations, enforce uniqueness in the domain and check access to the saved result separately.</p>
             <p>Derive identity from authenticated server state. Treat correlation IDs, payload fields and retry keys as client input. Keep credentials and sensitive data out of metadata and logs.</p>
+            <h3 id="safe-logging">Log command outcomes safely</h3>
+            <p>Enable <code>commandkit.logging.enabled=true</code> in Boot to log the command class and execution outcome. The interceptor reports the exception class on failure. Replays skip the interceptor.</p>
+            <p>For structured logs, select fields such as the server command ID, correlation ID and replay flag. Serializers can read record fields directly, bypassing <code>toString()</code> redaction. Keep request bodies, commands, results, raw retry keys and fingerprints out of logs. Jackson’s <code>WRITE_ONLY</code> still allows a record’s generated string to include a password.</p>
             <a class="return" href="#contents">Back to contents ↑</a>
         </section>
         <section id="testing">

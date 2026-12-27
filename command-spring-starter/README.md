@@ -117,6 +117,11 @@ single-provider decision.
 
 ## Spring Security
 
+The default scanner uses the application's `RoleHierarchy`, `PermissionEvaluator`
+and `GrantedAuthorityDefaults` beans for direct dispatch and gateway retries.
+See [command expression settings](../command-spring/README.md#customize-command-expressions)
+for defaults and a custom prefix example.
+
 Add `spring-boot-starter-security` and configure authentication in the host.
 Command Kit leaves the filter chain unchanged. See [handler rules](../command-spring/README.md#command-authorization)
 for `@CommandAuthorize`. The default gateway warns when Spring Security is on
