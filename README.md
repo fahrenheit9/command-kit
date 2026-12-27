@@ -16,6 +16,7 @@ discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is
 | Application | Maven artifact | How to start |
 | --- | --- | --- |
 | Plain Java | [command-core](command-core/README.md) | Build a bus with `CommandBus.builder()` |
+| Unit tests (development version) | [command-test](command-test/README.md) | Record commands or test gateway retries with Maven test scope |
 | Spring with explicit wiring | [command-spring](command-spring/README.md) | Add `@EnableCommandKit` to a configuration class |
 | Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
 | Spring MVC | Spring integration above plus MVC and Jackson 3 | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
