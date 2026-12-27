@@ -1,11 +1,22 @@
 package ovh.fahrenheit.commandkit.core;
 
+import ovh.fahrenheit.commandkit.core.CommandObservation.Failure;
+import ovh.fahrenheit.commandkit.core.CommandObservation.Stage;
+
 import java.time.Clock;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
 /** Dispatches unkeyed commands directly and delegates keyed executions to the host store. */
 public class CommandGateway {
+
+    private final List<CommandObserver> observers;
+
+    private final CommandFailureClassifier classifier;
+
+    private final CommandAuditExtractor extractor;
 
     private final CommandBus commands;
 
@@ -44,6 +55,40 @@ public class CommandGateway {
     public CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
                           Clock clock, IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver,
                           CommandMetadataProvider metadataProvider) {
+        this(commands, authorizer, executions, clock, policy, scopeResolver, metadataProvider,
+                List.of(), CommandFailureClassifier.DEFAULT, CommandAuditExtractor.NONE);
+    }
+
+    /** Returns a gateway with the same routing configuration and the supplied observers in notification order. */
+    public CommandGateway withObservers(List<CommandObserver> observers, CommandFailureClassifier classifier) {
+        return withObservers(observers, classifier, CommandAuditExtractor.NONE);
+    }
+
+    /** Explicitly allows the extracted attributes to be shared with every supplied observer. */
+    public CommandGateway withObservers(List<CommandObserver> observers, CommandFailureClassifier classifier,
+                                        CommandAuditExtractor extractor) {
+        return new CommandGateway(commands, authorizer, executions, clock, policy, scopeResolver, metadataProvider,
+                observers, classifier, extractor);
+    }
+
+    /** Returns a gateway using the supplied observers and the default failure categories. */
+    public CommandGateway withObservers(CommandObserver... observers) {
+        return withObservers(List.of(observers), CommandFailureClassifier.DEFAULT);
+    }
+
+    public <R> CommandExecution<R> execute(CommandSubmission<R> submission) {
+        var provider = metadataProvider == null ? ContextualCommandBus.providerOf(commands) : metadataProvider;
+
+        return CommandContext.execute(provider, context -> executeInContext(submission, context));
+    }
+
+    private CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
+                          Clock clock, IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver,
+                          CommandMetadataProvider metadataProvider, List<CommandObserver> observers,
+                          CommandFailureClassifier classifier, CommandAuditExtractor extractor) {
+        this.extractor = Objects.requireNonNull(extractor, "Audit extractor is required");
+        this.observers = List.copyOf(observers);
+        this.classifier = Objects.requireNonNull(classifier, "Failure classifier is required");
         this.metadataProvider = metadataProvider;
         this.authorizer = Objects.requireNonNull(authorizer, "Command authorizer is required");
         this.commands = Objects.requireNonNull(commands, "Command bus is required");
@@ -61,19 +106,48 @@ public class CommandGateway {
         }
     }
 
-    public <R> CommandExecution<R> execute(CommandSubmission<R> submission) {
-        var provider = metadataProvider == null ? ContextualCommandBus.providerOf(commands) : metadataProvider;
-
-        return CommandContext.execute(provider, context -> executeInContext(submission, context));
-    }
-
     ////////////////////
     // HELPER METHODS
     ////////////////////
 
     private <R> CommandExecution<R> executeInContext(CommandSubmission<R> submission, CommandContext context) {
-        authorizer.authorize(submission.command());
+        if (observers.isEmpty()) {
+            authorizer.authorize(submission.command());
 
+            return route(submission, context, Map.of());
+        }
+
+        var type = submission.command().getClass();
+        Map<String, String> attributes = Map.of();
+        publish(Stage.SUBMITTED, type, context, null, null, attributes);
+        var fallback = Failure.AUTHORIZATION;
+        try {
+            authorizer.authorize(submission.command());
+            fallback = Failure.INFRASTRUCTURE;
+            attributes = auditAttributes(submission.command());
+            var execution = route(submission, context, attributes);
+            var stage = execution.replayed() ? Stage.REPLAYED : Stage.RETURNED;
+            publish(stage, type, context, execution.receipt().commandId(), null, attributes);
+
+            return execution;
+        } catch (RuntimeException cause) {
+            publish(Stage.FAILED, type, context, null, classify(cause, fallback), attributes);
+
+            throw cause;
+        }
+    }
+
+    private Map<String, String> auditAttributes(Command<?> command) {
+        try {
+            return Map.copyOf(extractor.extract(command));
+        } catch (RuntimeException ignored) {
+            // Discard the whole selection on failure, including null maps, keys or values.
+            return Map.of();
+        }
+    }
+
+    private <R> CommandExecution<R> route(CommandSubmission<R> submission, CommandContext context,
+                                          Map<String, String> attributes) {
         var key = submission.idempotencyKey();
 
         if (key == null && policy == IdempotencyPolicy.REQUIRED) {
@@ -86,7 +160,13 @@ public class CommandGateway {
 
         var candidate = new CommandReceipt(context.commandId(), key, submission.type(), clock.instant());
 
-        Supplier<R> handler = () -> ContextualCommandBus.forward(commands, submission.command());
+        Supplier<R> handler = () -> {
+            if (!observers.isEmpty()) {
+                publish(Stage.DISPATCHING, submission.command().getClass(), context, null, null, attributes);
+            }
+
+            return ContextualCommandBus.forward(commands, submission.command());
+        };
 
         if (key == null) {
             return new CommandExecution<>(candidate, handler.get());
@@ -97,6 +177,37 @@ public class CommandGateway {
         }
 
         return executions.execute(submission, candidate, handler);
+    }
+
+    private void publish(Stage stage, Class<?> type, CommandContext context, CommandId executionId, Failure failure,
+                         Map<String, String> attributes) {
+        var event = new CommandObservation(stage, type, context.commandId(), context.correlationId(),
+                executionId, failure, attributes);
+        for (var observer : observers) {
+            try {
+                observer.observe(event);
+            } catch (RuntimeException ignored) {
+                // A diagnostic callback must not change the result or hide the original failure.
+            }
+        }
+    }
+
+    private Failure classify(RuntimeException cause, Failure fallback) {
+        if (cause instanceof CommandValidationException || cause instanceof IdempotencyPolicyException) {
+            fallback = Failure.VALIDATION;
+        } else if (cause instanceof CommandHandlerNotFoundException) {
+            fallback = Failure.MISSING_HANDLER;
+        } else if (cause instanceof IdempotencyConflictException) {
+            fallback = Failure.CONFLICT;
+        } else if (cause instanceof SecurityException) {
+            fallback = Failure.AUTHORIZATION;
+        }
+
+        try {
+            return Objects.requireNonNullElse(classifier.classify(cause, fallback), fallback);
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
     }
 
     private IdempotencyScope resolveScope() {

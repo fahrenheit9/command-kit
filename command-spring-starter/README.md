@@ -4,6 +4,11 @@ Add `ovh.fahrenheit.commandkit:command-spring-starter` to a Java 21+ Spring Boot
 application. Start with the [local example](../examples/spring-bus). No annotation
 or HTTP dependency is needed. The starter includes Jakarta validation support.
 
+The default gateway discovers ordered `CommandObserver` beans and an optional
+`CommandFailureClassifier`. An optional `CommandAuditExtractor` bean explicitly
+selects fields for all observers after gateway authorization. No command fields
+are shared by default. See [gateway lifecycle and audit](../docs/guide/audit.md).
+
 ## Defaults and overrides
 
 | Property | Default | Effect |

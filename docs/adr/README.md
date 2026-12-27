@@ -24,5 +24,6 @@ decision can precede its implementation.
 | [0012](0012-simple-command-bus.md) | Keep dispatch independent of access policy | Bus decorators and replay |
 | [0013](0013-command-fingerprints.md) | Fingerprint submitted command data | Replay equivalence and migration |
 | [0014](0014-execution-guarantees.md) | Coordinate keyed execution in one host transaction | Execution and rollback guarantees |
+| [0015](0015-audit-field-allowlist.md) | Keep command fields private by default in gateway observations | Gateway audit |
 
 All listed decisions are accepted.
