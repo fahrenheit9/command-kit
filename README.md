@@ -233,6 +233,13 @@ Each submission has a fresh attempt ID, including retries served from storage.
 A returned result can still roll back. Record committed effects in the host transaction.
 See [gateway events, failure categories and audit examples](docs/guide/audit.md).
 
+## Observability (0.5.0+)
+
+Set `commandkit.observation.enabled=true` to use your Spring Boot application's
+Micrometer observation registry for metrics and traces. Enable structured
+execution logs separately with `commandkit.logging.enabled=true`. A replay adds
+a submission without repeating the execution. See [metrics, traces and logs](docs/guide/observability.md).
+
 ## HTTP contract
 
 From 0.4.0, add [command-spring-web](command-spring-web/README.md) at the same

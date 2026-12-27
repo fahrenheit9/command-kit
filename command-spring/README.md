@@ -303,7 +303,9 @@ order matters even for sets. Write-only inputs participate in comparison.
 
 ### Safe logging
 
-`CommandLoggingInterceptor` logs the command class and execution outcome.
+`CommandLoggingInterceptor` emits one SLF4J event with command class, duration,
+correlation ID and execution outcome. The previous MDC correlation ID is restored.
+See [metrics, traces and structured logs](../docs/guide/observability.md) for optional Micrometer integration.
 On failure it includes the exception class. Replays bypass this interceptor.
 Enable it in Boot with `commandkit.logging.enabled=true`.
 

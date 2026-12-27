@@ -119,22 +119,29 @@ public class CommandGateway {
 
         var type = submission.command().getClass();
         Map<String, String> attributes = Map.of();
-        publish(Stage.SUBMITTED, type, context, null, null, attributes);
+        CommandExecution<R> execution;
         var fallback = Failure.AUTHORIZATION;
         try {
+            publish(Stage.SUBMITTED, type, context, null, null, attributes);
             authorizer.authorize(submission.command());
             fallback = Failure.INFRASTRUCTURE;
             attributes = auditAttributes(submission.command());
-            var execution = route(submission, context, attributes);
-            var stage = execution.replayed() ? Stage.REPLAYED : Stage.RETURNED;
-            publish(stage, type, context, execution.receipt().commandId(), null, attributes);
-
-            return execution;
+            execution = route(submission, context, attributes);
         } catch (RuntimeException cause) {
             publish(Stage.FAILED, type, context, null, classify(cause, fallback), attributes);
 
             throw cause;
+        } catch (Error error) {
+            // Close observers' synchronous scopes even when the bus throws an Error.
+            publish(Stage.FAILED, type, context, null, Failure.INFRASTRUCTURE, attributes);
+
+            throw error;
         }
+
+        var stage = execution.replayed() ? Stage.REPLAYED : Stage.RETURNED;
+        publish(stage, type, context, execution.receipt().commandId(), null, attributes);
+
+        return execution;
     }
 
     private Map<String, String> auditAttributes(Command<?> command) {

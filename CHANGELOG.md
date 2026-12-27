@@ -2,6 +2,10 @@
 
 ## Unreleased — 0.5.0
 
+- Add opt-in Micrometer observations for gateway submissions, executions and
+  Spring validation. The logging interceptor now emits a single structured
+  outcome per execution. Update parsers that relied on the previous messages.
+  Spring gateways classify Jakarta constraint violations as validation failures.
 - Observe gateway attempts, replays and failures with `CommandObserver`. Customize
   failure categories with `CommandFailureClassifier`. Command fields stay private
   unless explicitly selected by a host `CommandAuditExtractor`. Existing gateways keep their

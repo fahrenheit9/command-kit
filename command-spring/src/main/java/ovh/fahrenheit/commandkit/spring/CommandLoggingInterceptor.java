@@ -1,37 +1,51 @@
 package ovh.fahrenheit.commandkit.spring;
 
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandChain;
+import ovh.fahrenheit.commandkit.core.CommandContext;
 import ovh.fahrenheit.commandkit.core.CommandInterceptor;
 
-import lombok.extern.slf4j.Slf4j;
-
-/**
- * Logs execution outcomes without logging command payloads or business results.
- *
- * <p>Register as a Spring bean to enable it. Override {@code supports} to restrict
- * logging to selected command types. Replay attempts do not invoke this interceptor.
- *
- */
+/** Logs one outcome per execution. Replays bypass this interceptor. */
 @Slf4j
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class CommandLoggingInterceptor implements CommandInterceptor {
 
     @Override
     public <R> R intercept(Command<R> command, CommandChain<R> chain) {
-        var commandType = command.getClass().getName();
-
-        log.debug("Executing command type={}", commandType);
-
+        var context = CommandContext.current();
+        var correlation = context.map(value -> value.correlationId().toString()).orElse("unavailable");
+        var previous = MDC.get("correlationId");
+        var start = System.nanoTime();
+        Throwable failure = null;
         try {
-            var result = chain.proceed();
+            MDC.put("correlationId", correlation);
 
-            log.debug("Command handler completed type={}", commandType);
-
-            return result;
+            return chain.proceed();
         } catch (RuntimeException | Error exception) {
-            log.warn("Command execution failed type={} exceptionType={}",
-                    commandType, exception.getClass().getName());
+            failure = exception;
             throw exception;
+        } finally {
+            try {
+                var entry = failure == null ? log.atDebug() : log.atWarn();
+                if (failure != null) {
+                    entry.addKeyValue("exceptionType", failure.getClass().getName());
+                }
+                entry.addKeyValue("commandType", command.getClass().getName())
+                        .addKeyValue("durationNanos", System.nanoTime() - start)
+                        .addKeyValue("outcome", failure == null ? "success" : "failure")
+                        .addKeyValue("correlationId", correlation)
+                        .log("Command execution");
+            } finally {
+                if (previous == null) {
+                    MDC.remove("correlationId");
+                } else {
+                    MDC.put("correlationId", previous);
+                }
+            }
         }
     }
 }
