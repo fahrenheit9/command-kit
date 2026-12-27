@@ -9,15 +9,16 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.web.servlet.DispatcherServlet;
 import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.spring.CommandController;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
 import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 
-/** Exposes the command endpoint only when enabled by the host. */
+/** Exposes the endpoint only when the host installs the web module and enables HTTP. */
 @AutoConfiguration(after = CommandKitAutoConfiguration.class)
-@ConditionalOnClass(name = {"org.springframework.web.servlet.DispatcherServlet", "tools.jackson.databind.ObjectMapper"})
+@ConditionalOnClass({CommandController.class, DispatcherServlet.class, ObjectMapper.class})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnBean(CommandKitAutoConfiguration.class)
 @ConditionalOnProperty(prefix = "commandkit.web", name = "enabled", havingValue = "true")

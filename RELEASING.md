@@ -61,7 +61,7 @@ A live **Prepare Release** run explicitly passes `dry_run=false` to publication.
    the `main` branch only. Add Central token secrets `MAVEN_CENTRAL_USERNAME`
    and `MAVEN_CENTRAL_PASSWORD`. Keep signing keys in the tag-only release environment.
 3. On a push to `main`, Verify runs the Java matrix before deploying the parent and
-   four libraries. The job skips stale commits and stable versions. The release
+   five libraries. The job skips stale commits and stable versions. The release
    workflow explicitly dispatches Verify after advancing `main` to the next snapshot.
 4. To retry, run Verify on `main` with **Publish the verified snapshot from main**
    checked. Inspect the deployment summary and the
@@ -134,8 +134,8 @@ manual procedure below and keep the protections in place.
 
 5. The workflow checks the tag, branch ancestry, module versions and notes, then gates
    deployment on Java 21 and 25 verification. Approve the environment if prompted.
-   Maven signs and publishes the parent, core, test utilities, Spring adapter and Boot starter with sources and
-   Javadoc for all four libraries. All examples stay out of the deployment.
+   Maven signs and publishes the parent, core, test utilities, Spring adapter, MVC transport and Boot starter with sources and
+   Javadoc for all five libraries. All examples stay out of the deployment.
 6. After Central confirms publication, the workflow creates the GitHub Release.
    Only the highest stable version gets the Latest label.
 7. On main, prepare the next cycle with `python3 scripts/set-version.py 0.4.0-SNAPSHOT`

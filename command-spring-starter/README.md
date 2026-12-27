@@ -26,14 +26,20 @@ configuration metadata for IDE completion. Use the starter or the explicit
   replaces the default UTC gateway and owns its policy.
 - The logging option registers `CommandLoggingInterceptor` unless one already exists.
   It records type and outcome at DEBUG and failures at WARN.
-- Web auto-configuration requires a servlet application with MVC and Jackson 3.
+- Web auto-configuration requires `command-spring-web` and a servlet application with MVC and Jackson 3.
   A host decoder or matching controller takes precedence. The starter supplies
   no implicit command allowlist and no execution store.
 
 ## Expose the HTTP endpoint
 
-Add `org.springframework.boot:spring-boot-starter-webmvc`. For the greeting service
-from the [quick start](../README.md#quick-start), add this bean to your configuration.
+Add [command-spring-web](../command-spring-web/README.md) at the same version as
+this starter and `org.springframework.boot:spring-boot-starter-webmvc`.
+The starter declares `command-spring-web` as an optional Maven dependency.
+Its HTTP auto-configuration activates only when the application includes that
+module and explicitly enables HTTP in a servlet application with MVC and Jackson 3.
+
+For the greeting service from the [quick start](../README.md#quick-start),
+add this bean to your configuration.
 
 ```java
 @Bean

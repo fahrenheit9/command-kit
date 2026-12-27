@@ -32,8 +32,8 @@ Open `coverage/target/site/jacoco-aggregate/index.html` or download the
 Follow module and package links to a class. Red lines were missed, yellow
 lines were partially covered, and yellow diamonds indicate untested branches.
 
-The report combines tests and classes from command-core, command-spring and
-command-spring-starter. Example tests still run but do not affect either total.
+The report combines tests and classes from command-core, command-test,
+command-spring, command-spring-web and command-spring-starter. Example tests still run but do not affect either total.
 The coverage profile adds a report-only module that skips installation and deployment.
 
 The initial Java 25 baseline was 565/600 lines (94.17%) and 244/276 branches

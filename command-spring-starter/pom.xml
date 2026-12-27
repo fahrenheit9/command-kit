@@ -12,7 +12,7 @@
 
     <artifactId>command-spring-starter</artifactId>
     <name>command-spring-starter</name>
-    <description>Spring Boot auto-configuration for Command Kit with opt-in MVC endpoints.</description>
+    <description>Spring Boot auto-configuration for local dispatch, validation, the command gateway and optional MVC endpoints.</description>
 
     <dependencyManagement>
         <dependencies>
@@ -34,21 +34,16 @@
         </dependency>
 
         <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-web</artifactId>
-            <optional>true</optional>
-        </dependency>
-
-        <dependency>
-            <groupId>tools.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-            <optional>true</optional>
+            <groupId>ovh.fahrenheit.commandkit</groupId>
+            <artifactId>command-spring</artifactId>
+            <version>${project.version}</version>
         </dependency>
 
         <dependency>
             <groupId>ovh.fahrenheit.commandkit</groupId>
-            <artifactId>command-spring</artifactId>
+            <artifactId>command-spring-web</artifactId>
             <version>${project.version}</version>
+            <optional>true</optional>
         </dependency>
 
         <dependency>

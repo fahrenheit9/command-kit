@@ -19,7 +19,7 @@ discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is
 | Unit tests (0.3.0+) | [command-test](command-test/README.md) | Record commands or test gateway retries with Maven test scope |
 | Spring with explicit wiring | [command-spring](command-spring/README.md) | Add `@EnableCommandKit` to a configuration class |
 | Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
-| Spring MVC | Spring integration above plus MVC and Jackson 3 | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
+| Spring MVC (0.4.0+) | [command-spring-web](command-spring-web/README.md) with explicit Spring or the Boot starter | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
 
 ### Stable release
 
@@ -206,8 +206,11 @@ for host integration, replay semantics and thread boundaries.
 
 ## HTTP contract
 
-Enable `commandkit.web.enabled=true` with the [Boot starter](command-spring-starter/README.md)
-or use [@EnableCommandKitWeb](command-spring/README.md) in Spring MVC. Supply a
+From 0.4.0, add [command-spring-web](command-spring-web/README.md) at the same
+version as the other Command Kit modules. Existing HTTP imports stay the same.
+For Boot, keep `spring-boot-starter-webmvc` and the [Command Kit starter](command-spring-starter/README.md).
+Set `commandkit.web.enabled=true` for Boot. For explicit Spring MVC, use
+[@EnableCommandKitWeb](command-spring/README.md#spring-mvc). Supply a
 `CommandTypeRegistry` bean to allowlist external names. Handler discovery alone
 does not publish commands. The default route is `POST /api/commands`.
 

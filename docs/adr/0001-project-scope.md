@@ -17,7 +17,9 @@ register a handler and dispatch it in process. That path requires no
 configuration files, container, web endpoint, database or broker.
 
 Keep the production code in `command-core` dependent only on the JDK.
-Keep Spring discovery, proxy handling, MVC and Jackson in `command-spring`.
+Keep Spring discovery and proxy handling in `command-spring`. Starting with
+0.4.0, [command-spring-web](../../command-spring-web/README.md) contains MVC
+and Jackson support so local applications can omit the HTTP classes.
 Spring Boot may supply defaults for these components. The same dispatch
 rules apply with or without Spring.
 

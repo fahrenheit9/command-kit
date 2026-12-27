@@ -13,6 +13,8 @@ four commands, handlers, validation, interceptor, controllers and error handling
 imports the shared configuration and supplies a persistent execution store,
 a [jOOQ user repository](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/JooqUserRepository.java)
 and a stable HMAC key. The in-memory configuration stays in the other application.
+The demo receives `command-spring-web` transitively from `spring-demo` and enables
+the same HTTP endpoint in its own application properties.
 
 ## Run the application
 
