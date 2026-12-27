@@ -99,6 +99,52 @@ gateway-only checks. Throw `CommandAccessDeniedException` with
 adapter sends an empty response with no execution headers. Host filters may
 reject requests earlier. Keep independent read checks in your store.
 
+### Customize command expressions
+
+From 0.4.0, the scanner looks up the following Spring beans at startup when
+it finds a protected handler. Expose one candidate of each type you need.
+Use `@Primary` to resolve multiple candidates. Ambiguous choices fail startup.
+
+| Host bean | Effect on command rules | Default without a bean |
+| --- | --- | --- |
+| `RoleHierarchy` | Adds inherited authorities to role and authority checks | Direct authorities only |
+| `GrantedAuthorityDefaults` | Sets the prefix for role checks such as `hasRole('READER')` | `ROLE_` |
+| `PermissionEvaluator` | Evaluates `hasPermission(target, permission)` and `hasPermission(id, type, permission)` | Both return false |
+
+For explicit Spring, add `org.springframework.security:spring-security-config`
+only if you need `GrantedAuthorityDefaults`. The other two interfaces are in
+`spring-security-core`. Both dependencies are optional for local applications
+without protected handlers.
+
+For example, declare these beans in your application configuration.
+
+```java
+@Bean
+static GrantedAuthorityDefaults authorityDefaults() {
+    return new GrantedAuthorityDefaults("APP_");
+}
+
+@Bean
+static RoleHierarchy roleHierarchy() {
+    return RoleHierarchyImpl.fromHierarchy("APP_ADMIN > APP_READER");
+}
+```
+
+With this configuration, `hasRole('READER')` accepts `APP_READER` and
+`APP_ADMIN`. Use an empty prefix for unprefixed roles. `hasAuthority`
+takes the complete authority name. Hierarchy entries also use complete names.
+
+To require an additional resource permission, expose your application's
+`PermissionEvaluator` as a bean and use a rule such as
+`@CommandAuthorize("hasRole('READER') and hasPermission(#command.id, 'Document', 'read')")`.
+The evaluator receives the current authentication on each attempt. Revoking
+access prevents a matching retry from reading the stored result. Keep sensitive
+targets out of evaluator logs.
+
+When upgrading, review existing beans because they can change which callers
+pass a rule. Settings private to a method security expression handler do not
+configure Command Kit. See the [dispatch and replay tests](src/test/java/ovh/fahrenheit/commandkit/spring/CommandExpressionTest.java).
+
 ### Decorating a protected bus
 
 A replay can return a stored result without calling `dispatch`. For example,

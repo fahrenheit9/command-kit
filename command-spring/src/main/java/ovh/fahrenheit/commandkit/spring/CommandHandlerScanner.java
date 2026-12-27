@@ -101,6 +101,7 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
     public void afterSingletonsInstantiated() {
         var builder = CommandDispatcher.builder();
         var rules = new HashMap<Class<?>, CommandAuthorizer>();
+        SpringCommandSecurity security = null;
 
         // Resolve the final beans here so invocation always goes through their Spring proxies.
         for (var handler : discoveredHandlers) {
@@ -120,13 +121,18 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
             var annotation = handler.method().getDeclaredAnnotation(CommandAuthorize.class);
             if (annotation == null) {
                 rules.put(handler.commandClass(), CommandAuthorizer.PERMIT_ALL);
-            } else {
+                continue;
+            }
+
+            if (security == null) {
                 if (!securityAvailable(beanFactory.getBeanClassLoader())) {
                     throw new BeanCreationException(handler.beanName(), "@CommandAuthorize requires spring-security-core");
                 }
 
-                rules.put(handler.commandClass(), SpringCommandSecurity.compile(annotation.value(), beanFactory));
+                security = new SpringCommandSecurity(beanFactory);
             }
+
+            rules.put(handler.commandClass(), security.compile(annotation.value()));
         }
 
         for (var commandClass : unmatchedCommands) {

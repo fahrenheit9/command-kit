@@ -9,8 +9,29 @@ Keep production code in command-core free of Spring, Jackson, SQL, and domain de
 Follow AGENTS.md for formatting and English comments. Include meaningful tests for behavior changes.
 Describe API compatibility implications in pull requests. Never commit credentials or signing keys.
 
-For documentation, run `python3 scripts/check-docs.py` and preview with
-`python3 -m http.server 8000 --directory docs`.
+## Documentation
+
+Use Node.js 24 and npm from the repository root. Start the VitePress development server
+and open the URL ending in `/command-kit/`.
+
+```sh
+npm ci --prefix docs
+npm --prefix docs run dev
+```
+
+Edit the landing page in `docs/index.md` and the guides in `docs/guide/`.
+Update navigation in `docs/.vitepress/config.mjs` and keep old bookmarks working
+through `docs/.vitepress/legacy.json`. Architecture decisions stay in `docs/adr/`.
+
+Stop the development server and verify the production site before submitting changes.
+
+```sh
+npm --prefix docs run build
+python3 scripts/check-docs.py
+npm --prefix docs run preview
+```
+
+Keep the generated `docs/.vitepress/dist/` directory out of commits.
 
 ## Test coverage
 

@@ -114,7 +114,7 @@ manual procedure below and keep the protections in place.
    This updates all reactor POMs, the stable dependencies and the release links in
    the README and website. The tag retains the snapshot example from that cycle.
 2. Replace the unreleased heading in CHANGELOG.md with `## 0.3.0` and review the notes.
-   Run `mvn clean verify`, `python3 scripts/test_release.py` and `python3 scripts/check-docs.py`.
+   Run `mvn clean verify`, `python3 scripts/test_release.py` and the [documentation build and checks](CONTRIBUTING.md#documentation).
    Submit the changes for review and merge after CI passes.
 3. From a clean checkout, select the reviewed merge commit and verify the notes.
    The example assumes that commit is still the tip of main.
@@ -141,6 +141,17 @@ manual procedure below and keep the protections in place.
 7. On main, prepare the next cycle with `python3 scripts/set-version.py 0.4.0-SNAPSHOT`
    and add `## Unreleased — 0.4.0` above the previous notes. This updates the snapshot
    examples while keeping the published release in the stable examples.
+
+## Documentation versions
+
+The live guide at `/command-kit/guide/` follows main. The VitePress build reads the
+stable and snapshot Maven versions from the root README updated by `scripts/set-version.py`.
+Rebuild after changing versions. Release preparation checks both the release and the
+next snapshot. Use the corresponding Git tag for the exact released sources.
+
+If we publish archived guides later, build each release tag with a base such as
+`/command-kit/0.4/` and move development documentation to `/command-kit/next/`.
+Keep the root landing page, existing bookmarks and `/command-kit/coverage/` working.
 
 ## Backport while main advances
 

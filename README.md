@@ -9,7 +9,7 @@
 **A synchronous, type-safe command bus for Java 21+.** Start with a JDK-only bus,
 discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is opt-in.
 
-[Quick start](#quick-start) · [Command flow](#command-flow) · [Examples](#try-it-locally) · [Boot settings](command-spring-starter/README.md) · [Releases](https://github.com/fahrenheit9/command-kit/releases) · [Changelog](CHANGELOG.md)
+[Documentation](https://fahrenheit9.github.io/command-kit/) · [Quick start](#quick-start) · [Spring Security](#spring-security) · [Command flow](#command-flow) · [Examples](#try-it-locally) · [Boot settings](command-spring-starter/README.md) · [Releases](https://github.com/fahrenheit9/command-kit/releases) · [Changelog](CHANGELOG.md)
 
 ## Choose your integration
 
@@ -134,7 +134,7 @@ request. The demo clears its users and replay history on restart.
 
 ## Command flow
 
-[Explore sequence diagrams for execution, retries, conflicts and failures](https://fahrenheit9.github.io/command-kit/#sequences).
+[Explore sequence diagrams for execution, retries, conflicts and failures](https://fahrenheit9.github.io/command-kit/guide/sequences.html).
 
 ```mermaid
 flowchart TD
@@ -174,9 +174,16 @@ Declare `@CommandHandler` and any `@CommandAuthorize` directly on the concrete
 service method. Annotating an interface or a base declaration inherited by a bean
 fails startup. JDK proxy interfaces can still expose unannotated signatures.
 
-With Spring Security available, add a rule to the handler. The default scanner
-checks it before interceptors on direct dispatch and before retry lookup on
-gateway calls. Unannotated handlers inherit the application’s access policy.
+The default Spring scanner checks handler rules before interceptors on direct
+dispatch and before storage on gateway calls. Unannotated handlers inherit
+the application's access policy. For a JDK-only bus, see
+[plain Java authorization](command-core/README.md#authorize-submissions).
+
+## Spring Security
+
+Add `spring-boot-starter-security` for Boot or `spring-security-core` for
+explicit Spring. The host authenticates the caller. A protected handler
+requires an authenticated user and a rule that evaluates to true.
 
 ```java
 @CommandHandler
@@ -186,11 +193,21 @@ public String handle(Greet command) {
 }
 ```
 
-The host authenticates the caller. A protected command requires authentication
-and a true expression. The MVC adapter returns an empty 401 or 403 on denial.
-See [Spring rules](command-spring/README.md#command-authorization),
-[principal isolation](command-spring-starter/README.md#spring-security)
-and [plain Java authorization](command-core/README.md#authorize-submissions).
+Starting with 0.4.0, command rules use the application's Spring Security beans.
+
+| Bean | Example | Default without the bean |
+| --- | --- | --- |
+| `RoleHierarchy` | Let administrators inherit the manager role | Direct authorities only |
+| `GrantedAuthorityDefaults` | Map `hasRole('MANAGER')` to `APP_MANAGER` | Prefix `ROLE_` |
+| `PermissionEvaluator` | Check `hasPermission(#command.documentId, 'Document', 'EDIT')` | Returns false |
+
+The default gateway checks current permissions on every retry. If a manager
+loses edit access, the MVC endpoint returns HTTP 403 before reading the saved
+result. An unauthenticated request reaching a protected handler gets HTTP 401.
+
+See the [Spring Security guide](https://fahrenheit9.github.io/command-kit/guide/security.html)
+for a complete example, [bean configuration](command-spring/README.md#customize-command-expressions)
+and [retry isolation by principal](command-spring-starter/README.md#spring-security).
 
 ## Command context
 
@@ -324,12 +341,12 @@ See [validation, interception and testing](command-spring/README.md) and the
 ## Documentation and development
 
 - [Architecture decision records](docs/adr/README.md)
-- [Documentation website source](docs/index.html): overview, integration, lifecycle and boundaries.
+- [Documentation website source](docs/index.md): overview, integration, lifecycle and boundaries.
 - [Core API](command-core/README.md) and [Spring integration](command-spring/README.md).
 - [Publishing to Maven Central and GitHub Pages](RELEASING.md).
 - [Contributing](CONTRIBUTING.md), [security](SECURITY.md), [changelog](CHANGELOG.md).
 
-Preview the site: `python3 -m http.server 8000 --directory docs`.
+[Build and preview the documentation locally](CONTRIBUTING.md#documentation).
 CI tests Java 21 and 25. No external database or broker is needed.
 
 Licensed under [MIT](LICENSE).

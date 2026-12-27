@@ -2,6 +2,10 @@
 
 ## Unreleased — 0.4.0
 
+- Split the documentation into searchable VitePress guides and preserve existing bookmarks.
+- Review existing Spring Security beans when upgrading. The default scanner now
+  applies [role hierarchies, role prefixes and permission evaluators](command-spring/README.md#customize-command-expressions)
+  to `@CommandAuthorize` on direct dispatch and before replay lookup.
 - **HTTP dependency change** — Add [command-spring-web](command-spring-web/README.md)
   for MVC and Jackson decoding. The Boot starter configures HTTP when the web
   module is present and the endpoint is enabled. Java imports and the HTTP

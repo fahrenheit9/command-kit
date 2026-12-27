@@ -1,0 +1,35 @@
+# Spring handlers
+
+Define the payload and register the service as an eager singleton. Save each public type in its own file.
+
+```java
+public record Greet(String name)
+        implements Command<String> {
+}
+
+@Service
+public class GreetingApplicationService {
+
+    @CommandHandler
+    public String handle(Greet command) {
+        return "Hello, " + command.name() + "!";
+    }
+}
+```
+
+One service can handle several related commands.
+
+## Enable discovery
+
+With the starter, register the [greeting service](./spring) and inject `CommandBus`. For explicit Spring configuration, enable discovery in your own configuration class.
+
+```java
+@Configuration(proxyBeanMethods = false)
+@EnableCommandKit
+class Commands {
+}
+```
+
+- Register eager singleton beans. Each public instance method marked `@CommandHandler` accepts one concrete command and returns its declared result. A `Command<Void>` handler can return `void`.
+- Expose handler methods on the interface for JDK proxies. Keep methods overridable for class proxies. Declare `@CommandHandler` and any `@CommandAuthorize` directly on the concrete service method. Annotations on interfaces or inherited methods fail startup. The bus calls the final Spring proxy so transactional advice applies.
+- Call `bus.dispatch(new Greet("Ada"))` after singleton initialization. Invalid signatures and duplicate handlers fail startup. A missing handler throws `CommandHandlerNotFoundException` at dispatch.

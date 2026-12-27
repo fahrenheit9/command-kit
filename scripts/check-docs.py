@@ -1,5 +1,7 @@
 """Check local HTML references and fragments without third-party dependencies."""
 
+import json
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -11,7 +13,11 @@ class Document(HTMLParser):
         super().__init__()
         self.ids = set()
         self.links = []
+        self.text = []
         self.feed(path.read_text())
+
+    def handle_data(self, data):
+        self.text.append(data)
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
@@ -22,16 +28,43 @@ class Document(HTMLParser):
                 self.links.append(values[name])
 
 
-root = Path(__file__).resolve().parents[1] / "docs"
+repo = Path(__file__).resolve().parents[1]
+root = repo / "docs/.vitepress/dist"
+base = "/command-kit/"
+if not (root / "index.html").is_file():
+    raise SystemExit("Missing site. Run npm --prefix docs run build first.")
 documents = {path: Document(path) for path in root.rglob("*.html")}
 errors = []
+
+bookmarks = json.loads((repo / "docs/.vitepress/legacy.json").read_text())
+for destination in bookmarks.values():
+    page, _, fragment = destination.partition("#")
+    documents[root / "index.html"].links.append(f"guide/{page}.html#{fragment}")
+
+stable, snapshot = re.findall(r"<version>(.*?)</version>", (repo / "README.md").read_text())
+quickstart = documents[root / "guide/quickstart.html"]
+installation = documents[root / "guide/installation.html"]
+for suffix in (f"/command-core/{stable}", f"/command-spring-starter/{stable}", f"/command-kit/tree/v{stable}"):
+    if not any(link.endswith(suffix) for link in quickstart.links):
+        errors.append(f"Missing release link ending in {suffix}")
+
+for document, version in ((quickstart, stable), (installation, snapshot), (documents[root / "index.html"], stable)):
+    if f"<version>{version}</version>" not in "".join(document.text):
+        errors.append(f"{document.path.name}: missing Maven version {version}")
 
 for path, document in documents.items():
     for link in document.links:
         parsed = urlsplit(link)
         if parsed.scheme or parsed.netloc:
             continue
-        target = (path.parent / unquote(parsed.path)).resolve() if parsed.path else path
+        local = unquote(parsed.path)
+        if local.startswith(base):
+            target = root / local.removeprefix(base)
+        else:
+            target = path.parent / local if local else path
+        if target.is_dir():
+            target = target / "index.html"
+        target = target.resolve()
         if not target.is_relative_to(root) or not target.is_file():
             errors.append(f"{path.name}: missing local target {link}")
         elif parsed.fragment and target in documents and unquote(parsed.fragment) not in documents[target].ids:
