@@ -43,7 +43,7 @@ else:
     previous = versions[0]
     markers = [
         opening + previous + closing,
-        f"/command-core/{previous}",
+        f"/command-spring-starter/{previous}",
         f"/command-kit/tree/v{previous}",
     ]
 

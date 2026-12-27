@@ -6,8 +6,8 @@
 [![Line coverage](https://fahrenheit9.github.io/command-kit/coverage/badge.svg)](https://fahrenheit9.github.io/command-kit/coverage/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**A synchronous, type-safe command bus for Java 21+.** Start with a JDK-only bus,
-discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is opt-in.
+**A synchronous, type-safe command bus for Java 21+.** Inject a local bus with Spring Boot,
+configure Spring explicitly or register handlers with the JDK alone. HTTP is opt-in.
 
 [Documentation](https://fahrenheit9.github.io/command-kit/) · [Quick start](#quick-start) · [Spring Security](#spring-security) · [Command flow](#command-flow) · [Examples](#try-it-locally) · [Boot settings](command-spring-starter/README.md) · [Releases](https://github.com/fahrenheit9/command-kit/releases) · [Changelog](CHANGELOG.md)
 
@@ -15,21 +15,21 @@ discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is
 
 | Application | Maven artifact | How to start |
 | --- | --- | --- |
+| Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
 | Plain Java | [command-core](command-core/README.md) | Build a bus with `CommandBus.builder()` |
 | Unit tests (0.3.0+) | [command-test](command-test/README.md) | Record commands or test gateway retries with Maven test scope |
 | Spring with explicit wiring | [command-spring](command-spring/README.md) | Add `@EnableCommandKit` to a configuration class |
-| Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
 | Spring MVC (0.4.0+) | [command-spring-web](command-spring-web/README.md) with explicit Spring or the Boot starter | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
 
 ### Stable release
 
-Add [Command Kit](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/0.3.0)
-to your Maven dependencies. For Spring or Spring Boot, use the artifact ID from the table above.
+Add the [Spring Boot starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.3.0)
+to your Maven dependencies. For plain Java, use `command-core` instead.
 
 ```xml
 <dependency>
     <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-core</artifactId>
+    <artifactId>command-spring-starter</artifactId>
     <version>0.3.0</version>
 </dependency>
 ```
@@ -74,18 +74,7 @@ public record Greet(String name) implements Command<String> {
 }
 ```
 
-With **plain Java**, register a function and dispatch the command.
-
-```java
-var bus = CommandBus.builder()
-        .register(Greet.class, command -> "Hello, " + command.name() + "!")
-        .build();
-
-String greeting = bus.dispatch(new Greet("Ada"));
-```
-
 With **Spring Boot**, place an eager singleton service in your application package.
-Inject `CommandBus` into any caller and use the same `dispatch` call.
 
 ```java
 @Service
@@ -103,6 +92,19 @@ One application service can handle several commands. For a command without a bus
 result, use `Command<Void>` and a `void` handler. A local bus needs no controller,
 JSON registry, server, retry key or database.
 
+Inject `CommandBus` and call `String greeting = bus.dispatch(new Greet("Ada"));`.
+See the [runnable Spring Boot example](examples/spring-bus) and [startup requirements](command-spring/README.md#handler-initialization).
+
+With **plain Java**, register a function and dispatch the command.
+
+```java
+var bus = CommandBus.builder()
+        .register(Greet.class, command -> "Hello, " + command.name() + "!")
+        .build();
+
+String greeting = bus.dispatch(new Greet("Ada"));
+```
+
 ## Try it locally
 
 Run from the root with Java 21+ and Maven 3.9+. The first two programs print
@@ -110,12 +112,12 @@ Run from the root with Java 21+ and Maven 3.9+. The first two programs print
 
 ```sh
 mvn clean verify
-java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo
 java -jar examples/spring-bus/target/spring-bus-*.jar
+java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo
 java -jar examples/spring-demo/target/spring-demo-*-exec.jar
 ```
 
-See [plain Java](examples/plain-java), [Spring Boot without Web](examples/spring-bus)
+See [Spring Boot without Web](examples/spring-bus), [plain Java](examples/plain-java)
 and [Spring MVC with retries](examples/spring-demo). To replay across restarts, follow
 the [PostgreSQL setup](examples/spring-postgresql/README.md#run-the-application).
 Both HTTP examples use port 8080 by default. Run one at a time.

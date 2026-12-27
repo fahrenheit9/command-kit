@@ -99,6 +99,8 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
 
     @Override
     public void afterSingletonsInstantiated() {
+        rejectUndiscoveredLazyHandlers();
+
         var builder = CommandDispatcher.builder();
         var rules = new HashMap<Class<?>, CommandAuthorizer>();
         SpringCommandSecurity security = null;
@@ -190,6 +192,23 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
     ////////////////////
     // HELPER METHODS
     ////////////////////
+
+    private void rejectUndiscoveredLazyHandlers() {
+        for (var name : beanFactory.getBeanDefinitionNames()) {
+            var definition = beanFactory.getMergedBeanDefinition(name);
+            if (!definition.isLazyInit() || definition.isAbstract() || beanFactory.containsSingleton(name)) {
+                continue;
+            }
+
+            // Inspect the predicted type without creating a lazy bean or initializing a FactoryBean.
+            var type = beanFactory.getType(name, false);
+            if (type != null && !CommandMethods.declaredHandlers(ClassUtils.getUserClass(type), name).isEmpty()) {
+                throw new BeanCreationException(name, "@CommandHandler on " + type.getName()
+                        + " requires an eager singleton. Remove @Lazy or use @Lazy(false) on the service "
+                        + "when spring.main.lazy-initialization=true.");
+            }
+        }
+    }
 
     private CommandAuthorizer accessPolicy(Map<Class<?>, CommandAuthorizer> rules) {
         return command -> {

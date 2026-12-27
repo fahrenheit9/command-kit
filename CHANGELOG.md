@@ -2,6 +2,7 @@
 
 ## Unreleased — 0.4.0
 
+- Fail at startup when a detectable lazy handler would be missing from the frozen Spring registry.
 - Split the documentation into searchable VitePress guides and preserve existing bookmarks.
 - Review existing Spring Security beans when upgrading. The default scanner now
   applies [role hierarchies, role prefixes and permission evaluators](command-spring/README.md#customize-command-expressions)

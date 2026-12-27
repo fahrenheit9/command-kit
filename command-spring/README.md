@@ -390,3 +390,15 @@ checks execution order. Run `mvn -pl command-spring -am test` from the root.
 - Replace `IdempotentCommandGateway.submit` with `CommandGateway.execute`.
   Implement the [typed store contract](../command-core/README.md#store-contract).
   Migrate existing entries to include their original result before accepting retries.
+
+## Handler initialization
+
+The scanner freezes the handler registry at startup. Since 0.4.0, startup fails if a
+lazy bean still waiting for initialization declares a detectable `@CommandHandler`.
+This also applies when other handlers have already registered.
+
+Remove `@Lazy` from the service or its `@Bean` method. With global lazy initialization,
+use `@Lazy(false)` on each handler service or factory method. Declare the concrete
+service as the factory return type so Spring can inspect it without creating the bean.
+If a factory hides the implementation behind an interface, discovery can only reject
+a late handler when the bean is created. The registry stays frozen.

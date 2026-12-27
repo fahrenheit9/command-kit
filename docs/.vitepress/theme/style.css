@@ -161,7 +161,8 @@
     padding: 0;
 }
 
-.landing .sample pre {
+.landing .sample pre code {
+    min-width: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }

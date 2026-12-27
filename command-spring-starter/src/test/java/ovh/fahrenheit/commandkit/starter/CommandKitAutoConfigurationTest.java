@@ -5,12 +5,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.context.annotation.Lazy;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
@@ -44,6 +46,62 @@ class CommandKitAutoConfigurationTest {
 
     private final WebApplicationContextRunner web = mvc
             .withBean(CommandTypeRegistry.class, () -> new CommandTypeRegistry(Map.of()));
+
+    @Test
+    void globalLazyInitializationRejectsUndiscoveredHandlers() {
+        // Arrange
+        var runner = lazyApplication().withBean("greetingService", ProtectedService.class);
+
+        // Act
+        runner.run(context -> {
+            // Assert
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasMessageContaining("greetingService")
+                    .hasMessageContaining("spring.main.lazy-initialization");
+        });
+    }
+
+    @Test
+    void globalLazyInitializationAllowsExplicitlyEagerHandlers() {
+        // Arrange
+        var runner = lazyApplication().withUserConfiguration(EagerService.class)
+                .withBean("unrelated", StringBuilder.class);
+
+        // Act
+        runner.run(context -> {
+            // Assert
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBeanFactory().containsSingleton("unrelated")).isFalse();
+
+            // Act & Assert
+            assertThat(context.getBean(CommandBus.class).dispatch(new Greet())).isEqualTo("hello");
+        });
+    }
+
+    @Lazy(false)
+    static class EagerService {
+
+        @CommandHandler
+        public String handle(Greet command) {
+            return "hello";
+        }
+    }
+
+    @Test
+    void globalLazyInitializationAllowsExternalRoutingWithoutLocalHandlers() {
+        // Arrange
+        var bus = CommandBus.builder().register(Greet.class, command -> "external").build();
+        var runner = lazyApplication().withBean(CommandBus.class, () -> bus);
+
+        // Act
+        runner.run(context -> {
+            // Assert
+            assertThat(context).hasNotFailed();
+
+            // Act & Assert
+            assertThat(context.getBean(CommandBus.class).dispatch(new Greet())).isEqualTo("external");
+        });
+    }
 
     @Test
     void ambiguousMetadataProvidersFailStartup() {
@@ -323,6 +381,11 @@ class CommandKitAutoConfigurationTest {
     ////////////////////
     // HELPER METHODS
     ////////////////////
+
+    private ApplicationContextRunner lazyApplication() {
+        return local.withInitializer(context ->
+                context.addBeanFactoryPostProcessor(new LazyInitializationBeanFactoryPostProcessor()));
+    }
 
     private WebApplicationContextRunner mappedWeb() {
         return mvc.withPropertyValues("commandkit.web.enabled=true")

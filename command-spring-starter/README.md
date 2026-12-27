@@ -181,3 +181,10 @@ inspects methods at runtime, JDK proxies need their interface sets, and Jackson
 needs access to application payload and result types. Assess AOT hints against
 the host registry and exercise both dispatch and HTTP in a native executable
 before claiming support. Native images are outside the verified matrix.
+
+## Lazy initialization
+
+Leave `spring.main.lazy-initialization=false` (the default) or mark each local handler
+service with `@Lazy(false)`. For a service supplied by a factory, put the annotation
+on the `@Bean` method. Other beans can stay lazy. Custom buses and gateways that
+route externally need no local handlers. See [handler initialization](../command-spring/README.md#handler-initialization).

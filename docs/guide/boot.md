@@ -13,3 +13,10 @@ Add `command-spring-starter` and register a [service with a handler](./spring). 
 | `commandkit.idempotency.policy` | optional with a store, otherwise disabled | [Control retry keys](./idempotency#policy) for gateway calls. |
 
 The starter provides Jakarta validation and a UTC gateway even without HTTP. A custom bus takes over discovery, validation and interception. A custom gateway owns its policy and store configuration. Supply your own store and public type registry when needed.
+
+## Lazy initialization
+
+Leave `spring.main.lazy-initialization=false` (the default) or mark each local handler
+service with `@Lazy(false)`. For a service supplied by a factory, put the annotation
+on the `@Bean` method. Other beans can stay lazy. Custom buses and gateways that
+route externally need no local handlers. See [handler initialization](./spring#handler-initialization).

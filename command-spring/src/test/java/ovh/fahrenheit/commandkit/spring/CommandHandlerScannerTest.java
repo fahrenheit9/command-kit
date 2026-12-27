@@ -14,6 +14,7 @@ import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Lazy;
 
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -141,11 +142,57 @@ class CommandHandlerScannerTest {
                 .hasMessageContaining("not initialized");
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void rejectsLazyHandlersAtStartupEvenAlongsideEagerHandlers(boolean mixed) {
+        // Arrange
+        var runner = new ApplicationContextRunner().withUserConfiguration(ScannerConfiguration.class)
+                .withBean("lateHandler", SuccessfulHandler.class, () -> {
+                    throw new AssertionError("Lazy handler must not be instantiated");
+                }, definition -> definition.setLazyInit(true));
+        if (mixed) {
+            runner = runner.withBean(VoidHandler.class);
+        }
+
+        // Act
+        runner.run(context -> {
+            // Assert
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasMessageContaining("lateHandler").hasMessageContaining("eager singleton")
+                    .hasMessageContaining("@Lazy(false)");
+        });
+    }
+
     @Test
-    void rejectsLateHandlersAndPreservesTheFrozenBus() {
+    void rejectsHandlerDeclaredByLazyFactoryMethod() {
+        // Arrange
+        var runner = new ApplicationContextRunner().withUserConfiguration(
+                ScannerConfiguration.class, LazyConfiguration.class);
+
+        // Act
+        runner.run(context -> {
+            // Assert
+            assertThat(context).hasFailed();
+            assertThat(context.getStartupFailure()).hasMessageContaining("lazyService")
+                    .hasMessageContaining("eager singleton");
+        });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class LazyConfiguration {
+
+        @Bean
+        @Lazy
+        SuccessfulHandler lazyService() {
+            return new SuccessfulHandler();
+        }
+    }
+
+    @Test
+    void rejectsLateHandlersHiddenBehindAnInterfaceAndPreservesTheFrozenBus() {
         // Arrange
         new ApplicationContextRunner().withUserConfiguration(ScannerConfiguration.class)
-                .withBean("lateHandler", SuccessfulHandler.class, SuccessfulHandler::new,
+                .withBean("lateHandler", HandlerApi.class, SuccessfulHandler::new,
                         definition -> definition.setLazyInit(true))
                 .run(context -> {
                     // Act & Assert
