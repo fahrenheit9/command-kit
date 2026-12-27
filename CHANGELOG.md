@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 0.3.0
+## 0.3.0
 
 - Add [command-test](command-test/README.md) with a recording bus and a scoped in-memory execution store for tests. Existing APIs are unchanged.
 - Add a [PostgreSQL example](examples/spring-postgresql/README.md) using Spring Boot, Flyway and generated jOOQ classes

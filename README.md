@@ -23,18 +23,18 @@ discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is
 
 ### Stable release
 
-Add [Command Kit](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/0.2.0)
+Add [Command Kit](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/0.3.0)
 to your Maven dependencies. For Spring or Spring Boot, use the artifact ID from the table above.
 
 ```xml
 <dependency>
     <groupId>ovh.fahrenheit.commandkit</groupId>
     <artifactId>command-core</artifactId>
-    <version>0.2.0</version>
+    <version>0.3.0</version>
 </dependency>
 ```
 
-See the [release documentation](https://github.com/fahrenheit9/command-kit/tree/v0.2.0)
+See the [release documentation](https://github.com/fahrenheit9/command-kit/tree/v0.3.0)
 for the released API. The latest [development examples](https://github.com/fahrenheit9/command-kit/blob/main/README.md#development-snapshots) follow `main`.
 
 ### Development snapshots

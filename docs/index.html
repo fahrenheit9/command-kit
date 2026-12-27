@@ -55,11 +55,11 @@ public class GreetingApplicationService {
             <p class="eyebrow">Quick start / Maven Central</p>
             <h2>Run your first command.</h2>
             <p>Use the stable release from Maven Central or <a href="#snapshots">install a development snapshot</a>.</p>
-            <p>In a Java 21+ Maven project, add <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/0.2.0">command-core</a> to the dependencies in <code>pom.xml</code>. Maven downloads the library from Central using its default configuration.</p>
+            <p>In a Java 21+ Maven project, add <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/0.3.0">command-core</a> to the dependencies in <code>pom.xml</code>. Maven downloads the library from Central using its default configuration.</p>
 <pre><code>&lt;dependency&gt;
     &lt;groupId&gt;ovh.fahrenheit.commandkit&lt;/groupId&gt;
     &lt;artifactId&gt;command-core&lt;/artifactId&gt;
-    &lt;version&gt;0.2.0&lt;/version&gt;
+    &lt;version&gt;0.3.0&lt;/version&gt;
 &lt;/dependency&gt;</code></pre>
             <p>Save this class as <code>src/main/java/Hello.java</code>. The command declares its result type, and the bus routes it to the registered function.</p>
 <pre><code>import ovh.fahrenheit.commandkit.core.Command;
@@ -82,7 +82,7 @@ public class Hello {
             <p>Run <code>Hello.main</code> in your IDE or execute the following command from your project root. Expect <strong>Hello, Ada!</strong></p>
 <pre><code>mvn compile exec:java -Dexec.mainClass=Hello</code></pre>
             <h3>Using Spring Boot 4.2?</h3>
-            <p>Change the artifact ID to <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.2.0">command-spring-starter</a> and keep the same version. Register the service shown at the top of this page, inject <code>CommandBus</code> and call <code>bus.dispatch(new Greet("Ada"))</code>. See the <a href="https://github.com/fahrenheit9/command-kit/tree/v0.2.0">release documentation</a> for the released API and examples.</p>
+            <p>Change the artifact ID to <a href="https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.3.0">command-spring-starter</a> and keep the same version. Register the service shown at the top of this page, inject <code>CommandBus</code> and call <code>bus.dispatch(new Greet("Ada"))</code>. See the <a href="https://github.com/fahrenheit9/command-kit/tree/v0.3.0">release documentation</a> for the released API and examples.</p>
         </section>
         <nav class="contents" id="contents" aria-label="Documentation contents">
             <strong>Development guide</strong>
