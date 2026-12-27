@@ -16,7 +16,7 @@ discover handlers with Spring, or let Spring Boot configure a local bus. HTTP is
 | Application | Maven artifact | How to start |
 | --- | --- | --- |
 | Plain Java | [command-core](command-core/README.md) | Build a bus with `CommandBus.builder()` |
-| Unit tests (development version) | [command-test](command-test/README.md) | Record commands or test gateway retries with Maven test scope |
+| Unit tests (0.3.0+) | [command-test](command-test/README.md) | Record commands or test gateway retries with Maven test scope |
 | Spring with explicit wiring | [command-spring](command-spring/README.md) | Add `@EnableCommandKit` to a configuration class |
 | Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
 | Spring MVC | Spring integration above plus MVC and Jackson 3 | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
@@ -116,7 +116,10 @@ java -jar examples/spring-demo/target/spring-demo-*-exec.jar
 ```
 
 See [plain Java](examples/plain-java), [Spring Boot without Web](examples/spring-bus)
-and [Spring MVC with retries](examples/spring-demo). On Windows use `;` between classpath entries.
+and [Spring MVC with retries](examples/spring-demo). To replay across restarts, follow
+the [PostgreSQL setup](examples/spring-postgresql/README.md#run-the-application).
+Both HTTP examples use port 8080 by default. Run one at a time.
+On Windows use `;` between classpath entries.
 
 ```sh
 curl -i -X POST http://localhost:8080/api/commands \
@@ -265,6 +268,24 @@ The gateway defaults to `disabled` without a store and `optional` with one.
 Explicit `optional` or `required` needs a `CommandExecutionStore` at startup.
 Omit the field for an unkeyed call. A null, blank or malformed key returns 400.
 Use `required` when callers must provide a retry key.
+
+## Testing commands
+
+Add [command-test](command-test/README.md) with Maven scope `test` and the same
+version as `command-core` (0.3.0 or later, including the 0.3.0 development snapshot).
+Use `RecordingCommandBus` to check which commands a caller sends and simulate
+results or exceptions. Use `InMemoryCommandExecutionStore` with a gateway to
+test scoped retries and conflicts. Neither helper requires Spring.
+
+The [registration test](examples/spring-demo/src/test/java/ovh/fahrenheit/commandkit/example/RegistrationReplayTest.java)
+uses a real handler. The [fingerprint test](examples/spring-postgresql/src/test/java/ovh/fahrenheit/commandkit/example/postgresql/PostgresDemoTest.java)
+uses both helpers without a database. To verify transaction boundaries and
+concurrent reservations against PostgreSQL, run the following command with a
+Docker-compatible runtime.
+
+```sh
+mvn -Ppostgresql -pl examples/spring-postgresql -am verify
+```
 
 ## Idempotency boundary
 

@@ -134,7 +134,7 @@ manual procedure below and keep the protections in place.
 
 5. The workflow checks the tag, branch ancestry, module versions and notes, then gates
    deployment on Java 21 and 25 verification. Approve the environment if prompted.
-   Maven signs and publishes the parent, core, Spring adapter and Boot starter with sources and
+   Maven signs and publishes the parent, core, test utilities, Spring adapter and Boot starter with sources and
    Javadoc for all four libraries. All examples stay out of the deployment.
 6. After Central confirms publication, the workflow creates the GitHub Release.
    Only the highest stable version gets the Latest label.

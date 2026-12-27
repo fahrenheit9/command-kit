@@ -90,7 +90,9 @@ public class Hello {
             <a href="#architecture">Architecture</a>
             <a href="#sequences">Sequence diagrams</a>
             <a href="#examples">Run local examples</a>
+            <a href="#postgresql">PostgreSQL example</a>
             <a href="#integration">Installation</a>
+            <a href="#testing">Testing commands</a>
             <a href="#java">Plain Java</a>
             <a href="#spring">Spring handlers</a>
             <a href="#boot">Boot properties</a>
@@ -287,6 +289,12 @@ java -jar examples/spring-bus/target/spring-bus-*.jar</code></pre>
             <p>You receive HTTP 200 with the new user ID. Read the original execution ID from <code>Command-Id</code> and the current operation UUID from <code>Correlation-Id</code>. Supply one optional <code>Correlation-Id</code> UUID to correlate requests.</p>
 <pre><code>{"value":"7ff212b6-dd4a-45b4-bdf7-a4624b44f662"}</code></pre>
             <p>Repeat the same request to receive the same result and <code>Idempotency-Replayed: true</code>. Reusing the key with a different name returns 409. Omit the key to run a fresh command. Void handlers return 204. Restarting clears the demo store.</p>
+            <h3 id="postgresql">Replay a request after a restart</h3>
+            <p>The <a href="https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-postgresql">PostgreSQL example</a> serves the same HTTP commands. Stop the in-memory demo to free port 8080. Follow the <a href="https://github.com/fahrenheit9/command-kit/blob/main/examples/spring-postgresql/README.md#run-the-application">database and HMAC setup</a> and start the application from the repository root.</p>
+<pre><code>java -jar examples/spring-postgresql/target/spring-postgresql-*.jar</code></pre>
+            <p>Send the request above, restart the PostgreSQL demo with the same database and HMAC key, then send it again. The second response should contain the original user ID and <code>Command-Id</code> with <code>Idempotency-Replayed: true</code>. Check <code>GET /users</code> for a single new user.</p>
+            <p>Flyway applies the migrations at startup. Maven generates jOOQ classes from the SQL files without a running database. To exercise concurrent submissions, rollback, migrations and cleanup in a disposable PostgreSQL instance, start a Docker-compatible runtime and run the integration tests.</p>
+<pre><code>mvn -Ppostgresql -pl examples/spring-postgresql -am verify</code></pre>
             <a class="return" href="#contents">Back to contents ↑</a>
         </section>
         <section id="integration">
@@ -522,12 +530,12 @@ IdempotencyScopeResolver idempotencyScopeResolver(CurrentWorkspace workspace) {
         CommandSubmission&lt;R&gt; submission,
         CommandReceipt candidate,
         Supplier&lt;R&gt; handler);</code></pre>
-            <p>A scoped store implements <code>executeScoped</code> with an extra first parameter of type <code>IdempotencyScope</code>. The gateway calls this method even for <code>IdempotencyScope.GLOBAL</code>. Put Spring’s <code>@Transactional</code> on the public implementation and include business writes in the same transaction.</p>
+            <p>A scoped store implements <code>executeScoped</code> with an extra first parameter of type <code>IdempotencyScope</code>. The gateway calls this method even for <code>IdempotencyScope.GLOBAL</code>. Start or join a transaction covering the reservation, handler writes, receipt and result. The <a href="#postgresql">PostgreSQL example</a> uses Spring transaction management and versioned result formats. If the store joins an outer transaction, the result stays provisional until that transaction commits.</p>
             <ol class="steps">
                 <li>Atomically reserve the complete scope and key pair or read its committed entry. Preserve component order and case, for example with a JSON array. Use the empty array for global keys. Avoid delimiter joins and the redacted <code>toString()</code>.</li>
                 <li>On a hit, compare the command type and complete fingerprint. Throw <code>IdempotencyConflictException</code> on mismatch. Otherwise return <code>stored.asReplay()</code> with the original receipt and result. The current attempt still has its own ID.</li>
                 <li>On a miss, invoke <code>handler.get()</code> once on the calling thread. Save the fingerprint and <code>new CommandExecution&lt;&gt;(candidate, result)</code> atomically with the business changes. Preserve null results. Roll back the reservation on failure.</li>
-                <li>Make concurrent retries converge on the committed entry. Version stored results across deployments and retain them for the agreed retry window. After expiry, reuse of a key can trigger fresh execution.</li>
+                <li>Make concurrent retries converge on the committed entry. Version stored results across deployments and retain them for the agreed retry window. After deletion, reuse of a key can trigger fresh execution. If the connection fails during commit, retry with the same scope, key and input in a fresh transaction. See the <a href="https://github.com/fahrenheit9/command-kit/blob/main/docs/adr/0014-execution-guarantees.md">execution guarantees</a> for failure recovery and external effects.</li>
             </ol>
             <aside><strong>The demo is intentionally temporary.</strong> Its synchronized in-memory store illustrates replay behavior in one process. Production needs durable storage and transaction boundaries covering business writes. External effects generally need an outbox.</aside>
             <a class="return" href="#contents">Back to contents ↑</a>
@@ -563,17 +571,44 @@ IdempotencyScopeResolver idempotencyScopeResolver() {
             <p>Derive identity from authenticated server state. Treat correlation IDs, payload fields and retry keys as client input. Keep credentials and sensitive data out of metadata and logs.</p>
             <a class="return" href="#contents">Back to contents ↑</a>
         </section>
+        <section id="testing">
+            <p class="eyebrow">10 / Testing</p>
+            <h2>Test a command retry without Spring.</h2>
+            <p>Use <a href="https://github.com/fahrenheit9/command-kit/tree/main/command-test">command-test</a> with Command Kit 0.3.0 or later. For a development build, follow the <a href="#snapshots">snapshot instructions</a>. Use the same version as <code>command-core</code>, set the artifact ID to <code>command-test</code> and add <code>&lt;scope&gt;test&lt;/scope&gt;</code> to the dependency. The helpers require only the core library.</p>
+            <p>Use the <code>Greet</code> record from the quick start. Import the core types, <code>java.time.Clock</code>, <code>java.util.UUID</code> and the two helpers from <code>ovh.fahrenheit.commandkit.test</code>. This test fails if the gateway dispatches the same request twice.</p>
+<pre><code>var bus = new RecordingCommandBus();
+bus.when(Greet.class).thenReturn("Hello, Ada!");
+
+var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
+        new InMemoryCommandExecutionStore(), Clock.systemUTC());
+var request = new CommandSubmission&lt;&gt;(new Greet("Ada"), "Greet",
+        new IdempotencyKey(UUID.randomUUID()),
+        CommandFingerprinter.SHA256.fingerprint("Ada"));
+
+var first = gateway.execute(request);
+var retry = gateway.execute(request);
+
+bus.assertDispatched(new Greet("Ada"));
+bus.assertDispatchCount(1);
+if (!retry.equals(first.asReplay())) {
+    throw new AssertionError("Expected the original greeting to be replayed");
+}</code></pre>
+            <p>Use <code>assertNotDispatched(Greet.class)</code> when a caller should reject a request before dispatch. Configure <code>thenReturn(null)</code> for a void command or <code>thenThrow(failure)</code> for an exception. Failed attempts count too. An unconfigured command raises <code>AssertionError</code>.</p>
+            <p>Use a fresh bus and store per test. Both retain references, so changes to mutable objects remain visible. Each store serializes execution within one instance. It cannot verify transaction rollback, durability or coordination across processes. Use the <a href="#postgresql">PostgreSQL integration tests</a> for database guarantees.</p>
+            <p>The <a href="https://github.com/fahrenheit9/command-kit/blob/main/examples/spring-demo/src/test/java/ovh/fahrenheit/commandkit/example/RegistrationReplayTest.java">registration test</a> runs a real handler. The <a href="https://github.com/fahrenheit9/command-kit/blob/main/examples/spring-postgresql/src/test/java/ovh/fahrenheit/commandkit/example/postgresql/PostgresDemoTest.java">fingerprint test</a> uses a recording bus to check that changed input is rejected before a second dispatch.</p>
+            <a class="return" href="#contents">Back to contents ↑</a>
+        </section>
         <section id="releases">
-            <p class="eyebrow">10 / Resources</p>
+            <p class="eyebrow">11 / Resources</p>
             <h2>Examples and releases.</h2>
-            <p>The project includes tests, an executable Spring example, and workflows for Java 21/25 verification, GitHub Pages, and signed Maven Central releases. See <a href="https://github.com/fahrenheit9/command-kit/releases">GitHub Releases</a> for available versions and release notes.</p>
+            <p>CI verifies the four examples on Java 21 and 25. Maven Central publishes the parent POM and four libraries. The examples, migrations and generated jOOQ classes stay in the example projects. See <a href="https://github.com/fahrenheit9/command-kit/releases">GitHub Releases</a> for available versions and release notes.</p>
             <p>The <a href="https://github.com/fahrenheit9/command-kit/tree/main/docs/adr">architecture decision records</a> explain the project scope and the choices behind the public API.</p>
             <p>Maintainers can follow the <a href="https://github.com/fahrenheit9/command-kit/blob/main/RELEASING.md">release guide</a> to publish a new version or backport a fix.</p>
             <p>Native images are outside the verified JVM matrix. Test reflection, proxies and JSON binding in your own native executable. See the <a href="https://github.com/fahrenheit9/command-kit/blob/main/CONTRIBUTING.md">contribution guide</a> for development conventions.</p>
             <div class="cards">
                 <article><h3><a href="https://github.com/fahrenheit9/command-kit/tree/main/examples/plain-java">Plain Java</a></h3><p>Build a bus and dispatch a typed greeting without a framework.</p></article>
                 <article><h3><a href="https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-bus">Spring Boot</a></h3><p>Discover an application service and run a local command without HTTP.</p></article>
-                <article><h3><a href="https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-demo">MVC demo</a></h3><p>Inspect the registry, validators, interceptor and in-memory replay store.</p></article>
+                <article><h3><a href="https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-demo">MVC demo</a></h3><p>Compare the in-memory store with the <a href="#postgresql">PostgreSQL example</a> using the same HTTP commands.</p></article>
             </div>
             <a class="return" href="#contents">Back to contents ↑</a>
         </section>
