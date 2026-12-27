@@ -23,18 +23,18 @@ configure Spring explicitly or register handlers with the JDK alone. HTTP is opt
 
 ### Stable release
 
-Add the [Spring Boot starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.3.0)
+Add the [Spring Boot starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.4.0)
 to your Maven dependencies. For plain Java, use `command-core` instead.
 
 ```xml
 <dependency>
     <groupId>ovh.fahrenheit.commandkit</groupId>
     <artifactId>command-spring-starter</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 
-See the [release documentation](https://github.com/fahrenheit9/command-kit/tree/v0.3.0)
+See the [release documentation](https://github.com/fahrenheit9/command-kit/tree/v0.4.0)
 for the released API. The latest [development examples](https://github.com/fahrenheit9/command-kit/blob/main/README.md#development-snapshots) follow `main`.
 
 ### Development snapshots

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 0.4.0
+## 0.4.0
 
 - Fail at startup when a detectable lazy handler would be missing from the frozen Spring registry.
 - Split the documentation into searchable VitePress guides and preserve existing bookmarks.
