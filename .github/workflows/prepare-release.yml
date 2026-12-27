@@ -48,9 +48,16 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
       - name: Verify the stable reactor
         run: |
           mvn -B -ntp clean verify
+          npm ci --prefix docs
+          npm --prefix docs run build
           python3 scripts/check-docs.py
           python3 scripts/test_release.py
       - name: Check the next development version
@@ -58,6 +65,8 @@ jobs:
           python3 scripts/prepare-release.py advance "$GITHUB_REF_NAME" "$RELEASE" "$NEXT_VERSION"
           git diff --check
           mvn -B -ntp validate
+          npm --prefix docs run build
+          python3 scripts/check-docs.py
 
   tag:
     if: ${{ !inputs.dry_run }}

@@ -1,6 +1,5 @@
 """Exercise release checks against a temporary Maven reactor."""
 
-import html
 import re
 import runpy
 import shutil
@@ -17,14 +16,10 @@ validate = runpy.run_path(str(Path(__file__).with_name("check-release.py")))["va
 class DocumentationAssertions:
 
     def check_examples(self, root, stable, snapshot):
-        for path in (root / "README.md", root / "docs/index.html"):
-            with self.subTest(path=path):
-                source = html.unescape(path.read_text())
-                self.assertEqual(re.findall(r"<version>(.*?)</version>", source), [stable, snapshot])
-                self.assertIn(f"/command-core/{stable}", source)
-                self.assertIn(f"/command-kit/tree/v{stable}", source)
-                if path.suffix == ".html":
-                    self.assertIn(f"/command-spring-starter/{stable}", source)
+        source = (root / "README.md").read_text()
+        self.assertEqual(re.findall(r"<version>(.*?)</version>", source), [stable, snapshot])
+        self.assertIn(f"/command-core/{stable}", source)
+        self.assertIn(f"/command-kit/tree/v{stable}", source)
 
 
 class DocumentationTest(DocumentationAssertions, unittest.TestCase):
@@ -121,7 +116,7 @@ class PreparationTest(DocumentationAssertions, unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
 
-        for name in ("pom.xml", "README.md", "docs/index.html", "scripts/set-version.py",
+        for name in ("pom.xml", "README.md", "scripts/set-version.py",
                      "scripts/check-release.py", "scripts/prepare-release.py"):
             self.copy(name)
 

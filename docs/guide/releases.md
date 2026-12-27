@@ -1,0 +1,35 @@
+# Releases and reference
+
+## Stable and development versions
+
+Use the [__STABLE__ release documentation](https://github.com/fahrenheit9/command-kit/tree/v__STABLE__) for the published API. This site follows [main](https://github.com/fahrenheit9/command-kit/tree/main). Check the [changelog](https://github.com/fahrenheit9/command-kit/blob/main/CHANGELOG.md) for changes since the latest release.
+
+CI verifies the four examples on Java 21 and 25. The 0.4.0 release build includes the parent POM and five libraries. The examples, migrations and generated jOOQ classes stay in the example projects. See [GitHub Releases](https://github.com/fahrenheit9/command-kit/releases) for available versions and release notes.
+
+## Module guides
+
+- [Core API](https://github.com/fahrenheit9/command-kit/tree/main/command-core)
+- [Testing utilities](https://github.com/fahrenheit9/command-kit/tree/main/command-test)
+- [Spring integration](https://github.com/fahrenheit9/command-kit/tree/main/command-spring)
+- [MVC transport](https://github.com/fahrenheit9/command-kit/tree/main/command-spring-web)
+- [Spring Boot starter](https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter)
+
+## Project reference
+
+The [coverage report](https://fahrenheit9.github.io/command-kit/coverage/) tracks lines and branches across the library modules.
+
+The [architecture decision records](https://github.com/fahrenheit9/command-kit/tree/main/docs/adr) explain the project scope and the choices behind the public API.
+
+Maintainers can follow the [release guide](https://github.com/fahrenheit9/command-kit/blob/main/RELEASING.md) to publish a new version or backport a fix.
+
+Native images are outside the verified JVM matrix. Test reflection, proxies and JSON binding in your own native executable. See the [contribution guide](https://github.com/fahrenheit9/command-kit/blob/main/CONTRIBUTING.md) for development conventions.
+
+## Example projects
+
+**[Plain Java](https://github.com/fahrenheit9/command-kit/tree/main/examples/plain-java)** — Build a bus and dispatch a typed greeting without a framework.
+
+**[Spring Boot](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-bus)** — Discover an application service and run a local command without HTTP.
+
+**[MVC demo](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-demo)** — Compare the in-memory store with the [PostgreSQL example](./examples#postgresql) using the same HTTP commands.
+
+**[PostgreSQL](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-postgresql)** — Follow a retry across restarts with Flyway and jOOQ.

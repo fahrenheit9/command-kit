@@ -2,6 +2,7 @@
 
 ## Unreleased — 0.4.0
 
+- Split the documentation into searchable VitePress guides and preserve existing bookmarks.
 - Review existing Spring Security beans when upgrading. The default scanner now
   applies [role hierarchies, role prefixes and permission evaluators](command-spring/README.md#customize-command-expressions)
   to `@CommandAuthorize` on direct dispatch and before replay lookup.

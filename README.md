@@ -134,7 +134,7 @@ request. The demo clears its users and replay history on restart.
 
 ## Command flow
 
-[Explore sequence diagrams for execution, retries, conflicts and failures](https://fahrenheit9.github.io/command-kit/#sequences).
+[Explore sequence diagrams for execution, retries, conflicts and failures](https://fahrenheit9.github.io/command-kit/guide/sequences.html).
 
 ```mermaid
 flowchart TD
@@ -205,7 +205,7 @@ The default gateway checks current permissions on every retry. If a manager
 loses edit access, the MVC endpoint returns HTTP 403 before reading the saved
 result. An unauthenticated request reaching a protected handler gets HTTP 401.
 
-See the [Spring Security guide](https://fahrenheit9.github.io/command-kit/#security)
+See the [Spring Security guide](https://fahrenheit9.github.io/command-kit/guide/security.html)
 for a complete example, [bean configuration](command-spring/README.md#customize-command-expressions)
 and [retry isolation by principal](command-spring-starter/README.md#spring-security).
 
@@ -341,12 +341,12 @@ See [validation, interception and testing](command-spring/README.md) and the
 ## Documentation and development
 
 - [Architecture decision records](docs/adr/README.md)
-- [Documentation website source](docs/index.html): overview, integration, lifecycle and boundaries.
+- [Documentation website source](docs/index.md): overview, integration, lifecycle and boundaries.
 - [Core API](command-core/README.md) and [Spring integration](command-spring/README.md).
 - [Publishing to Maven Central and GitHub Pages](RELEASING.md).
 - [Contributing](CONTRIBUTING.md), [security](SECURITY.md), [changelog](CHANGELOG.md).
 
-Preview the site: `python3 -m http.server 8000 --directory docs`.
+[Build and preview the documentation locally](CONTRIBUTING.md#documentation).
 CI tests Java 21 and 25. No external database or broker is needed.
 
 Licensed under [MIT](LICENSE).

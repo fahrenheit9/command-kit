@@ -26,37 +26,34 @@ for path in files:
     updates[path] = source.replace(marker, marker.replace(old, sys.argv[1]))
 
 target = sys.argv[1]
-for path in (root / "README.md", root / "docs/index.html"):
-    source = path.read_text()
-    opening, closing = ("<version>", "</version>")
-    if path.suffix == ".html":
-        opening, closing = ("&lt;version&gt;", "&lt;/version&gt;")
+# VitePress renders the same release and snapshot versions from the README.
+path = root / "README.md"
+source = path.read_text()
+opening, closing = "<version>", "</version>"
 
-    if target.endswith("-SNAPSHOT"):
-        snapshot = old.removesuffix("-SNAPSHOT") + "-SNAPSHOT"
-        markers = [opening + snapshot + closing]
-        previous = snapshot
-    else:
-        versions = re.findall(opening + r"(\d+\.\d+\.\d+)" + closing, source)
-        if len(versions) != 1:
-            sys.exit(f"Expected one stable dependency in {path}")
+if target.endswith("-SNAPSHOT"):
+    snapshot = old.removesuffix("-SNAPSHOT") + "-SNAPSHOT"
+    markers = [opening + snapshot + closing]
+    previous = snapshot
+else:
+    versions = re.findall(opening + r"(\d+\.\d+\.\d+)" + closing, source)
+    if len(versions) != 1:
+        sys.exit(f"Expected one stable dependency in {path}")
 
-        previous = versions[0]
-        markers = [
-            opening + previous + closing,
-            f"/command-core/{previous}",
-            f"/command-kit/tree/v{previous}",
-        ]
-        if path.suffix == ".html":
-            markers.append(f"/command-spring-starter/{previous}")
+    previous = versions[0]
+    markers = [
+        opening + previous + closing,
+        f"/command-core/{previous}",
+        f"/command-kit/tree/v{previous}",
+    ]
 
-    for marker in markers:
-        if source.count(marker) != 1:
-            sys.exit(f"Expected exactly one {marker} in {path}")
+for marker in markers:
+    if source.count(marker) != 1:
+        sys.exit(f"Expected exactly one {marker} in {path}")
 
-        source = source.replace(marker, marker.replace(previous, target))
+    source = source.replace(marker, marker.replace(previous, target))
 
-    updates[path] = source
+updates[path] = source
 
 for path, content in updates.items():
     path.write_text(content)
