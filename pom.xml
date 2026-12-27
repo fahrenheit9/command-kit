@@ -50,6 +50,7 @@
 
     <modules>
         <module>command-core</module>
+        <module>command-test</module>
         <module>command-spring</module>
         <module>command-spring-starter</module>
         <module>examples/plain-java</module>

@@ -2,6 +2,7 @@
 
 ## Unreleased — 0.3.0
 
+- Add [command-test](command-test/README.md) with a recording bus and a scoped in-memory execution store for tests. Existing APIs are unchanged.
 - Add a [PostgreSQL example](examples/spring-postgresql/README.md) using Spring Boot, Flyway and generated jOOQ classes
   with scoped reservations, versioned result formats, application-owned migrations
   and bounded cleanup. The optional `postgresql` profile runs integration tests in containers.

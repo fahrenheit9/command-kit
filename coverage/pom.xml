@@ -21,6 +21,12 @@
     <dependencies>
         <dependency>
             <groupId>ovh.fahrenheit.commandkit</groupId>
+            <artifactId>command-test</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>ovh.fahrenheit.commandkit</groupId>
             <artifactId>command-core</artifactId>
             <version>${project.version}</version>
         </dependency>
