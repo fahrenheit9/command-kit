@@ -148,6 +148,14 @@
 
     <profiles>
         <profile>
+            <id>benchmarks</id>
+            <properties>
+                <!-- JMH needs the store classes on a regular classpath. -->
+                <spring-boot.repackage.skip>true</spring-boot.repackage.skip>
+            </properties>
+        </profile>
+
+        <profile>
             <id>observability</id>
             <dependencies>
                 <dependency>

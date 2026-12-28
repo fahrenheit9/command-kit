@@ -2,6 +2,8 @@
 
 ## Unreleased — 0.5.0
 
+- Add opt-in JMH benchmarks and a reproducible Steam Deck baseline for the
+  command pipeline, telemetry and execution stores.
 - Run the PostgreSQL demo with an optional Compose stack, a provisioned Grafana
   dashboard and a live check for execution, replay, conflict and validation failure.
 - Add opt-in Micrometer observations for gateway submissions, executions and
