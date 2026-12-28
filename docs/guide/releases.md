@@ -4,7 +4,7 @@
 
 Use the [__STABLE__ release documentation](https://github.com/fahrenheit9/command-kit/tree/v__STABLE__) for the published API. This site follows [main](https://github.com/fahrenheit9/command-kit/tree/main). Check the [changelog](https://github.com/fahrenheit9/command-kit/blob/main/CHANGELOG.md) for changes since the latest release.
 
-CI verifies the four examples on Java 21 and 25. The 0.4.0 release build includes the parent POM and five libraries. The examples, migrations and generated jOOQ classes stay in the example projects. See [GitHub Releases](https://github.com/fahrenheit9/command-kit/releases) for available versions and release notes.
+CI verifies the four examples on Java 21 and 25. The 0.6.0 release build includes the parent POM and six libraries. The examples, migrations and generated jOOQ classes stay in the example projects. See [GitHub Releases](https://github.com/fahrenheit9/command-kit/releases) for available versions and release notes.
 
 ## Module guides
 
@@ -12,6 +12,7 @@ CI verifies the four examples on Java 21 and 25. The 0.4.0 release build include
 - [Testing utilities](https://github.com/fahrenheit9/command-kit/tree/main/command-test)
 - [Spring integration](https://github.com/fahrenheit9/command-kit/tree/main/command-spring)
 - [MVC transport](https://github.com/fahrenheit9/command-kit/tree/main/command-spring-web)
+- [OpenAPI](https://github.com/fahrenheit9/command-kit/tree/main/command-spring-openapi)
 - [Spring Boot starter](https://github.com/fahrenheit9/command-kit/tree/main/command-spring-starter)
 
 ## Project reference

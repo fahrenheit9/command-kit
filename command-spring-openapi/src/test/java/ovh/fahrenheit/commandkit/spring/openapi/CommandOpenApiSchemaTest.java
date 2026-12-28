@@ -1,9 +1,10 @@
-package ovh.fahrenheit.commandkit.spring;
+package ovh.fahrenheit.commandkit.spring.openapi;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.junit.jupiter.api.Test;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
+import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -37,7 +38,9 @@ class CommandOpenApiSchemaTest {
         assertThat(fields.at("/mode/type").asString()).isEqualTo("string");
         assertThat(fields.at("/date/type").asString()).isEqualTo("string");
         assertThat(fields.at("/amounts/additionalProperties/type").asString()).isEqualTo("number");
-        assertThat(fields.at("/children/items").isEmpty()).isTrue();
+        var reference = fields.at("/children/items/$ref").asString();
+        assertThat(reference).startsWith("#/components/schemas/Shape");
+        assertThat(document.at(reference.substring(1)).required("properties")).isEqualTo(fields);
         assertThat(document.at("/components/schemas/Result1/items/type").asString()).isEqualTo("integer");
         assertThat(document.toString()).doesNotContain("Save", "Mode", "java.util", "ovh.fahrenheit");
     }

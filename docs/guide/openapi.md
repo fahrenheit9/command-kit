@@ -4,6 +4,20 @@ Since 0.6.0, Command Kit can publish a standalone OpenAPI 3.1 JSON document.
 It describes the command POST route and only the names in the application's
 `CommandTypeRegistry`. Internal handlers stay out of the contract.
 
+## Install the optional module
+
+Use the same Command Kit version for all modules. The OpenAPI artifact includes
+the MVC transport and Swagger Core 3. Applications using only `command-spring-web`
+keep their existing dependencies. The Boot starter treats both artifacts as optional.
+
+```xml
+<dependency>
+    <groupId>ovh.fahrenheit.commandkit</groupId>
+    <artifactId>command-spring-openapi</artifactId>
+    <version>${command-kit.version}</version>
+</dependency>
+```
+
 ## Spring Boot
 
 Install the [MVC endpoint](./http#enable-the-endpoint) and enable both options.
@@ -31,6 +45,8 @@ document should be available. Use the same Jackson 3 mapper as the MVC
 message converter and the command decoder.
 
 ```java
+import ovh.fahrenheit.commandkit.spring.openapi.CommandOpenApiController;
+
 @Bean
 CommandOpenApiController commandOpenApiController(
         ObjectMapper mapper, CommandTypeRegistry registry, CommandGateway gateway,
@@ -104,10 +120,9 @@ union result. Wrap the generated operation per command and test the actual
 wire format. Send `Accept: application/json` for JSON string results.
 A null result for a regular type can produce an empty 200 response.
 
-The generator uses Jackson property discovery for inputs and outputs,
+Swagger Core resolves the schemas with the host Jackson mapper,
 including naming strategies, ignored properties and output `@JsonValue`.
 It does not execute handlers or infer arbitrary custom serializers, runtime
 validation, nullability, polymorphic payloads, security filters or host error
-advice. Recursive references and deeply nested types use an unconstrained
-schema at the cutoff. Review these cases before publishing generated clients.
+advice. Nested and recursive models can use document-local schema references. Review these cases before publishing generated clients.
 The document is independent of any application-wide Swagger UI or springdoc route.

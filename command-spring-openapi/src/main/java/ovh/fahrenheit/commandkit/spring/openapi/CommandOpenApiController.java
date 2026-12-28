@@ -1,9 +1,10 @@
-package ovh.fahrenheit.commandkit.spring;
+package ovh.fahrenheit.commandkit.spring.openapi;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 

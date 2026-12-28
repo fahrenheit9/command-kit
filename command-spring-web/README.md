@@ -7,7 +7,8 @@ the servlet runtime.
 
 ## OpenAPI
 
-Enable `commandkit.web.openapi.enabled=true` with the Boot MVC endpoint or explicitly
+Add [command-spring-openapi](../command-spring-openapi/README.md) and enable
+`commandkit.web.openapi.enabled=true` with the Boot MVC endpoint or explicitly
 register `CommandOpenApiController` in Spring MVC. See the [OpenAPI guide](../docs/guide/openapi.md)
 for a client example, migration rules and generator limits.
 

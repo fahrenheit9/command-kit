@@ -29,7 +29,7 @@ import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.spring.CommandAuthorize;
 import ovh.fahrenheit.commandkit.spring.CommandController;
 import ovh.fahrenheit.commandkit.spring.CommandHttpAdvice;
-import ovh.fahrenheit.commandkit.spring.CommandOpenApiController;
+import ovh.fahrenheit.commandkit.spring.openapi.CommandOpenApiController;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
 import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
 import ovh.fahrenheit.commandkit.spring.CommandLoggingInterceptor;
@@ -165,6 +165,21 @@ class CommandKitAutoConfigurationTest {
             assertThat(application).hasSingleBean(CommandBus.class)
                     .doesNotHaveBean(CommandLoggingInterceptor.class)
                     .hasSingleBean(CommandGateway.class);
+        });
+    }
+
+    @Test
+    void webStillWorksWhenTheOptionalOpenApiModuleIsAbsent() {
+        // Arrange
+        var context = web.withClassLoader(new FilteredClassLoader("ovh.fahrenheit.commandkit.spring.openapi",
+                        "io.swagger.v3"))
+                .withPropertyValues("commandkit.web.enabled=true", "commandkit.web.openapi.enabled=true");
+
+        // Act
+        context.run(application -> {
+            // Assert
+            assertThat(application).hasNotFailed().hasSingleBean(CommandController.class)
+                    .doesNotHaveBean("commandOpenApiController");
         });
     }
 

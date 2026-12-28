@@ -55,6 +55,7 @@
         <module>command-test</module>
         <module>command-spring</module>
         <module>command-spring-web</module>
+        <module>command-spring-openapi</module>
         <module>command-spring-starter</module>
         <module>examples/plain-java</module>
         <module>examples/spring-bus</module>

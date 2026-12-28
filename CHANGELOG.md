@@ -4,7 +4,8 @@
 
 - Add a [TypeScript and Angular example](docs/guide/typescript.md) with generated command classes, typed results and retry options.
 
-- Publish an opt-in [OpenAPI 3.1 document](docs/guide/openapi.md) for registered
+- Add the optional `command-spring-openapi` module with Swagger Core 3.
+  Publish an opt-in [OpenAPI 3.1 document](docs/guide/openapi.md) for registered
   HTTP commands, versions, aliases, typed results and problem responses.
 
 - Register versioned HTTP names and explicit aliases with `CommandTypeRegistry.builder()`.

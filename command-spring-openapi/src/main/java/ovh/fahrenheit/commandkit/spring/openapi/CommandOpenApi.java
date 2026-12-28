@@ -1,9 +1,10 @@
-package ovh.fahrenheit.commandkit.spring;
+package ovh.fahrenheit.commandkit.spring.openapi;
 
 import org.springframework.http.HttpStatus;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
 import ovh.fahrenheit.commandkit.core.NoResult;
+import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -19,12 +20,9 @@ final class CommandOpenApi {
 
     private final IdempotencyPolicy policy;
 
-    private final CommandJsonSchemas schemas;
-
     CommandOpenApi(ObjectMapper mapper, IdempotencyPolicy policy) {
         this.mapper = mapper;
         this.policy = policy;
-        schemas = new CommandJsonSchemas(mapper);
     }
 
     ObjectNode generate(CommandTypeRegistry registry, String path) {
@@ -36,6 +34,7 @@ final class CommandOpenApi {
         }
 
         var components = document.putObject("components").putObject("schemas");
+        var schemas = new CommandJsonSchemas(mapper, components);
         var post = paths.putObject(path).putObject("post").put("operationId", "submitCommand");
         var correlation = post.putArray("parameters").addObject().put("in", "header").put("name", "Correlation-Id");
         correlation.putObject("schema").put("type", "string").put("format", "uuid");
