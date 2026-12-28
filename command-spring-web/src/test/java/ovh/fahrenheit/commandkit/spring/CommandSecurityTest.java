@@ -106,14 +106,16 @@ class CommandSecurityTest {
     void checksEveryHttpAttemptBeforeLookupAndDoesNotLeakDeniedResults() {
         // Arrange
         context.withUserConfiguration(NestedDecorators.class).withBean(Service.class).run(application -> {
-            var mvc = MockMvcBuilders.standaloneSetup(application.getBean(CommandController.class)).build();
+            var mvc = MockMvcBuilders.standaloneSetup(application.getBean(CommandController.class))
+                    .setControllerAdvice(application.getBean(CommandHttpAdvice.class)).build();
             var store = application.getBean(Store.class);
             var request = post("/api/commands").contentType(MediaType.APPLICATION_JSON).content("""
                     {"type":"read","data":{"tenant":"north"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}
                     """);
 
             // Act & Assert
-            mvc.perform(request).andExpect(status().isUnauthorized()).andExpect(content().string(""))
+            mvc.perform(request).andExpect(status().isUnauthorized())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                     .andExpect(header().doesNotExist("Command-Id"));
 
             // Arrange
@@ -128,7 +130,8 @@ class CommandSecurityTest {
             login("Alice", "OTHER");
 
             // Act & Assert
-            mvc.perform(request).andExpect(status().isForbidden()).andExpect(content().string(""))
+            mvc.perform(request).andExpect(status().isForbidden())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                     .andExpect(header().doesNotExist("Idempotency-Replayed"));
 
             // Assert

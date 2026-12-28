@@ -6,12 +6,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ovh.fahrenheit.commandkit.core.*;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -38,7 +44,8 @@ class CommandHttpTest {
         var decoder = new CommandDecoder(new ObjectMapper(), new CommandTypeRegistry(Map.of(
                 "Example", Example.class, "Change", Change.class)));
 
-        mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway)).build();
+        mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway))
+                .setControllerAdvice(new CommandHttpAdvice()).build();
     }
 
     @Test
@@ -84,7 +91,8 @@ class CommandHttpTest {
         }).build();
         var types = new CommandTypeRegistry(Map.of("Example", Example.class));
         var controller = new CommandController(new CommandDecoder(new ObjectMapper(), types), new CommandGateway(bus));
-        var endpoint = MockMvcBuilders.standaloneSetup(controller).build();
+        var endpoint = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new CommandHttpAdvice()).build();
         var correlation = UUID.randomUUID().toString();
         var spoofedId = UUID.randomUUID().toString();
 
@@ -173,7 +181,11 @@ class CommandHttpTest {
     void unknownTypeNeverReachesGateway() throws Exception {
         // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("java.lang.Runtime", "{}")))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .doesNotContain("java.lang.Runtime", "Exception"));
 
         // Assert
         verifyNoInteractions(gateway);
@@ -226,7 +238,9 @@ class CommandHttpTest {
 
         // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", "{\"content\":\"Hello\"}")))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(409));
     }
 
     @Test
@@ -238,6 +252,93 @@ class CommandHttpTest {
 
         // Assert
         verifyNoInteractions(gateway);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"a\\n\\\"b\"", "42", "true", "false"})
+    void negotiatedJsonIsAValidScalar(String json) throws Exception {
+        // Arrange
+        var value = new ObjectMapper().readValue(json, Object.class);
+        when(gateway.execute(any())).thenReturn(new CommandExecution<>(
+                new CommandReceipt(new CommandId(commandId), null, "Example", Instant.EPOCH), value));
+
+        // Act & Assert
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON).content(envelope("Example", "{}")))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().string(json));
+    }
+
+    @Test
+    void technicalFailuresDoNotExposeMessagesOrClassNames() throws Exception {
+        // Arrange
+        when(gateway.execute(any())).thenThrow(new IllegalStateException("private"));
+
+        // Act & Assert
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON).content(envelope("Example", "{}")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.title").value("Internal Server Error"))
+                .andExpect(jsonPath("$.detail").doesNotExist())
+                .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                        .doesNotContain("private", "Exception", "ovh.fahrenheit"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void invalidHostScopeFailsBeforeStoreAccess(boolean global) throws Exception {
+        // Arrange
+        var store = mock(ScopedCommandExecutionStore.class);
+        var scoped = new CommandGateway(CommandBus.builder().build(), CommandAuthorizer.PERMIT_ALL,
+                store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL,
+                () -> global ? IdempotencyScope.GLOBAL : null);
+        var types = new CommandTypeRegistry(Map.of("Example", Example.class));
+        var controller = new CommandController(new CommandDecoder(new ObjectMapper(), types), scoped);
+        var endpoint = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new CommandHttpAdvice()).build();
+
+        // Act & Assert
+        endpoint.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope("Example", "{}")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.detail").doesNotExist());
+
+        // Assert
+        verifyNoInteractions(store);
+    }
+
+    @Test
+    void hostCanOverrideValidationWithoutDisclosingRejectedValues() throws Exception {
+        // Arrange
+        var types = new CommandTypeRegistry(Map.of("Example", Example.class));
+        var controller = new CommandController(new CommandDecoder(new ObjectMapper(), types), gateway);
+        var endpoint = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new CommandHttpAdvice(), new ValidationAdvice()).build();
+        when(gateway.execute(any())).thenThrow(new CommandValidationException("private"));
+
+        // Act & Assert
+        endpoint.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope("Example", "{}")))
+                .andExpect(status().is(422))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(422))
+                .andExpect(jsonPath("$.detail").doesNotExist());
+    }
+
+    @Order(0)
+    @RestControllerAdvice(assignableTypes = CommandController.class)
+    static class ValidationAdvice {
+
+        @ExceptionHandler(CommandValidationException.class)
+        ProblemDetail invalid() {
+            return ProblemDetail.forStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+        }
     }
 
     enum Mode {

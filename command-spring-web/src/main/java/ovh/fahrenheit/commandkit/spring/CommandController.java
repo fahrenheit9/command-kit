@@ -6,20 +6,15 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandContext;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
-import ovh.fahrenheit.commandkit.core.CommandHandlerNotFoundException;
 import ovh.fahrenheit.commandkit.core.CommandMetadata;
-import ovh.fahrenheit.commandkit.core.IdempotencyConflictException;
-import ovh.fahrenheit.commandkit.core.IdempotencyPolicyException;
 import ovh.fahrenheit.commandkit.core.NoResult;
 
 import java.util.Map;
@@ -69,28 +64,6 @@ public final class CommandController {
                 response.header("Correlation-Id", metadata.correlationId().toString()));
 
         return response.body(status == HttpStatus.NO_CONTENT ? null : result);
-    }
-
-    @ExceptionHandler(CommandAccessDeniedException.class)
-    public ResponseEntity<Void> denied(CommandAccessDeniedException exception) {
-        var status = exception.authenticationRequired() ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN;
-
-        return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).build();
-    }
-
-    @ExceptionHandler(CommandHandlerNotFoundException.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public void missingCommandHandler() {
-    }
-
-    @ExceptionHandler(IdempotencyPolicyException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void invalidRetryKey() {
-    }
-
-    @ExceptionHandler(IdempotencyConflictException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public void conflictingRetry() {
     }
 
     ////////////////////

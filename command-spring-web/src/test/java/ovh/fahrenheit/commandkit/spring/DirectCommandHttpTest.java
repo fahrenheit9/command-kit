@@ -47,7 +47,7 @@ class DirectCommandHttpTest {
                         """);
 
         // Act & Assert
-        mvc.perform(request).andExpect(status().isNoContent());
+        mvc.perform(request).andExpect(status().isNoContent()).andExpect(content().string(""));
     }
 
     @Test
@@ -104,12 +104,13 @@ class DirectCommandHttpTest {
     }
 
     @Test
-    void missingHandlerReturnsAnEmptyServerError() throws Exception {
+    void missingHandlerReturnsASafeServerError() throws Exception {
         // Arrange
         var types = new CommandTypeRegistry(Map.of("greet", Greet.class));
         var decoder = new CommandDecoder(new ObjectMapper(), types);
         var gateway = new CommandGateway(CommandBus.builder().build());
-        var mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway)).build();
+        var mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway))
+                .setControllerAdvice(new CommandHttpAdvice()).build();
 
         // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
@@ -117,7 +118,7 @@ class DirectCommandHttpTest {
                                 {"type":"greet","data":{"name":"Ada"}}
                                 """))
                 .andExpect(status().isInternalServerError())
-                .andExpect(content().string(""))
+                .andExpect(jsonPath("$.status").value(500))
                 .andExpect(header().doesNotExist("Command-Id"));
     }
 
@@ -153,6 +154,7 @@ class DirectCommandHttpTest {
                 "record-visit", RecordVisit.class,
                 "optional-greeting", OptionalGreeting.class));
         return MockMvcBuilders.standaloneSetup(
-                new CommandController(new CommandDecoder(new ObjectMapper(), types), new CommandGateway(bus))).build();
+                new CommandController(new CommandDecoder(new ObjectMapper(), types), new CommandGateway(bus)))
+                .setControllerAdvice(new CommandHttpAdvice()).build();
     }
 }

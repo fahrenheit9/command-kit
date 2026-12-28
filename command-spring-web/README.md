@@ -5,6 +5,21 @@ Use this module to expose selected commands over HTTP. It includes
 The web module has no Spring Boot runtime dependency. The application supplies
 the servlet runtime.
 
+## Migration from 0.5.x
+
+- Read MVC errors as RFC 9457 `application/problem+json` instead of expecting
+  empty bodies. Both Jakarta and command validation failures default to 400.
+  Register higher-priority `@RestControllerAdvice` for business rules.
+  [See the example](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/web/CommandErrorAdvice.java).
+- Decode `application/json` strings as JSON. Request `text/plain` for raw text.
+  HTTP 204 responses remain empty.
+- Fix host scope resolution if a keyed request now fails with 500. The gateway
+  raises `IllegalStateException` for null, global or invalid scopes.
+- Boot and `@EnableCommandKitWeb` register `CommandHttpAdvice`. When assembling
+  MVC manually, register it alongside the controller. In standalone MockMvc
+  tests use `.setControllerAdvice(new CommandHttpAdvice())`. The previous
+  controller exception-handler methods have been removed.
+
 ## Migration from 0.3.x
 
 Starting with 0.4.0, add this dependency to each application or library that

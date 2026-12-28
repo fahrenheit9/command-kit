@@ -1,28 +1,25 @@
 package ovh.fahrenheit.commandkit.example.web;
 
-import jakarta.validation.ConstraintViolationException;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import ovh.fahrenheit.commandkit.example.user.EmailAlreadyUsedException;
 import ovh.fahrenheit.commandkit.example.user.UserNotFoundException;
+import ovh.fahrenheit.commandkit.spring.CommandController;
 
-@RestControllerAdvice
+@Order(0)
+@RestControllerAdvice(assignableTypes = CommandController.class)
 public class CommandErrorAdvice {
 
     @ExceptionHandler(EmailAlreadyUsedException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public void conflict() {
-    }
-
-    @ExceptionHandler(ConstraintViolationException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public void invalidCommand() {
+    public ProblemDetail conflict() {
+        return ProblemDetail.forStatus(HttpStatus.CONFLICT);
     }
 
     @ExceptionHandler(UserNotFoundException.class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public void unknownUser() {
+    public ProblemDetail unknownUser() {
+        return ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
     }
 }
