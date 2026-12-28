@@ -41,6 +41,13 @@
         </dependency>
 
         <dependency>
+            <groupId>ovh.fahrenheit.commandkit</groupId>
+            <artifactId>command-store-testkit</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jooq</artifactId>
         </dependency>
@@ -138,10 +145,6 @@
                         </target>
                     </generator>
                 </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>build-helper-maven-plugin</artifactId>
             </plugin>
         </plugins>
     </build>

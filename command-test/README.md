@@ -1,5 +1,8 @@
 # Command Kit test utilities
 
+For inherited Jupiter tests against your own store, see the separate
+[command-store-testkit](../command-store-testkit/README.md) module.
+
 Add this dependency to the module under test. Set `command-kit.version` to the
 same version as your other Command Kit modules. These helpers target 0.3.0
 and later. For development builds, see [snapshot setup](../README.md#development-snapshots).

@@ -2,6 +2,10 @@
 
 ## Unreleased — 0.6.0
 
+- Add [command-store-testkit](command-store-testkit/README.md) for reusable execution
+  store checks covering replay, conflicts, concurrency, rollback, scoped keys
+  and optional cleanup. The `command-test` helpers remain independent of JUnit.
+
 - Add a [TypeScript and Angular example](docs/guide/typescript.md) with generated command classes, typed results and retry options.
 
 - Add the optional `command-spring-openapi` module with Swagger Core 3.

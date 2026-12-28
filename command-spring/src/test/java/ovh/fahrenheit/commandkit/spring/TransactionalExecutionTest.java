@@ -33,6 +33,7 @@ import ovh.fahrenheit.commandkit.core.CommandObservation.Stage;
 import ovh.fahrenheit.commandkit.core.CommandReceipt;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.IdempotencyConflictException;
+import ovh.fahrenheit.commandkit.store.testkit.ExecutionStoreContract;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -89,17 +90,17 @@ class TransactionalExecutionTest extends ExecutionStoreContract {
     }
 
     @Override
-    CommandExecutionStore newStore(Runnable beforeReservation) {
+    protected CommandExecutionStore newStore(Runnable beforeReservation) {
         return new TestStore(beforeReservation);
     }
 
     @Override
-    int committedEffects() {
+    protected int committedEffects() {
         return jdbc.queryForObject("select count(*) from effects", Integer.class);
     }
 
     @Override
-    void writeEffect(String text) {
+    protected void writeEffect(String text) {
         jdbc.update("insert into effects values (?)", text);
     }
 

@@ -1,0 +1,48 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ovh.fahrenheit.commandkit</groupId>
+        <artifactId>command-kit-parent</artifactId>
+        <version>0.6.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>command-store-testkit</artifactId>
+    <name>command-store-testkit</name>
+    <description>Reusable JUnit Jupiter contracts for Command Kit execution stores.</description>
+
+    <properties>
+        <contract.junit.version>5.12.2</contract.junit.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>ovh.fahrenheit.commandkit</groupId>
+            <artifactId>command-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <version>${contract.junit.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
+            <version>${contract.junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>ovh.fahrenheit.commandkit</groupId>
+            <artifactId>command-test</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

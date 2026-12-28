@@ -19,6 +19,8 @@ The resolver runs once per permitted keyed request. Returning null or a global s
 
 ## Implement the store
 
+Check your adapter with the [JUnit store contracts](./testing#test-a-host-execution-store).
+
 ```java
 <R> CommandExecution<R> execute(
         CommandSubmission<R> submission,
