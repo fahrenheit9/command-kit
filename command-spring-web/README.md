@@ -5,6 +5,13 @@ Use this module to expose selected commands over HTTP. It includes
 The web module has no Spring Boot runtime dependency. The application supplies
 the servlet runtime.
 
+## OpenAPI
+
+Add [command-spring-openapi](../command-spring-openapi/README.md) and enable
+`commandkit.web.openapi.enabled=true` with the Boot MVC endpoint or explicitly
+register `CommandOpenApiController` in Spring MVC. See the [OpenAPI guide](../docs/guide/openapi.md)
+for a client example, migration rules and generator limits.
+
 ## Public command names
 
 Use `CommandTypeRegistry.builder().versioned("CreateUser", 1, CreateUser.class).build()`

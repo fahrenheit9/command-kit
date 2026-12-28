@@ -9,12 +9,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.DispatcherServlet;
 import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.spring.CommandController;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
 import ovh.fahrenheit.commandkit.spring.CommandHttpAdvice;
+import ovh.fahrenheit.commandkit.spring.openapi.CommandOpenApiController;
 import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 
 /** Exposes the endpoint only when the host installs the web module and enables HTTP. */
@@ -42,5 +44,18 @@ public class CommandKitWebAutoConfiguration {
     CommandDecoder commandDecoder(ObjectMapper mapper, CommandTypeRegistry registry,
                                   @Nullable CommandFingerprinter fingerprinter) {
         return new CommandDecoder(mapper, registry, fingerprinter);
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(CommandOpenApiController.class)
+    @ConditionalOnProperty(prefix = "commandkit.web.openapi", name = "enabled", havingValue = "true")
+    static class OpenApiConfiguration {
+
+        @Bean
+        @ConditionalOnMissingBean
+        CommandOpenApiController commandOpenApiController(ObjectMapper mapper, CommandTypeRegistry registry,
+                                                          CommandGateway gateway, CommandKitProperties properties) {
+            return new CommandOpenApiController(mapper, registry, gateway, properties.web().path());
+        }
     }
 }

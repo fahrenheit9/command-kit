@@ -76,6 +76,11 @@ public class CommandGateway {
         return withObservers(List.of(observers), CommandFailureClassifier.DEFAULT);
     }
 
+    /** Returns the effective key policy, including the default chosen for this store. */
+    public IdempotencyPolicy idempotencyPolicy() {
+        return policy;
+    }
+
     public <R> CommandExecution<R> execute(CommandSubmission<R> submission) {
         var provider = metadataProvider == null ? ContextualCommandBus.providerOf(commands) : metadataProvider;
 

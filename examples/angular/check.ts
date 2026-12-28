@@ -1,0 +1,35 @@
+import '@angular/compiler';
+import assert from 'node:assert/strict';
+import { HttpClient } from '@angular/common/http';
+import { Injector, runInInjectionContext } from '@angular/core';
+import { firstValueFrom, of } from 'rxjs';
+import { CommandService } from './command.service';
+import { CreateUser, CreateUserV1 } from './generated/commands';
+
+const requests: { path: string; body: unknown; options: { headers: Record<string, string> } }[] = [];
+const http = {
+    post(path: string, body: unknown, options: unknown) {
+        requests.push(JSON.parse(JSON.stringify({ path, body, options })));
+        return of({ value: 'user-id' });
+    }
+};
+const injector = Injector.create({ providers: [{ provide: HttpClient, useValue: http }] });
+const service = runInInjectionContext(injector, () => new CommandService());
+const cmd = new CreateUser();
+cmd.name = 'Toto';
+
+const result = await firstValueFrom(service.execute(cmd));
+assert.equal(result?.value, 'user-id');
+assert.equal(requests[0].path, '/api/commands');
+assert.deepEqual(requests[0].body, { type: 'CreateUser', data: { name: 'Toto' } });
+
+const alias = new CreateUserV1();
+alias.name = 'Toto';
+const idempotencyKey = crypto.randomUUID();
+const correlationId = crypto.randomUUID();
+
+await firstValueFrom(service.execute(alias, { idempotencyKey, correlationId }));
+assert.deepEqual(requests[1].body, {
+    type: 'CreateUser.v1', data: { name: 'Toto' }, idempotencyId: idempotencyKey
+});
+assert.equal(requests[1].options.headers['Correlation-Id'], correlationId);

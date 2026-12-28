@@ -6,6 +6,8 @@
 
 **Spring** — Use `command-spring` with `@EnableCommandKit` for local dispatch. For HTTP, add [command-spring-web](./http) and use `@EnableCommandKitWeb`.
 
+**OpenAPI** — Add [command-spring-openapi](./openapi) to publish the command contract. It includes the MVC transport.
+
 ## Stable release
 
 In a Spring Boot 4.2 project with Java 21+, add [command-spring-starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/__STABLE__) to the dependencies in `pom.xml`. Maven downloads the library from Central using its default configuration.

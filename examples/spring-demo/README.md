@@ -5,6 +5,9 @@ The Boot starter creates the local bus and gateway. It also registers the
 `commandkit.web.enabled=true` in
 [application.properties](src/main/resources/application.properties).
 
+The demo includes [command-spring-openapi](../../command-spring-openapi/README.md).
+Pass `--commandkit.web.openapi.enabled=true` to serve `GET /api/commands/openapi.json`.
+
 Run the [quick start](../../README.md#try-it-locally) from the repository root.
 The demo accepts four commands at `POST /api/commands`. Creation and registration return
 the user ID with HTTP 200. Rename and delete return HTTP 204. Use `GET /users` to see the business state.

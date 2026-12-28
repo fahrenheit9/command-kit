@@ -31,6 +31,12 @@ jobs:
           java-version: ${{ matrix.java }}
           cache: maven
       - run: mvn -B -ntp -Pcoverage,postgresql clean verify
+      - name: Validate OpenAPI against MVC exchanges
+        if: matrix.java == '25'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/openapi"
+          "$RUNNER_TEMP/openapi/bin/pip" install openapi-spec-validator==0.7.2
+          "$RUNNER_TEMP/openapi/bin/python" scripts/check-openapi.py
       - name: Check aggregate coverage
         id: coverage
         run: python3 scripts/check-coverage.py
@@ -54,17 +60,28 @@ jobs:
         run: |
           java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo | grep -Fx 'Hello, Ada!'
           jar tf examples/spring-bus/target/spring-bus-*.jar > "$RUNNER_TEMP/local-bus.txt"
-          if grep -E '^BOOT-INF/lib/(command-spring-web-|spring-web|jackson-)' "$RUNNER_TEMP/local-bus.txt"; then
+          if grep -E '^BOOT-INF/lib/(command-spring-web-|command-spring-openapi-|swagger-|spring-web|jackson-)' "$RUNNER_TEMP/local-bus.txt"; then
             echo "Unexpected HTTP dependency in the local bus example"
             exit 1
           fi
           java -jar examples/spring-bus/target/spring-bus-*.jar | grep -Fx 'Hello, Ada!'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        if: matrix.java == '25'
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
       - name: Check the packaged MVC endpoint and replay
         run: |
-          java -jar examples/spring-demo/target/spring-demo-*-exec.jar --server.address=127.0.0.1 --server.port=18080 &
+          java -jar examples/spring-demo/target/spring-demo-*-exec.jar --server.address=127.0.0.1 --server.port=18080 --commandkit.web.openapi.enabled=true &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:18080/users -o /dev/null
+          if [[ "${{ matrix.java }}" == "25" ]]; then
+            npm ci --prefix examples/angular
+            npm --prefix examples/angular run generate -- http://127.0.0.1:18080/api/commands/openapi.json
+            npm --prefix examples/angular test
+          fi
           for replay in false true; do
             curl -fsS -D "$RUNNER_TEMP/headers.txt" -o /dev/null http://127.0.0.1:18080/api/commands \
               -H 'Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72' \
@@ -73,12 +90,6 @@ jobs:
             grep -i "^Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72" "$RUNNER_TEMP/headers.txt"
             grep -i "^Idempotency-Replayed: $replay" "$RUNNER_TEMP/headers.txt"
           done
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        if: matrix.java == '25'
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: docs/package-lock.json
       - name: Build and verify the documentation
         if: matrix.java == '25'
         run: |

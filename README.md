@@ -20,6 +20,7 @@ configure Spring explicitly or register handlers with the JDK alone. HTTP is opt
 | Unit tests (0.3.0+) | [command-test](command-test/README.md) | Record commands or test gateway retries with Maven test scope |
 | Spring with explicit wiring | [command-spring](command-spring/README.md) | Add `@EnableCommandKit` to a configuration class |
 | Spring MVC (0.4.0+) | [command-spring-web](command-spring-web/README.md) with explicit Spring or the Boot starter | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
+| OpenAPI 3.1 (0.6.0+) | [command-spring-openapi](command-spring-openapi/README.md) | Publish the [command contract](docs/guide/openapi.md) |
 
 ### Stable release
 
@@ -254,6 +255,9 @@ Set `commandkit.web.enabled=true` for Boot. For explicit Spring MVC, use
 does not publish commands. The default route is `POST /api/commands`.
 Starting in 0.6.0, [version public names and declare aliases](docs/guide/http.md#public-names-versions-and-aliases)
 without changing the envelope.
+Add `command-spring-openapi` and set `commandkit.web.openapi.enabled=true` to publish the [OpenAPI 3.1 contract](docs/guide/openapi.md)
+at `GET /api/commands/openapi.json` with the default Boot route.
+See [TypeScript integration with Angular](docs/guide/typescript.md) to generate command classes and infer results.
 
 ```json
 {

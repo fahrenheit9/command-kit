@@ -29,6 +29,7 @@ import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.spring.CommandAuthorize;
 import ovh.fahrenheit.commandkit.spring.CommandController;
 import ovh.fahrenheit.commandkit.spring.CommandHttpAdvice;
+import ovh.fahrenheit.commandkit.spring.openapi.CommandOpenApiController;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
 import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
 import ovh.fahrenheit.commandkit.spring.CommandLoggingInterceptor;
@@ -168,6 +169,21 @@ class CommandKitAutoConfigurationTest {
     }
 
     @Test
+    void webStillWorksWhenTheOptionalOpenApiModuleIsAbsent() {
+        // Arrange
+        var context = web.withClassLoader(new FilteredClassLoader("ovh.fahrenheit.commandkit.spring.openapi",
+                        "io.swagger.v3"))
+                .withPropertyValues("commandkit.web.enabled=true", "commandkit.web.openapi.enabled=true");
+
+        // Act
+        context.run(application -> {
+            // Assert
+            assertThat(application).hasNotFailed().hasSingleBean(CommandController.class)
+                    .doesNotHaveBean("commandOpenApiController");
+        });
+    }
+
+    @Test
     void webApplicationExposesNothingByDefault() {
         // Act
         web.run(application -> {
@@ -175,7 +191,8 @@ class CommandKitAutoConfigurationTest {
             assertThat(application).hasSingleBean(CommandBus.class)
                     .doesNotHaveBean(CommandDecoder.class)
                     .doesNotHaveBean(CommandController.class)
-                    .doesNotHaveBean(CommandHttpAdvice.class);
+                    .doesNotHaveBean(CommandHttpAdvice.class)
+                    .doesNotHaveBean(CommandOpenApiController.class);
         });
     }
 
@@ -190,7 +207,8 @@ class CommandKitAutoConfigurationTest {
             assertThat(application).doesNotHaveBean(CommandBus.class)
                     .doesNotHaveBean(CommandGateway.class)
                     .doesNotHaveBean(CommandController.class)
-                    .doesNotHaveBean(CommandHttpAdvice.class);
+                    .doesNotHaveBean(CommandHttpAdvice.class)
+                    .doesNotHaveBean(CommandOpenApiController.class);
         });
     }
 
@@ -206,6 +224,7 @@ class CommandKitAutoConfigurationTest {
             // Assert
             assertThat(application).hasSingleBean(CommandController.class).hasSingleBean(CommandGateway.class);
             assertThat(application.getBean(CommandGateway.class)).isSameAs(gateway);
+            assertThat(application).doesNotHaveBean(CommandOpenApiController.class);
         });
     }
 
@@ -398,7 +417,7 @@ class CommandKitAutoConfigurationTest {
             // Assert
             assertThat(properties).containsExactlyInAnyOrder("commandkit.enabled", "commandkit.logging.enabled",
                     "commandkit.observation.enabled", "commandkit.web.enabled", "commandkit.web.path",
-                    "commandkit.idempotency.policy");
+                    "commandkit.web.openapi.enabled", "commandkit.idempotency.policy");
             assertThat(metadata.required("hints").required(0).required("values").valueStream()
                     .map(entry -> entry.required("value").asString()).toList())
                     .containsExactlyInAnyOrder("disabled", "optional", "required");

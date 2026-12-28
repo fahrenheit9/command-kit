@@ -18,6 +18,7 @@ are shared by default. See [gateway lifecycle and audit](../docs/guide/audit.md)
 | `commandkit.logging.enabled` | `false` | Register the execution logging interceptor |
 | `commandkit.web.enabled` | `false` | Expose the command endpoint in Spring MVC |
 | `commandkit.web.path` | `/api/commands` | Set the POST path starting with `/` |
+| `commandkit.web.openapi.enabled` | `false` | With `command-spring-openapi`, publish [OpenAPI 3.1](../docs/guide/openapi.md) at the command path plus `/openapi.json` |
 | `commandkit.idempotency.policy` | `optional` with a store, otherwise `disabled` | Accept, reject or require a retry key |
 
 The starter supplies
@@ -35,6 +36,8 @@ configuration metadata for IDE completion. Use the starter or the explicit
 - Web auto-configuration requires `command-spring-web` and a servlet application with MVC and Jackson 3.
   A host decoder or matching controller takes precedence. The starter supplies
   no implicit command allowlist and no execution store.
+- The [OpenAPI module](../command-spring-openapi/README.md) is optional.
+  Without it, enabling the document has no effect on the HTTP endpoint.
 
 ## Expose the HTTP endpoint
 
