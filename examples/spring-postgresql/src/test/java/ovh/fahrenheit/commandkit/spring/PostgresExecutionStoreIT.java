@@ -29,7 +29,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import ovh.fahrenheit.commandkit.core.Command;
-import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandId;
@@ -43,6 +42,7 @@ import ovh.fahrenheit.commandkit.example.postgresql.PostgresDemo;
 import ovh.fahrenheit.commandkit.example.postgresql.PostgresExecutionStore;
 import ovh.fahrenheit.commandkit.example.postgresql.ResultFormat;
 import ovh.fahrenheit.commandkit.example.user.command.CreateUserCommand;
+import ovh.fahrenheit.commandkit.store.testkit.ScopedExecutionStoreContract;
 
 import javax.sql.DataSource;
 import java.security.SecureRandom;
@@ -68,7 +68,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(classes = PostgresDemo.class)
 @AutoConfigureMockMvc
 @Testcontainers
-class PostgresExecutionStoreIT extends ExecutionStoreContract {
+class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
 
     @Container
     @ServiceConnection
@@ -111,7 +111,7 @@ class PostgresExecutionStoreIT extends ExecutionStoreContract {
     }
 
     @Override
-    CommandExecutionStore newStore(Runnable beforeReservation) {
+    protected PostgresExecutionStore newStore(Runnable beforeReservation) {
         var independent = new DataSourceTransactionManager(source) {
             @Override
             protected void prepareTransactionalConnection(Connection connection,
@@ -126,12 +126,12 @@ class PostgresExecutionStoreIT extends ExecutionStoreContract {
     }
 
     @Override
-    int committedEffects() {
+    protected int committedEffects() {
         return jdbc.queryForObject("SELECT count(*) FROM effects", Integer.class);
     }
 
     @Override
-    void writeEffect(String text) {
+    protected void writeEffect(String text) {
         jdbc.update("INSERT INTO effects VALUES (?)", text);
     }
 
@@ -430,6 +430,14 @@ class PostgresExecutionStoreIT extends ExecutionStoreContract {
         // Act & Assert
         assertThatThrownBy(() -> store.execute(request, receipt(), this::unexpected))
                 .isInstanceOf(IdempotencyConflictException.class);
+    }
+
+    @Test
+    void expiresOnlyCompletedEntriesBeforeTheCutoff() {
+        // Act & Assert
+        verifyExpiry(() -> jdbc.queryForObject("SELECT completed_at FROM command_kit_execution",
+                        java.sql.Timestamp.class).toInstant(),
+                cutoff -> store.deleteCompletedBefore(cutoff, 1));
     }
 
     @Test

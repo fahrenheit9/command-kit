@@ -188,6 +188,6 @@ retry. Leave cleanup disabled when keys must remain reserved indefinitely.
 Run `mvn -Ppostgresql -pl examples/spring-postgresql -am verify` from the repository root with a
 Docker-compatible runtime. Testcontainers starts PostgreSQL 17. Spring Boot
 uses `@ServiceConnection` to configure the test database and applies the same
-migrations as the application. An isolated schema exercises the V1 to V2 upgrade. The shared
-contract checks simultaneous identical and conflicting requests. Adapter tests
+migrations as the application. An isolated schema exercises the V1 to V2 upgrade. The [shared JUnit contract](../../command-store-testkit/README.md) checks replay,
+concurrent reservations, conflicts, rollback, scoped keys and cleanup. Adapter tests
 cover transactions, connection loss, migration, scope isolation and cleanup.

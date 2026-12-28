@@ -18,6 +18,7 @@ configure Spring explicitly or register handlers with the JDK alone. HTTP is opt
 | Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
 | Plain Java | [command-core](command-core/README.md) | Build a bus with `CommandBus.builder()` |
 | Unit tests (0.3.0+) | [command-test](command-test/README.md) | Record commands or test gateway retries with Maven test scope |
+| Store conformance (0.6.0+) | [command-store-testkit](command-store-testkit/README.md) | Run inherited JUnit Jupiter tests against a host store |
 | Spring with explicit wiring | [command-spring](command-spring/README.md) | Add `@EnableCommandKit` to a configuration class |
 | Spring MVC (0.4.0+) | [command-spring-web](command-spring-web/README.md) with explicit Spring or the Boot starter | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
 | OpenAPI 3.1 (0.6.0+) | [command-spring-openapi](command-spring-openapi/README.md) | Publish the [command contract](docs/guide/openapi.md) |
@@ -329,6 +330,10 @@ version as `command-core` (0.3.0 or later, including the 0.3.0 development snaps
 Use `RecordingCommandBus` to check which commands a caller sends and simulate
 results or exceptions. Use `InMemoryCommandExecutionStore` with a gateway to
 test scoped retries and conflicts. Neither helper requires Spring.
+
+For a host execution store, add [command-store-testkit](command-store-testkit/README.md)
+in test scope. Extend `ExecutionStoreContract` or `ScopedExecutionStoreContract`
+to check replay, conflicts, rollback and competing requests.
 
 The [registration test](examples/spring-demo/src/test/java/ovh/fahrenheit/commandkit/example/RegistrationReplayTest.java)
 uses a real handler. The [fingerprint test](examples/spring-postgresql/src/test/java/ovh/fahrenheit/commandkit/example/postgresql/PostgresDemoTest.java)

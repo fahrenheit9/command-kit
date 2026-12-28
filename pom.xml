@@ -53,6 +53,7 @@
     <modules>
         <module>command-core</module>
         <module>command-test</module>
+        <module>command-store-testkit</module>
         <module>command-spring</module>
         <module>command-spring-web</module>
         <module>command-spring-openapi</module>
@@ -126,25 +127,6 @@
                             <goals>
                                 <goal>repackage</goal>
                             </goals>
-                        </execution>
-                    </executions>
-                </plugin>
-                <plugin>
-                    <groupId>org.codehaus.mojo</groupId>
-                    <artifactId>build-helper-maven-plugin</artifactId>
-                    <version>3.9.0</version>
-                    <executions>
-                        <execution>
-                            <id>store-contract</id>
-                            <phase>generate-test-sources</phase>
-                            <goals>
-                                <goal>add-test-source</goal>
-                            </goals>
-                            <configuration>
-                                <sources>
-                                    <source>${maven.multiModuleProjectDirectory}/store-contract/src/test/java</source>
-                                </sources>
-                            </configuration>
                         </execution>
                     </executions>
                 </plugin>
