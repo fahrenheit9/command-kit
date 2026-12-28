@@ -294,8 +294,13 @@ Without a validator, incomplete commands can reach the handler.
 See [property semantics and rolling updates](command-spring/README.md#required-and-optional-properties).
 
 An unknown public type returns HTTP 400. If a valid, allowlisted command
-reaches dispatch without a handler, the endpoint returns HTTP 500 with an
-empty body. The default Spring scanner warns at startup for each such class.
+reaches dispatch without a handler, the endpoint returns HTTP 500.
+The default Spring scanner warns at startup for each such class.
+
+Starting in 0.6.0, MVC errors use RFC 9457 `application/problem+json`.
+Input validation returns 400 by default. JSON string results include quotes.
+See [migration and host overrides](command-spring-web/README.md#migration-from-05x).
+
 A replay returns the original business result, even if the underlying state has since changed.
 
 ### Idempotency policy

@@ -222,9 +222,15 @@ public class CommandGateway {
             return IdempotencyScope.GLOBAL;
         }
 
-        var scope = scopeResolver.resolve();
+        IdempotencyScope scope;
+        try {
+            scope = scopeResolver.resolve();
+        } catch (IdempotencyPolicyException failure) {
+            throw new IllegalStateException("Invalid host idempotency scope", failure);
+        }
+
         if (scope == null || scope.equals(IdempotencyScope.GLOBAL)) {
-            throw new IdempotencyPolicyException("A non-global idempotency scope is required");
+            throw new IllegalStateException("A non-global idempotency scope is required");
         }
 
         return scope;

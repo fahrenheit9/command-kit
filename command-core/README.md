@@ -232,8 +232,9 @@ causes a conflict. Keep scope components separate and preserve their exact
 case. Never derive identity from the payload, correlation UUID or retry key.
 
 The gateway resolves scope once for each permitted keyed submission before
-calling the store. Resolver exceptions propagate. Invalid components and
-null or global resolver results raise `IdempotencyPolicyException` before
+calling the store. A configured resolver returning null or global, or throwing
+`IdempotencyPolicyException` for invalid components, now causes an
+`IllegalStateException` in the gateway. Other resolver exceptions propagate before
 lookup or execution. Unkeyed calls skip scope resolution. A resolver with
 an incompatible or absent store fails gateway construction.
 

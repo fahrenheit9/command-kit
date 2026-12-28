@@ -164,7 +164,7 @@ HTTP/1.1 403 Forbidden
 Cache-Control: no-store
 ```
 
-The MVC adapter returns an empty body without execution headers. It returns HTTP 401 for a missing or anonymous caller. Direct dispatch raises `CommandAccessDeniedException`. See the [denied retry sequence](./sequences#denied-retry) and the [authorization tests](https://github.com/fahrenheit9/command-kit/blob/main/command-spring/src/test/java/ovh/fahrenheit/commandkit/spring/CommandExpressionTest.java).
+The MVC adapter returns an RFC 9457 problem without execution headers. It returns HTTP 401 for a missing or anonymous caller. Direct dispatch raises `CommandAccessDeniedException`. See the [denied retry sequence](./sequences#denied-retry) and the [authorization tests](https://github.com/fahrenheit9/command-kit/blob/main/command-spring/src/test/java/ovh/fahrenheit/commandkit/spring/CommandExpressionTest.java).
 
 ## Authorize each attempt
 

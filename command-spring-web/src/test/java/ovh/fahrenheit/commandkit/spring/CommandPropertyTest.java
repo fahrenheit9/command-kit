@@ -1,6 +1,5 @@
 package ovh.fahrenheit.commandkit.spring;
 
-import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -12,9 +11,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
-import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
@@ -86,7 +82,10 @@ class CommandPropertyTest {
                     "{\"name\":\"private\",\"version\":\"private\"}",
                     "{\"name\":\"private\",\"version\":1,\"email\":42}"
             }) {
-                submit(mvc, data).andExpect(status().isBadRequest()).andExpect(content().string(""));
+                submit(mvc, data).andExpect(status().isBadRequest())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                            .doesNotContain("private", "Exception", "Name is required"));
             }
 
             // Assert
@@ -133,7 +132,10 @@ class CommandPropertyTest {
             var mvc = mvc(application.getBean(CommandController.class));
 
             // Act & Assert
-            submit(mvc, data).andExpect(status().isBadRequest()).andExpect(content().string(""));
+            submit(mvc, data).andExpect(status().isBadRequest())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                            .doesNotContain("private", "Exception", "Name is required"));
 
             // Assert
             assertThat(accounts.calls).isZero();
@@ -148,7 +150,10 @@ class CommandPropertyTest {
             var mvc = mvc(application.getBean(CommandController.class));
 
             // Act & Assert
-            submit(mvc, "{}").andExpect(status().isBadRequest()).andExpect(content().string(""));
+            submit(mvc, "{}").andExpect(status().isBadRequest())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(result -> assertThat(result.getResponse().getContentAsString())
+                            .doesNotContain("private", "Exception", "Name is required"));
 
             // Assert
             assertThat(validator.received).isEqualTo(new Register(null, 0, null, Optional.empty(), "en"));
@@ -247,14 +252,6 @@ class CommandPropertyTest {
         }
     }
 
-    @RestControllerAdvice
-    static class HostErrors {
-
-        @ExceptionHandler({ConstraintViolationException.class, CommandValidationException.class})
-        @ResponseStatus(HttpStatus.BAD_REQUEST)
-        public void invalidCommand() {
-        }
-    }
 
     ////////////////////
     // HELPER METHODS
@@ -274,7 +271,7 @@ class CommandPropertyTest {
     }
 
     private MockMvc mvc(CommandController controller) {
-        return MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new HostErrors()).build();
+        return MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new CommandHttpAdvice()).build();
     }
 
     private ResultActions submit(MockMvc mvc, String data) throws Exception {

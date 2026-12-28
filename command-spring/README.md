@@ -38,7 +38,7 @@ when instantiated. With the default gateway and scanner, each exposed command
 class without a handler triggers one startup warning, even with multiple aliases.
 The scanner does not search the classpath for internal command classes.
 Dispatch without a handler throws `CommandHandlerNotFoundException`.
-The MVC endpoint maps this exception to an empty HTTP 500 response.
+The MVC endpoint maps this exception to an HTTP 500 problem response.
 An unknown public command type still returns HTTP 400.
 Runtime exceptions and errors
 propagate directly. Checked exceptions are wrapped with their cause.
@@ -96,7 +96,7 @@ Direct service calls bypass the scanner. Method security settings and
 The default gateway also accepts a `CommandAuthorizer` bean for additional
 gateway-only checks. Throw `CommandAccessDeniedException` with
 `authenticationRequired` set to true for 401 or false for 403. The MVC
-adapter sends an empty response with no execution headers. Host filters may
+adapter sends a problem response without execution headers. Host filters may
 reject requests earlier. Keep independent read checks in your store.
 
 ### Customize command expressions
@@ -213,7 +213,7 @@ Filtering out an interceptor leaves both validation stages active. Returning
 without `chain.proceed()` skips all remaining stages. Jakarta constraints run
 inside interceptors before matching custom validators in Spring order. Supply
 a `jakarta.validation.Validator` bean for constraint checks in plain Spring.
-A rejection skips the handler. Host advice determines HTTP error responses.
+A rejection skips the handler. MVC maps command validation failures to HTTP 400 by default.
 
 See the [interceptor](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/infrastructure/ExampleCommandInterceptor.java)
 and [validator](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/user/RegisterUserValidator.java).
@@ -285,7 +285,7 @@ causes HTTP 400.
 
 Validation runs inside the execution pipeline after authorization and any
 retry lookup. A stored replay skips validation. Account for missing inputs
-in authorization rules and map validation errors through host error handling
+in authorization rules. Host advice can customize problem responses
 without returning rejected values (see the [demo advice](../examples/spring-demo/src/main/java/ovh/fahrenheit/commandkit/example/web/CommandErrorAdvice.java)).
 
 #### Rolling updates and retries

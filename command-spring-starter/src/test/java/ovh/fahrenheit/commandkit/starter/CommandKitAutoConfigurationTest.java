@@ -28,6 +28,7 @@ import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
 import ovh.fahrenheit.commandkit.spring.CommandAuthorize;
 import ovh.fahrenheit.commandkit.spring.CommandController;
+import ovh.fahrenheit.commandkit.spring.CommandHttpAdvice;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
 import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
 import ovh.fahrenheit.commandkit.spring.CommandLoggingInterceptor;
@@ -173,7 +174,8 @@ class CommandKitAutoConfigurationTest {
             // Assert
             assertThat(application).hasSingleBean(CommandBus.class)
                     .doesNotHaveBean(CommandDecoder.class)
-                    .doesNotHaveBean(CommandController.class);
+                    .doesNotHaveBean(CommandController.class)
+                    .doesNotHaveBean(CommandHttpAdvice.class);
         });
     }
 
@@ -187,7 +189,8 @@ class CommandKitAutoConfigurationTest {
             // Assert
             assertThat(application).doesNotHaveBean(CommandBus.class)
                     .doesNotHaveBean(CommandGateway.class)
-                    .doesNotHaveBean(CommandController.class);
+                    .doesNotHaveBean(CommandController.class)
+                    .doesNotHaveBean(CommandHttpAdvice.class);
         });
     }
 

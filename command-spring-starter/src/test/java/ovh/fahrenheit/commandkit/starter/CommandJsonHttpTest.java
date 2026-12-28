@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(classes = CommandJsonHttpTest.Application.class, properties = {
         "commandkit.web.enabled=true",
+        "commandkit.web.path=/custom/commands",
         "spring.jackson.deserialization.fail-on-unknown-properties=false",
         "spring.jackson.deserialization.accept-float-as-int=true",
         "spring.jackson.mapper.accept-case-insensitive-properties=true"
@@ -47,7 +48,7 @@ class CommandJsonHttpTest {
                 """.formatted(amount);
 
         // Act & Assert
-        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/custom/commands").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andExpect(content().string(amount));
     }
@@ -66,8 +67,9 @@ class CommandJsonHttpTest {
     })
     void rejectsInvalidInputWithPermissiveHostSettings(String body) throws Exception {
         // Act & Assert
-        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isBadRequest());
+        mvc.perform(post("/custom/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     @Configuration(proxyBeanMethods = false)

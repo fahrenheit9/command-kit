@@ -280,7 +280,8 @@ class CommandSecurityHttpTest {
 
     private void assertDenied(HttpResponse<String> response, int status) {
         assertThat(response.statusCode()).isEqualTo(status);
-        assertThat(response.body()).isEmpty();
+        assertThat(response.headers().firstValue("Content-Type")).contains("application/problem+json");
+        assertThat(response.body()).contains("\"status\":" + status).doesNotContain("Exception", "ovh.fahrenheit");
         assertThat(response.headers().firstValue("Command-Id")).isEmpty();
         assertThat(response.headers().firstValue("Idempotency-Replayed")).isEmpty();
     }

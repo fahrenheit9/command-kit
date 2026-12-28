@@ -66,7 +66,7 @@ class IdempotencyScopeTest {
 
             // Act & Assert
             assertThatThrownBy(() -> gateway.execute(keyed))
-                    .isInstanceOf(IdempotencyPolicyException.class);
+                    .isInstanceOf(IllegalStateException.class);
 
             // Assert
             assertThat(CommandContext.current()).isEmpty();

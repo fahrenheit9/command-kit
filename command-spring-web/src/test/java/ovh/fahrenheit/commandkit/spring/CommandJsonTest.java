@@ -178,6 +178,7 @@ class CommandJsonTest {
 
     private MockMvc mvc(CommandController controller) {
         return MockMvcBuilders.standaloneSetup(controller, new OtherController())
+                .setControllerAdvice(new CommandHttpAdvice())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(mapper))
                 .build();
     }

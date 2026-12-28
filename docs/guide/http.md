@@ -55,10 +55,61 @@ On replay, `Command-Id` identifies the original execution, `Idempotency-Replayed
 | --- | --- |
 | 200 | The business result, including a null result for a regular result type. |
 | 204 | Empty body for `Command<Void>` or `NoResult.INSTANCE`. Success headers still apply. |
-| 400 | Unknown type, invalid data, unexpected payload field, invalid or repeated correlation ID, malformed or null key, or key policy violation. |
-| 401 | Authentication required by a handler rule or the principal scope resolver. Empty body. |
-| 403 | The authenticated caller failed a handler rule. Empty body. |
+| 400 | Unknown type, failed command validation, invalid data, unexpected payload field, invalid or repeated correlation ID, malformed or null key, or key policy violation. |
+| 401 | Authentication required by a handler rule or the principal scope resolver. |
+| 403 | The authenticated caller failed a handler rule. |
 | 409 | A key already identifies different input in this scope. |
-| 500 | An exposed command reached dispatch without a handler. The response is empty. |
+| 500 | Missing handler, invalid host scope or unexpected execution failure. |
 
 The default scanner warns once per exposed class missing a handler, even with multiple aliases. It only checks registered public types. Internal command classes are not scanned for missing handlers.
+
+## Migrating from 0.5.x
+
+For string results, request `Accept: application/json` to receive a quoted,
+escaped JSON string such as `"Hello, Ada!"`. Use `Accept: text/plain` for
+raw text. JSON numbers and booleans remain unquoted. A 204 has no body.
+
+The opt-in endpoint now returns RFC 9457 problems even when the previous
+response was empty. For example, an unknown public command produces HTTP 400
+with `Content-Type: application/problem+json` and `Cache-Control: no-store`.
+
+```json
+{
+  "title": "Bad Request",
+  "status": 400
+}
+```
+
+An omitted `type` defaults to `about:blank`. The default response omits rejected values, exception messages and Java class
+names. Jakarta constraint violations and `CommandValidationException` use 400.
+A configured scope resolver returning null or global fails before store access
+with `IllegalStateException` (500). Check trusted host identity and tenant
+configuration before retrying. Invalid client keys still return 400.
+
+## Custom problem responses
+
+Boot and `@EnableCommandKitWeb` register `CommandHttpAdvice` for
+`CommandController`, including custom routes set with `commandkit.web.path`.
+Register higher-priority advice to map known business failures or override
+validation. Keep public details independent of exception messages.
+
+```java
+@Order(0)
+@RestControllerAdvice(assignableTypes = CommandController.class)
+class OrderProblems {
+
+    @ExceptionHandler(OrderClosedException.class)
+    ProblemDetail closed() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Order is closed.");
+    }
+
+    @ExceptionHandler(CommandValidationException.class)
+    ProblemDetail invalid() {
+        return ProblemDetail.forStatus(HttpStatus.UNPROCESSABLE_CONTENT);
+    }
+}
+```
+
+Unmapped application exceptions default to 500. Spring MVC errors retain
+their error status. Filters that reject a request before MVC handle their own
+responses. Review existing advice and filters for sensitive data.

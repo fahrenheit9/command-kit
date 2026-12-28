@@ -2,6 +2,13 @@
 
 ## Unreleased — 0.6.0
 
+- Return safe RFC 9457 problems from the opt-in MVC endpoint. Jakarta and
+  command validation failures default to HTTP 400. Host advice can override
+  individual mappings. JSON string results are now quoted and escaped.
+- Reject null, global or invalid host scopes before store access with
+  `IllegalStateException` (HTTP 500). Client key policy violations remain HTTP 400.
+  See [migration from 0.5.x](command-spring-web/README.md#migration-from-05x).
+
 ## 0.5.0
 
 - Add opt-in JMH benchmarks and a reproducible Steam Deck baseline for the

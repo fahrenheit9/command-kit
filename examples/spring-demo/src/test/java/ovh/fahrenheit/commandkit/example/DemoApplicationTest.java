@@ -182,7 +182,8 @@ class DemoApplicationTest {
         delete.put("idempotencyId", UUID.randomUUID().toString());
 
         // Act & Assert
-        submit(delete).andExpect(status().isNotFound());
+        submit(delete).andExpect(status().isNotFound())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
     ////////////////////

@@ -13,6 +13,7 @@ import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.example.infrastructure.InMemoryExecutionStore;
 import ovh.fahrenheit.commandkit.spring.CommandController;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
+import ovh.fahrenheit.commandkit.spring.CommandHttpAdvice;
 import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -44,7 +45,8 @@ class WriteOnlyReplayTest {
         var types = new CommandTypeRegistry(Map.of("register", Register.class));
         var secret = KeyGenerator.getInstance("HmacSHA256").generateKey();
         var decoder = new CommandDecoder(new JsonMapper(), types, CommandFingerprinter.hmacSha256("test", secret));
-        var mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway)).build();
+        var mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway))
+                .setControllerAdvice(new CommandHttpAdvice()).build();
         var key = UUID.randomUUID();
 
         // Act & Assert
@@ -53,7 +55,7 @@ class WriteOnlyReplayTest {
         mvc.perform(request(key, "first")).andExpect(status().isOk())
                 .andExpect(header().string("Idempotency-Replayed", "true"));
         mvc.perform(request(key, "second")).andExpect(status().isConflict())
-                .andExpect(content().string(""))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(header().doesNotExist("Command-Id"));
 
         // Assert

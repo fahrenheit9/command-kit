@@ -34,6 +34,6 @@ Spring advice remains effective on invocable, advised methods. Hosts must
 choose a proxy strategy that supports their handler methods.
 
 A missing handler at dispatch raises `CommandHandlerNotFoundException`.
-The HTTP adapter returns an empty 500 response because the server accepted
+The HTTP adapter returns a 500 response (a problem document since 0.6.0) because the server accepted
 the command type but could not dispatch it. An unknown external name is
 a client input error and returns 400.

@@ -11,6 +11,6 @@ import java.lang.annotation.Target;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @EnableCommandKit
-@Import({CommandDecoder.class, CommandController.class, CommandGatewayConfiguration.class})
+@Import({CommandDecoder.class, CommandController.class, CommandHttpAdvice.class, CommandGatewayConfiguration.class})
 public @interface EnableCommandKitWeb {
 }

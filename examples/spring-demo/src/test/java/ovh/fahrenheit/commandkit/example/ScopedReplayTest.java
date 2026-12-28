@@ -53,8 +53,8 @@ class ScopedReplayTest {
 
         // Act & Assert
         mvc.perform(request(key).header("Principal-Id", "alice"))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().string(""))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(header().doesNotExist("Command-Id"));
 
         // Act & Assert
