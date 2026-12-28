@@ -81,6 +81,22 @@ public class CommandGateway {
         return policy;
     }
 
+    /**
+     * Opens a synchronous attempt and authorizes before applying key policy or looking up a replay.
+     * An unkeyed call dispatches directly without a store transaction. For a key, the host store
+     * controls the transaction and invokes dispatch only on a new reservation. Replays bypass
+     * interceptors, validation and the handler. A successful return can still precede outer commit.
+     * Authorization, store and dispatch failures propagate to the caller.
+     *
+     * @param <R> business result type
+     * @param submission command and transport identity, including comparison data for keyed calls
+     * @return the original receipt and result on replay, otherwise the new execution
+     * @throws IdempotencyPolicyException if a required key is absent or keys are disabled and one is supplied
+     * @throws IdempotencyConflictException if the reserved key identifies different input
+     * @throws IllegalStateException if the configured resolver cannot supply a valid non-global scope
+     * @see CommandExecutionStore
+     * @see <a href="https://github.com/fahrenheit9/command-kit/blob/main/docs/adr/0010-authorization-before-replay.md">Authorization before replay</a>
+     */
     public <R> CommandExecution<R> execute(CommandSubmission<R> submission) {
         var provider = metadataProvider == null ? ContextualCommandBus.providerOf(commands) : metadataProvider;
 

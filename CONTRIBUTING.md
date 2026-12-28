@@ -11,11 +11,12 @@ Describe API compatibility implications in pull requests. Never commit credentia
 
 ## Documentation
 
-Use Node.js 24 and npm from the repository root. Start the VitePress development server
+Use Python 3.10+, Node.js 24 and npm from the repository root. Start the VitePress development server
 and open the URL ending in `/command-kit/`.
 
 ```sh
 npm ci --prefix docs
+python3 scripts/build-javadoc.py
 npm --prefix docs run dev
 ```
 
@@ -31,7 +32,23 @@ python3 scripts/check-docs.py
 npm --prefix docs run preview
 ```
 
-Keep the generated `docs/.vitepress/dist/` directory out of commits.
+The production build regenerates Javadoc for the library modules. The link check
+covers the guides, legacy bookmarks and generated API pages. CI uploads the verified
+site for Pages publication on main. Keep both `docs/public/javadoc/` and
+`docs/.vitepress/dist/` out of commits.
+
+With Gradle 9.2.1 on PATH, run the snippets from the installation and quick start
+guides in temporary projects. The first command uses the stable release. The second
+installs the local starter and its dependencies in your Maven repository, as in CI.
+
+```sh
+python3 scripts/check-quickstart.py
+python3 scripts/check-quickstart.py --reactor
+```
+
+Include the checks performed, compatibility impact and any migration steps in the
+pull request. Ask a maintainer to review the change. Follow the [security policy](SECURITY.md)
+for confidential reports.
 
 ## Test coverage
 

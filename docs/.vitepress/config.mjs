@@ -30,6 +30,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/guide/quickstart', activeMatch: '/guide/(?!examples)' },
       { text: 'Examples', link: '/guide/examples' },
+      { text: 'Javadoc', link: '/javadoc/index.html', target: '_blank' },
       { text: 'Versions', items: [
         { text: 'Stable · ' + stable, link: repository + '/tree/v' + stable },
         { text: 'Development · ' + snapshot, link: '/guide/installation#snapshots' },
@@ -59,6 +60,7 @@ export default defineConfig({
       ] },
       { text: 'Idempotency', items: [
         { text: 'Gateway and retries', link: '/guide/idempotency' },
+        { text: 'PostgreSQL walkthrough', link: '/guide/postgresql' },
         { text: 'Storage and scopes', link: '/guide/storage' }
       ] },
       { text: 'Testing and examples', items: [

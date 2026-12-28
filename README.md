@@ -9,7 +9,7 @@
 **A synchronous, type-safe command bus for Java 21+.** Inject a local bus with Spring Boot,
 configure Spring explicitly or register handlers with the JDK alone. HTTP is opt-in.
 
-[Documentation](https://fahrenheit9.github.io/command-kit/) · [Quick start](#quick-start) · [Spring Security](#spring-security) · [Command flow](#command-flow) · [Examples](#try-it-locally) · [Boot settings](command-spring-starter/README.md) · [Releases](https://github.com/fahrenheit9/command-kit/releases) · [Changelog](CHANGELOG.md)
+[Documentation](https://fahrenheit9.github.io/command-kit/) · [Javadoc](https://fahrenheit9.github.io/command-kit/javadoc/) · [Quick start](#quick-start) · [Spring Security](#spring-security) · [Command flow](#command-flow) · [Examples](#try-it-locally) · [Boot settings](command-spring-starter/README.md) · [Releases](https://github.com/fahrenheit9/command-kit/releases) · [Changelog](CHANGELOG.md)
 
 ## Choose your integration
 
@@ -383,6 +383,8 @@ See [validation, interception and testing](command-spring/README.md) and the
 interceptors, instrumentation and separate storage measurements.
 
 ## Documentation and development
+
+[Build with Maven or Gradle](docs/guide/installation.md) and [try PostgreSQL retries](docs/guide/postgresql.md).
 
 - [Architecture decision records](docs/adr/README.md)
 - [Documentation website source](docs/index.md): overview, integration, lifecycle and boundaries.

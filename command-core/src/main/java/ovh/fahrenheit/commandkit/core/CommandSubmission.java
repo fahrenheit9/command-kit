@@ -5,6 +5,7 @@ import java.util.Objects;
 /**
  * Combines a business command with the metadata needed for idempotent execution.
  *
+ * @param <R> result type of the submitted command
  * @param command the decoded business command
  * @param type the external command type name used for replay comparison
  * @param idempotencyKey the optional client-supplied retry key
@@ -24,6 +25,7 @@ public record CommandSubmission<R>(Command<R> command, String type, IdempotencyK
         }
     }
 
+    /** Creates an unkeyed submission. A gateway requiring keys rejects it before dispatch. */
     public CommandSubmission(Command<R> command, String type) {
         this(command, type, null, null);
     }

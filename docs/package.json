@@ -2,6 +2,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prebuild": "python3 ../scripts/build-javadoc.py",
     "dev": "vitepress dev",
     "build": "vitepress build",
     "preview": "vitepress preview"

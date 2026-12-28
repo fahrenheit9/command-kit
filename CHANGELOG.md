@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.6.0
 
+- Publish aggregate Javadoc with the site and verify the Maven and Gradle quick starts.
+  Add a PostgreSQL walkthrough for replay, concurrency and recovery.
+
 - Add [command-store-testkit](command-store-testkit/README.md) for reusable execution
   store checks covering replay, conflicts, concurrency, rollback, scoped keys
   and optional cleanup. The `command-test` helpers remain independent of JUnit.

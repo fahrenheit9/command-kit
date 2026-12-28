@@ -3,6 +3,10 @@ package ovh.fahrenheit.commandkit.core;
 /** Wraps handler execution with a policy that applies across result types. */
 public interface CommandInterceptor {
 
+    /**
+     * Call {@link CommandChain#proceed()} once to continue, or short-circuit with a compatible
+     * result or exception. A normal return may be stored for replay. Use finally for cleanup.
+     */
     <R> R intercept(Command<R> command, CommandChain<R> chain);
 
     /**

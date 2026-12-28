@@ -18,6 +18,12 @@ CI verifies the four examples on Java 21 and 25. The 0.6.0 release build include
 
 ## Project reference
 
+The [aggregate Javadoc](/javadoc/index.html) follows the site build. Start with the
+[bus](/javadoc/ovh/fahrenheit/commandkit/core/CommandBus.html),
+[gateway](/javadoc/ovh/fahrenheit/commandkit/core/CommandGateway.html) and
+[store contract](/javadoc/ovh/fahrenheit/commandkit/core/CommandExecutionStore.html).
+Use the [security policy](https://github.com/fahrenheit9/command-kit/blob/main/SECURITY.md) for private vulnerability reports.
+
 The [coverage report](https://fahrenheit9.github.io/command-kit/coverage/) tracks lines and branches across the library modules.
 
 The [architecture decision records](https://github.com/fahrenheit9/command-kit/tree/main/docs/adr) explain the project scope and the choices behind the public API.

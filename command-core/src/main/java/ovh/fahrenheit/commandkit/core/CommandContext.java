@@ -10,6 +10,10 @@ import java.util.function.Supplier;
  * The current synchronous command attempt. A replay retains its stored receipt
  * while the store sees a fresh candidate ID through this context.
  *
+ * <p>Nested dispatch shares metadata and records the calling attempt as its cause.
+ * Returning or throwing restores the previous context. Thread-local state does not
+ * follow executor tasks. Pass approved metadata explicitly across thread boundaries.
+ *
  * @param commandId server-generated ID of this attempt
  * @param causationId immediate parent command ID, or null at the root
  * @param metadata immutable operation metadata shared by nested calls

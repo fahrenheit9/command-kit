@@ -1,5 +1,6 @@
 package ovh.fahrenheit.commandkit.local;
 
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.stereotype.Service;
@@ -14,11 +15,12 @@ public class LocalBusDemo {
         try (var context = SpringApplication.run(LocalBusDemo.class, args)) {
             var bus = context.getBean(CommandBus.class);
 
-            System.out.println(bus.dispatch(new Greet("Ada")));
+            String greeting = bus.dispatch(new Greet("Ada"));
+            System.out.println(greeting);
         }
     }
 
-    public record Greet(String name) implements Command<String> {
+    public record Greet(@NotBlank String name) implements Command<String> {
     }
 
     @Service

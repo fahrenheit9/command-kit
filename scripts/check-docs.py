@@ -36,6 +36,19 @@ if not (root / "index.html").is_file():
 documents = {path: Document(path) for path in root.rglob("*.html")}
 errors = []
 
+reference = root / "javadoc"
+packages = reference / "ovh/fahrenheit/commandkit"
+for symbol in (
+    "core/CommandGateway", "spring/EnableCommandKit", "spring/CommandController",
+    "spring/openapi/CommandOpenApiController", "starter/CommandKitAutoConfiguration",
+    "test/RecordingCommandBus", "store/testkit/ExecutionStoreContract",
+):
+    if packages / f"{symbol}.html" not in documents:
+        errors.append(f"Missing API reference for {symbol}")
+
+if reference / "index.html" not in documents:
+    errors.append("Missing aggregate Javadoc index")
+
 bookmarks = json.loads((repo / "docs/.vitepress/legacy.json").read_text())
 for destination in bookmarks.values():
     page, _, fragment = destination.partition("#")
