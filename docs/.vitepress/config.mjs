@@ -54,6 +54,7 @@ export default defineConfig({
         { text: 'Handler discovery', link: '/guide/spring' },
         { text: 'Boot configuration', link: '/guide/boot' },
         { text: 'Spring Security', link: '/guide/security' },
+        { text: 'Spring Modulith and CQRS', link: '/guide/modulith' },
         { text: 'HTTP API', link: '/guide/http' },
         { text: 'OpenAPI', link: '/guide/openapi' },
         { text: 'TypeScript and Angular', link: '/guide/typescript' }

@@ -12,6 +12,8 @@ java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fa
 
 Both examples print `Hello, Ada!` and exit. On Windows use a semicolon between classpath entries. For the HTTP example, start the server and send a command from a second terminal.
 
+Try [Spring Modulith and CQRS](./modulith) to run two modules with a transactional outbox and an in-memory database.
+
 ## Submit an HTTP command
 
 ```bash

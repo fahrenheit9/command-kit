@@ -119,7 +119,7 @@ java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fa
 java -jar examples/spring-demo/target/spring-demo-*-exec.jar
 ```
 
-See [Spring Boot without Web](examples/spring-bus), [plain Java](examples/plain-java)
+See [Spring Boot without Web](examples/spring-bus), [Spring Modulith and CQRS](examples/spring-modulith), [plain Java](examples/plain-java)
 and [Spring MVC with retries](examples/spring-demo). To replay across restarts, follow
 the [PostgreSQL setup](examples/spring-postgresql/README.md#run-the-application).
 Both HTTP examples use port 8080 by default. Run one at a time.

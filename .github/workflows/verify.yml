@@ -76,6 +76,7 @@ jobs:
             exit 1
           fi
           java -jar examples/spring-bus/target/spring-bus-*.jar | grep -Fx 'Hello, Ada!'
+          java -jar examples/spring-modulith/target/spring-modulith-*.jar | grep -Ex 'Created order [0-9a-f-]{36} for Ada'
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         if: matrix.java == '25'
         with:
