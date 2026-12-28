@@ -29,7 +29,10 @@ released for a later retry. The demo cannot roll back business writes.
 
 ## Try a replay
 
-Run this request twice, then list the users.
+Run this request twice, then list the users. On the second call, change
+`"type":"CreateUser"` to `"type":"CreateUser.v1"` and keep the same key.
+The alias preserves the original `CreateUser` receipt.
+See [version migration](../../docs/guide/http.md#migrating-existing-clients).
 
 ```sh
 curl -i -X POST http://localhost:8080/api/commands \

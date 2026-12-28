@@ -252,6 +252,8 @@ Set `commandkit.web.enabled=true` for Boot. For explicit Spring MVC, use
 [@EnableCommandKitWeb](command-spring/README.md#spring-mvc). Supply a
 `CommandTypeRegistry` bean to allowlist external names. Handler discovery alone
 does not publish commands. The default route is `POST /api/commands`.
+Starting in 0.6.0, [version public names and declare aliases](docs/guide/http.md#public-names-versions-and-aliases)
+without changing the envelope.
 
 ```json
 {

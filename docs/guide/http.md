@@ -29,6 +29,81 @@ curl -i http://localhost:8080/api/commands \
 
 Expect `Hello, Ada!` with HTTP 200. The decoder resolves the external `type` through the registry. Send a JSON object in `data`. To retry, add a UUID `idempotencyId` alongside those fields as in the [web demo](./examples). Omit it entirely for an unkeyed call.
 
+## Public names, versions and aliases
+
+Since 0.6.0 the registry builder can expose several versions on the same
+route. Keep the version in the existing `type` string. Each command class
+has its own handler and may declare a different result type.
+
+```java
+@Bean
+CommandTypeRegistry commandTypes() {
+    return CommandTypeRegistry.builder()
+            .versioned("CreateUser", 1, CreateUserV1.class, "CreateUser")
+            .versioned("CreateUser", 2, CreateUserV2.class)
+            .build();
+}
+```
+
+| Request `type` | Canonical type in the receipt | Input contract |
+| --- | --- | --- |
+| `CreateUser.v1` | `CreateUser.v1` | `CreateUserV1` |
+| `CreateUser` | `CreateUser.v1` | Same as v1 |
+| `CreateUser.v2` | `CreateUser.v2` | `CreateUserV2` |
+| `CreateUser.v3` | No receipt, HTTP 400 | Unknown |
+
+`versioned` appends `.vN` for a positive integer. Use `register` for any
+other spelling. Pass aliases after the class. Names are exact and
+case-sensitive. The registry rejects blanks and collisions at registration.
+It never infers an unversioned name, chooses a latest version or loads a class
+from the request. An alias always uses the same decoder, authorization rules
+and result schema as its canonical name.
+
+### Migrating existing clients
+
+If receipts already contain `CreateUser`, **keep that name canonical**.
+The [Spring demo](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-demo)
+adds a versioned spelling without invalidating old retries.
+
+```java
+CommandTypeRegistry.builder()
+        .register("CreateUser", CreateUserCommand.class, "CreateUser.v1")
+        .build();
+```
+
+1. Deploy the expanded registry to every server before clients send the alias.
+   The existing map constructor keeps every key independent, even when two
+   keys point to one class. Merging previously independent keys requires a
+   receipt migration or waiting for the old retry window to expire.
+2. Deprecate old spellings in client documentation. Keep accepting them while
+   callers or outstanding retries still use them. Removing a name produces
+   HTTP 400 before lookup. Changing the canonical name can cause HTTP 409
+   against existing receipts. Never redirect an old alias to a new version.
+3. For an incompatible input, operation or result change, add a separate
+   version and use a fresh key for a new operation. Keep old handlers and
+   stored-result readers available while old requests can replay. Replays
+   return the saved result without executing the new handler.
+
+The host compares the canonical type and the fingerprint of submitted
+`data` separately. With the same scoped key, switching between an alias and
+its canonical name replays the original receipt when the input matches.
+Changing version or data returns 409. Object field order is irrelevant.
+An omitted field, an explicit null and a supplied default remain distinct.
+
+The injected Jackson mapper controls payload binding. Configure MVC with
+the same mapper for result serialization. A naming strategy can change JSON
+field names. It cannot change the envelope or relax strict decoding. Even a
+retry must still decode, so keep old wire fields readable. Adding an optional
+field leaves fingerprints of unchanged requests intact.
+
+### Contract metadata
+
+`registry.registrations()` is an immutable map from every accepted wire name
+to its `canonicalName()` and `commandClass()`. For an OpenAPI discriminator,
+include each accepted spelling and point aliases at the same schema.
+Use the host mapper for wire properties, mark deprecated names in the
+published contract and keep Java class names private.
+
 ## JSON decoding
 
 The decoder accepts `data: {}`. Missing or null properties become `null` for ordinary references, `Optional.empty()` for `Optional<T>` and Java defaults for primitives. Use `Integer` when zero differs from absence. Enforce required values with a `CommandValidator` or Jakarta Validation. Without a validator, incomplete commands can reach the handler.

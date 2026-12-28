@@ -107,7 +107,7 @@ class DemoApplicationTest {
         assertThat(userId).isNotBlank().isNotIn(key, commandId);
 
         // Act & Assert
-        var replay = send(key, "Ada")
+        var replay = send("CreateUser.v1", key, "Ada")
                 .andExpect(status().isOk())
                 .andExpect(header().string("Idempotency-Replayed", "true"))
                 .andExpect(header().string("Command-Id", commandId))
@@ -191,9 +191,13 @@ class DemoApplicationTest {
     ////////////////////
 
     private org.springframework.test.web.servlet.ResultActions send(String key, String name) throws Exception {
+        return send("CreateUser", key, name);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions send(String type, String key, String name) throws Exception {
         var body = mapper.createObjectNode();
 
-        body.put("type", "CreateUser");
+        body.put("type", type);
         body.put("idempotencyId", key);
         body.putObject("data").put("name", name);
 

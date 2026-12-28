@@ -3,7 +3,6 @@ package ovh.fahrenheit.commandkit.example.configuration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
-import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.example.infrastructure.ExampleCommandInterceptor;
 import ovh.fahrenheit.commandkit.example.user.RegisterUserValidator;
 import ovh.fahrenheit.commandkit.example.user.UserApplicationService;
@@ -14,8 +13,6 @@ import ovh.fahrenheit.commandkit.example.user.command.RegisterUserCommand;
 import ovh.fahrenheit.commandkit.example.user.command.RenameUserCommand;
 import ovh.fahrenheit.commandkit.example.web.CommandErrorAdvice;
 import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
-
-import java.util.Map;
 
 @Configuration(proxyBeanMethods = false)
 @ComponentScan(basePackageClasses = CommandErrorAdvice.class)
@@ -36,16 +33,13 @@ public class CommandConfiguration {
         return new UserApplicationService(users);
     }
 
-    static Map<String, Class<? extends Command<?>>> httpCommands() {
-        return Map.ofEntries(
-                Map.entry("RegisterUser", RegisterUserCommand.class),
-                Map.entry("CreateUser", CreateUserCommand.class),
-                Map.entry("RenameUser", RenameUserCommand.class),
-                Map.entry("DeleteUser", DeleteUserCommand.class));
-    }
-
     @Bean
     CommandTypeRegistry commandTypes() {
-        return new CommandTypeRegistry(httpCommands());
+        return CommandTypeRegistry.builder()
+                .register("RegisterUser", RegisterUserCommand.class)
+                .register("CreateUser", CreateUserCommand.class, "CreateUser.v1")
+                .register("RenameUser", RenameUserCommand.class)
+                .register("DeleteUser", DeleteUserCommand.class)
+                .build();
     }
 }

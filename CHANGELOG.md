@@ -2,6 +2,10 @@
 
 ## Unreleased — 0.6.0
 
+- Register versioned HTTP names and explicit aliases with `CommandTypeRegistry.builder()`.
+  Aliases share a canonical replay identity. Existing map keys remain independent.
+  See [migration and deprecation](docs/guide/http.md#migrating-existing-clients).
+
 - Return safe RFC 9457 problems from the opt-in MVC endpoint. Jakarta and
   command validation failures default to HTTP 400. Host advice can override
   individual mappings. JSON string results are now quoted and escaped.
