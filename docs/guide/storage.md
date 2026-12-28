@@ -1,5 +1,7 @@
 # Storage and scopes
 
+See the [PostgreSQL walkthrough](./postgresql) and [run the store contract](./testing#test-a-host-execution-store) against your adapter.
+
 Retry keys are global by default. To isolate callers, register a `ScopedCommandExecutionStore` and an `IdempotencyScopeResolver` bean that reads trusted application data. A failed resolution stops the request before lookup.
 
 For example, a Spring Boot application can supply a `CurrentWorkspace` service that returns a verified workspace ID or throws when unavailable.

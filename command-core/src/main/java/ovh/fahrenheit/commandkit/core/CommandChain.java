@@ -8,5 +8,8 @@ package ovh.fahrenheit.commandkit.core;
 @FunctionalInterface
 public interface CommandChain<R> {
 
+    /**
+     * Runs the remaining pipeline synchronously. Repeated calls can repeat business side effects.
+     */
     R proceed();
 }

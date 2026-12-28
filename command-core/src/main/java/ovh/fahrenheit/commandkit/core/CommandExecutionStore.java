@@ -19,6 +19,12 @@ import java.util.function.Supplier;
  * {@link IdempotencyConflictException}. Retain only comparison metadata, receipt and
  * replay-safe result. Never persist the submission or the command. Reject legacy
  * and unsupported fingerprints as conflicts before invoking the handler.
+ *
+ * <p>After an uncertain commit, resolve the same key in a fresh transaction. Once
+ * a retained entry is deleted a late retry may execute again. For external delivery,
+ * persist an outbox entry in the business transaction and deduplicate downstream.
+ *
+ * @see <a href="https://github.com/fahrenheit9/command-kit/blob/main/docs/adr/0014-execution-guarantees.md">Execution guarantees</a>
  */
 public interface CommandExecutionStore {
 

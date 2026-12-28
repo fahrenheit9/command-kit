@@ -43,6 +43,14 @@ jobs:
       - name: Check aggregate coverage
         id: coverage
         run: python3 scripts/check-coverage.py
+      - name: Run the documented Maven and Gradle consumers
+        if: matrix.java == '25'
+        run: |
+          archive="$RUNNER_TEMP/gradle.zip"
+          curl -fsSL --retry 3 https://services.gradle.org/distributions/gradle-9.2.1-bin.zip -o "$archive"
+          echo "72f44c9f8ebcb1af43838f45ee5c4aa9c5444898b3468ab3f4af7b6076c5bc3f  $archive" | sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          PATH="$RUNNER_TEMP/gradle-9.2.1/bin:$PATH" python3 scripts/check-quickstart.py --reactor
       - name: Generate line coverage badge
         if: matrix.java == '25'
         uses: emibcn/badge-action@f9150fde070fcca0c4e832437611b44838fcd325 # v2.0.4

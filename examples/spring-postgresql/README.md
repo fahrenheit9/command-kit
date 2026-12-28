@@ -1,5 +1,7 @@
 # PostgreSQL execution store example
 
+Follow the [PostgreSQL walkthrough](../../docs/guide/postgresql.md) to reproduce replay, conflicts and recovery.
+
 This executable Spring Boot example uses the Command Kit starter, Flyway and jOOQ.
 It stays out of Maven Central. The published Command Kit libraries keep their
 existing dependencies and store SPI. The application owns the transaction,

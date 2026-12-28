@@ -13,6 +13,11 @@ import java.util.Objects;
 @FunctionalInterface
 public interface CommandValidator<C extends Command<?>> {
 
+    /**
+     * Return normally to continue. A failure skips subsequent validators and the handler.
+     *
+     * @throws CommandValidationException for invalid business input, with a safe message
+     */
     void validate(C command);
 
     /** Spring infers the target type when no explicit binding is supplied. */

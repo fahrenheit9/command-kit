@@ -34,6 +34,8 @@ Repeat the same request to receive the same result and `Idempotency-Replayed: tr
 
 ## Replay a request after a restart {#postgresql}
 
+Follow the [PostgreSQL walkthrough](./postgresql) for setup, concurrent requests and recovery.
+
 The [PostgreSQL example](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-postgresql) serves the same HTTP commands. Stop the in-memory demo to free port 8080. Follow the [database and HMAC setup](https://github.com/fahrenheit9/command-kit/blob/main/examples/spring-postgresql/README.md#run-the-application) and start the application from the repository root.
 
 ```bash

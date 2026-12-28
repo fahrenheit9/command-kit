@@ -20,6 +20,80 @@ In a Spring Boot 4.2 project with Java 21+, add [command-spring-starter](https:/
 </dependency>
 ```
 
+## Start from an empty directory
+
+Use a JDK 21 or 25 and choose one build below. Both run the same
+[Spring Boot quick start](./quickstart). The application starts and closes
+its own Spring context, so no packaging plugin or web server is required.
+
+### Maven
+
+Save as `pom.xml` with Maven 3.9+. The compiler targets Java 21.
+
+```xml
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>example</groupId>
+    <artifactId>hello-commands</artifactId>
+    <version>1</version>
+    <properties>
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>ovh.fahrenheit.commandkit</groupId>
+            <artifactId>command-spring-starter</artifactId>
+            <version>__STABLE__</version>
+        </dependency>
+    </dependencies>
+    <build>
+        <plugins>
+            <plugin>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.16.0</version>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.8.0</version>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+```
+
+### Gradle
+
+With Gradle 9.2.1, save the following as `build.gradle.kts` and create
+`settings.gradle.kts` containing `rootProject.name = "hello-commands"`.
+
+```kotlin
+plugins {
+    application
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("ovh.fahrenheit.commandkit:command-spring-starter:__STABLE__")
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.release.set(21)
+}
+
+application {
+    mainClass.set(providers.gradleProperty("entry").orElse("ovh.fahrenheit.commandkit.local.LocalBusDemo"))
+}
+```
+
+For the [plain Java fallback](./quickstart#plain-java), replace
+`command-spring-starter` with `command-core` in the selected build and
+use `Hello` as the entry point. Copy only the plain Java source in this case.
+
 ## Use a development snapshot {#snapshots}
 
 Check the [published snapshot versions](https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/commandkit/command-spring-starter/maven-metadata.xml) before selecting a build. For a remote snapshot, add the following repository to your Maven project.
@@ -33,6 +107,16 @@ Check the [published snapshot versions](https://central.sonatype.com/repository/
         <snapshots><enabled>true</enabled></snapshots>
     </repository>
 </repositories>
+```
+
+For Gradle, add this repository alongside `mavenCentral()` and change the dependency version to `__SNAPSHOT__`.
+
+```kotlin
+maven {
+    url = uri("https://central.sonatype.com/repository/maven-snapshots/")
+    mavenContent { snapshotsOnly() }
+    content { includeGroup("ovh.fahrenheit.commandkit") }
+}
 ```
 
 Run `mvn -U verify` to refresh an existing snapshot. Alternatively, build locally with `mvn install` at the repository root. Use the dependency below and change its artifact ID to select another module.
