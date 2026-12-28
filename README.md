@@ -254,6 +254,9 @@ Set `commandkit.web.enabled=true` for Boot. For explicit Spring MVC, use
 does not publish commands. The default route is `POST /api/commands`.
 Starting in 0.6.0, [version public names and declare aliases](docs/guide/http.md#public-names-versions-and-aliases)
 without changing the envelope.
+Enable `commandkit.web.openapi.enabled=true` to publish the [OpenAPI 3.1 contract](docs/guide/openapi.md)
+at `GET /api/commands/openapi.json` with the default Boot route.
+See [TypeScript integration with Angular](docs/guide/typescript.md) to generate command classes and infer results.
 
 ```json
 {

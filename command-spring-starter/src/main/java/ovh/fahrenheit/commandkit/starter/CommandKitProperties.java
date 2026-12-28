@@ -19,6 +19,10 @@ record CommandKitProperties(@DefaultValue("true") boolean enabled,
     record Observation(@DefaultValue("false") boolean enabled) {
     }
 
+    /** @param enabled publish the standalone command OpenAPI document */
+    record OpenApi(@DefaultValue("false") boolean enabled) {
+    }
+
     /** @param enabled log execution outcomes on the default bus */
     record Logging(@DefaultValue("false") boolean enabled) {
     }
@@ -26,9 +30,11 @@ record CommandKitProperties(@DefaultValue("true") boolean enabled,
     /**
      * @param enabled expose the Spring MVC command endpoint when command-spring-web is installed
      * @param path POST endpoint for synchronous command execution
+     * @param openapi optional OpenAPI document settings
      */
     record Web(@DefaultValue("false") boolean enabled,
-               @DefaultValue("/api/commands") String path) {
+               @DefaultValue("/api/commands") String path,
+               @DefaultValue OpenApi openapi) {
 
         Web {
             if (enabled && !path.startsWith("/")) {

@@ -1,0 +1,135 @@
+package ovh.fahrenheit.commandkit.spring;
+
+import org.springframework.http.HttpStatus;
+import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
+import ovh.fahrenheit.commandkit.core.NoResult;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.util.List;
+import java.util.TreeMap;
+
+/** Builds one operation with a discriminated envelope per canonical registration. */
+final class CommandOpenApi {
+
+    private static final String SCHEMAS = "#/components/schemas/";
+
+    private final ObjectMapper mapper;
+
+    private final IdempotencyPolicy policy;
+
+    private final CommandJsonSchemas schemas;
+
+    CommandOpenApi(ObjectMapper mapper, IdempotencyPolicy policy) {
+        this.mapper = mapper;
+        this.policy = policy;
+        schemas = new CommandJsonSchemas(mapper);
+    }
+
+    ObjectNode generate(CommandTypeRegistry registry, String path) {
+        var document = mapper.createObjectNode().put("openapi", "3.1.0");
+        document.putObject("info").put("title", "Command API").put("version", "1");
+        var paths = document.putObject("paths");
+        if (registry.registrations().isEmpty()) {
+            return document;
+        }
+
+        var components = document.putObject("components").putObject("schemas");
+        var post = paths.putObject(path).putObject("post").put("operationId", "submitCommand");
+        var correlation = post.putArray("parameters").addObject().put("in", "header").put("name", "Correlation-Id");
+        correlation.putObject("schema").put("type", "string").put("format", "uuid");
+        var request = post.putObject("requestBody").put("required", true)
+                .putObject("content").putObject("application/json").putObject("schema");
+        var choices = request.putArray("oneOf");
+        var mapping = request.putObject("discriminator").put("propertyName", "type").putObject("mapping");
+        var responses = post.putObject("responses");
+        var results = mapper.createArrayNode();
+        var names = new TreeMap<>(registry.registrations());
+
+        for (var entry : names.entrySet()) {
+            var registration = entry.getValue();
+            if (!entry.getKey().equals(registration.canonicalName())) {
+                continue;
+            }
+
+            // Public names may contain JSON pointer delimiters. Never derive identifiers from Java classes.
+            var id = choices.size() + 1;
+            var ref = SCHEMAS + "Command" + id;
+            choices.addObject().put("$ref", ref);
+            var command = mapper.constructType(registration.commandClass());
+            var envelope = components.putObject("Command" + id);
+            var properties = envelopeProperties(envelope);
+            var types = properties.putObject("type").put("type", "string").putArray("enum");
+            names.forEach((name, target) -> {
+                if (target.equals(registration)) {
+                    types.add(name);
+                    mapping.put(name, ref);
+                }
+            });
+            properties.set("data", schemas.input(command));
+
+            var result = command.findSuperType(Command.class).containedTypeOrUnknown(0);
+            if (result.hasRawClass(Void.class) || result.hasRawClass(NoResult.class)) {
+                envelope.put("x-success-status", 204);
+                success(responses, HttpStatus.NO_CONTENT);
+            } else {
+                var resultRef = SCHEMAS + "Result" + id;
+                envelope.put("x-success-status", 200).put("x-result-schema", resultRef);
+                components.set("Result" + id, schemas.output(result));
+                results.addObject().put("$ref", resultRef);
+            }
+        }
+
+        if (!results.isEmpty()) {
+            success(responses, HttpStatus.OK).putObject("content").putObject("application/json")
+                    .putObject("schema").set("anyOf", results);
+        }
+
+        problems(components, responses);
+        return document;
+    }
+
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private ObjectNode envelopeProperties(ObjectNode envelope) {
+        envelope.put("type", "object").put("additionalProperties", false);
+        var required = envelope.putArray("required").add("type").add("data");
+        var properties = envelope.putObject("properties");
+        if (policy != IdempotencyPolicy.DISABLED) {
+            properties.putObject("idempotencyId").put("type", "string").put("format", "uuid")
+                    .put("description", "Reuse only for retries of the same command and input.");
+        }
+        if (policy == IdempotencyPolicy.REQUIRED) {
+            required.add("idempotencyId");
+        }
+
+        return properties;
+    }
+
+    private ObjectNode success(ObjectNode responses, HttpStatus status) {
+        var response = responses.putObject(Integer.toString(status.value())).put("description", status.getReasonPhrase());
+        var headers = response.putObject("headers");
+        for (var name : List.of("Command-Id", "Correlation-Id")) {
+            headers.putObject(name).put("required", true).putObject("schema").put("type", "string").put("format", "uuid");
+        }
+        headers.putObject("Idempotency-Replayed").put("required", true).putObject("schema").put("type", "boolean");
+        return response;
+    }
+
+    private void problems(ObjectNode components, ObjectNode responses) {
+        var problem = components.putObject("Problem").put("type", "object");
+        var fields = problem.putObject("properties");
+        fields.putObject("status").put("type", "integer");
+        for (var name : List.of("type", "title", "detail", "instance")) {
+            fields.putObject(name).put("type", "string");
+        }
+        for (var code : List.of(400, 401, 403, 409, 500)) {
+            responses.putObject(code.toString()).put("description", HttpStatus.valueOf(code).getReasonPhrase())
+                    .putObject("content").putObject("application/problem+json")
+                    .putObject("schema").put("$ref", SCHEMAS + "Problem");
+        }
+    }
+}

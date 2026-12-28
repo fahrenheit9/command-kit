@@ -15,6 +15,7 @@ import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.spring.CommandController;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
 import ovh.fahrenheit.commandkit.spring.CommandHttpAdvice;
+import ovh.fahrenheit.commandkit.spring.CommandOpenApiController;
 import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 
 /** Exposes the endpoint only when the host installs the web module and enables HTTP. */
@@ -24,6 +25,14 @@ import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 @ConditionalOnBean(CommandKitAutoConfiguration.class)
 @ConditionalOnProperty(prefix = "commandkit.web", name = "enabled", havingValue = "true")
 public class CommandKitWebAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "commandkit.web.openapi", name = "enabled", havingValue = "true")
+    CommandOpenApiController commandOpenApiController(ObjectMapper mapper, CommandTypeRegistry registry,
+                                                      CommandGateway gateway, CommandKitProperties properties) {
+        return new CommandOpenApiController(mapper, registry, gateway, properties.web().path());
+    }
 
     @Bean
     @ConditionalOnMissingBean

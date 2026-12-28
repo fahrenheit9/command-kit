@@ -53,7 +53,9 @@ export default defineConfig({
         { text: 'Handler discovery', link: '/guide/spring' },
         { text: 'Boot configuration', link: '/guide/boot' },
         { text: 'Spring Security', link: '/guide/security' },
-        { text: 'HTTP API', link: '/guide/http' }
+        { text: 'HTTP API', link: '/guide/http' },
+        { text: 'OpenAPI', link: '/guide/openapi' },
+        { text: 'TypeScript and Angular', link: '/guide/typescript' }
       ] },
       { text: 'Idempotency', items: [
         { text: 'Gateway and retries', link: '/guide/idempotency' },

@@ -1,0 +1,177 @@
+package ovh.fahrenheit.commandkit.starter;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonValue;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandHandler;
+import ovh.fahrenheit.commandkit.core.NoResult;
+import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
+import ovh.fahrenheit.commandkit.test.InMemoryCommandExecutionStore;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(classes = CommandOpenApiTest.Application.class, properties = {
+        "commandkit.web.enabled=true",
+        "commandkit.web.openapi.enabled=true",
+        "commandkit.web.path=/custom/commands",
+        "spring.jackson.property-naming-strategy=SNAKE_CASE"
+})
+class CommandOpenApiTest {
+
+    private static final String PATH = "/custom/commands";
+
+    @Autowired
+    private ObjectMapper mapper;
+
+    @Test
+    void generatedContractMatchesMvcTraffic(@Autowired WebApplicationContext context) throws Exception {
+        // Arrange
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        var fixture = mapper.createObjectNode();
+        var samples = fixture.putArray("samples");
+        var key = UUID.randomUUID();
+
+        // Act
+        var response = mvc.perform(get(PATH + "/openapi.json")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var document = mapper.readTree(response);
+        fixture.set("document", document);
+
+        // Assert
+        assertThat(response).doesNotContain("ovh.fahrenheit", "CreateAccount", "InternalOnly", "AccountView", "secret");
+        assertThat(document.required("paths").propertyNames()).containsExactly(PATH);
+        var operation = document.required("paths").required(PATH).required("post");
+        var schema = operation.at("/requestBody/content/application~1json/schema");
+        var mapping = schema.at("/discriminator/mapping");
+        assertThat(mapping.propertyNames()).containsExactlyInAnyOrder("add", "add.v1", "add.v2", "ack");
+        assertThat(mapping.required("add")).isEqualTo(mapping.required("add.v1"));
+        assertThat(schema.required("oneOf").size()).isEqualTo(3);
+        assertThat(response).contains("first_name", "public_label", "item_count", "idempotencyId");
+
+        // Act & Assert
+        mvc.perform(get("/api/commands/openapi.json")).andExpect(status().isNotFound());
+        sample(mvc, samples, "add", "{\"first_name\":\"Ada\"}", key, 200);
+        sample(mvc, samples, "add.v1", "{\"first_name\":\"Ada\"}", key, 200);
+        sample(mvc, samples, "add.v2", "{\"item_count\":3}", UUID.randomUUID(), 200);
+        sample(mvc, samples, "ack", "{}", UUID.randomUUID(), 204);
+        sample(mvc, samples, "add.v3", "{}", UUID.randomUUID(), 400);
+        sample(mvc, samples, "add", "{\"first_name\":\"Bob\"}", key, 409);
+
+        // Export only synthetic test data for the independent CI validator.
+        mapper.writeValue(Path.of("target", "openapi-fixture.json").toFile(), fixture);
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    static class Application {
+
+        @Bean
+        CommandTypeRegistry registry() {
+            return CommandTypeRegistry.builder()
+                    .versioned("add", 1, CreateAccount.class, "add")
+                    .versioned("add", 2, Count.class)
+                    .register("ack", Acknowledge.class)
+                    .build();
+        }
+
+        @Bean
+        InMemoryCommandExecutionStore store() {
+            return new InMemoryCommandExecutionStore();
+        }
+
+        @Bean
+        Service service() {
+            return new Service();
+        }
+    }
+
+    record CreateAccount(String firstName) implements Command<AccountView> {
+    }
+
+    record AccountView(@JsonProperty("public_label") String label, @JsonIgnore String secret) {
+    }
+
+    record Count(int itemCount) implements Command<Size> {
+    }
+
+    record Size(@JsonValue int value) {
+    }
+
+    record Acknowledge() implements Command<NoResult> {
+    }
+
+    record InternalOnly(String secret) implements Command<Void> {
+    }
+
+    static class Service {
+
+        @CommandHandler
+        public AccountView create(CreateAccount command) {
+            return new AccountView(command.firstName(), "secret");
+        }
+
+        @CommandHandler
+        public Size count(Count command) {
+            return new Size(command.itemCount());
+        }
+
+        @CommandHandler
+        public NoResult acknowledge(Acknowledge command) {
+            return NoResult.INSTANCE;
+        }
+
+        @CommandHandler
+        public Void internal(InternalOnly command) {
+            return null;
+        }
+    }
+
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private void sample(MockMvc mvc, ArrayNode samples, String type, String data, UUID key, int status) throws Exception {
+        var request = mapper.createObjectNode().put("type", type).put("idempotencyId", key.toString());
+        request.set("data", mapper.readTree(data));
+        var response = mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsBytes(request)))
+                .andExpect(status().is(status)).andReturn().getResponse();
+        var sample = samples.addObject().put("status", status);
+        sample.set("request", request);
+        var headers = sample.putObject("headers");
+        if (status < 300) {
+            for (var name : List.of("Command-Id", "Correlation-Id", "Idempotency-Replayed")) {
+                assertThat(response.getHeader(name)).isNotBlank();
+                headers.put(name, response.getHeader(name));
+            }
+        }
+        if (status == 204) {
+            assertThat(response.getContentAsByteArray()).isEmpty();
+        } else {
+            var body = response.getContentAsString();
+            assertThat(body).doesNotContain("secret", "Exception", "ovh.fahrenheit");
+            sample.put("media", response.getContentType());
+            sample.set("body", mapper.readTree(body));
+        }
+    }
+}

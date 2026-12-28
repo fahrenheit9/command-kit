@@ -98,6 +98,8 @@ field leaves fingerprints of unchanged requests intact.
 
 ### Contract metadata
 
+See [OpenAPI for commands](./openapi) to publish the contract and call it from JavaScript.
+
 `registry.registrations()` is an immutable map from every accepted wire name
 to its `canonicalName()` and `commandClass()`. For an OpenAPI discriminator,
 include each accepted spelling and point aliases at the same schema.

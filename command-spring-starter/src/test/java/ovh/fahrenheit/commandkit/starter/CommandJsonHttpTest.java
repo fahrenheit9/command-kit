@@ -1,6 +1,7 @@
 package ovh.fahrenheit.commandkit.starter;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,7 @@ import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 import java.math.BigDecimal;
 import java.util.Map;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -33,6 +35,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CommandJsonHttpTest {
 
     private MockMvc mvc;
+
+    @Test
+    void webAloneDoesNotPublishTheContract() throws Exception {
+        // Act & Assert
+        mvc.perform(get("/custom/commands/openapi.json")).andExpect(status().isNotFound());
+    }
 
     @BeforeEach
     void setup(@Autowired WebApplicationContext context) {

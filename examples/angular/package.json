@@ -1,0 +1,22 @@
+{
+  "name": "command-kit-angular-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node generate.mjs",
+    "check": "tsc",
+    "test": "npm run check && esbuild check.ts --bundle --packages=external --minify --platform=node --format=esm --outfile=generated/check.mjs && node generated/check.mjs"
+  },
+  "dependencies": {
+    "@angular/common": "^21.2.28",
+    "@angular/core": "^21.2.28",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@angular/compiler": "^21.2.28",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.27.7",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "5.9"
+  }
+}
