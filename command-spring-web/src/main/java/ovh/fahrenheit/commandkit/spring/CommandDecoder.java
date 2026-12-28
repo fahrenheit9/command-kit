@@ -93,7 +93,7 @@ public class CommandDecoder {
 
         var type = envelope.type();
         var data = envelope.data();
-        var commandClass = registry.resolve(type);
+        var registration = registry.registration(type);
 
         if (!(data instanceof ObjectNode object)) {
             throw badRequest("Command data must be a JSON object");
@@ -102,9 +102,9 @@ public class CommandDecoder {
         try {
             var key = envelope.idempotencyId() == null ? null : new IdempotencyKey(envelope.idempotencyId());
             var fingerprint = key == null ? null : fingerprinter.fingerprint(CANONICAL.writeValueAsBytes(object));
-            var command = decodePayload(commandClass, object);
+            var command = decodePayload(registration.commandClass(), object);
 
-            return new CommandSubmission<>(command, type, key, fingerprint);
+            return new CommandSubmission<>(command, registration.canonicalName(), key, fingerprint);
         } catch (JacksonException | IllegalArgumentException exception) {
             throw badRequest("Invalid command data");
         }

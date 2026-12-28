@@ -41,6 +41,58 @@ class CommandTypeRegistryTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void existingMapNamesKeepSeparateReplayIdentities() {
+        // Arrange
+        var registry = new CommandTypeRegistry(Map.of("create", Create.class, "create.v1", Create.class));
+
+        // Act & Assert
+        assertThat(registry.registration("create").canonicalName()).isEqualTo("create");
+        assertThat(registry.registration("create.v1").canonicalName()).isEqualTo("create.v1");
+    }
+
+    @Test
+    void registryExposesOnlyAnImmutableSnapshotOfExplicitNames() {
+        // Arrange
+        var builder = CommandTypeRegistry.builder().versioned("create", 1, Create.class, "create");
+
+        // Act
+        var registry = builder.build();
+        builder.register("delete", Delete.class);
+
+        // Assert
+        assertThat(registry.registrations()).containsOnlyKeys("create", "create.v1");
+        assertThat(registry.registration("create")).isSameAs(registry.registration("create.v1"));
+        assertThat(registry.resolve("create")).isEqualTo(Create.class);
+
+        // Act & Assert
+        assertThatThrownBy(() -> registry.registrations().clear()).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void rejectsCollisionsAcrossNamesAndAliasesWithoutPartialRegistration() {
+        // Arrange
+        var builder = CommandTypeRegistry.builder().versioned("create", 1, Create.class, "legacy");
+
+        // Act & Assert
+        assertThatThrownBy(() -> builder.register("legacy", Delete.class)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> builder.register("other", Delete.class, "create.v1"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> builder.register("other", Create.class, "new", "legacy"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> builder.register("other", Create.class, "same", "same"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> builder.register("other", Create.class, "other"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> builder.register("other", Create.class, " "))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> builder.versioned("create", 0, Create.class))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        // Assert
+        assertThat(builder.build().registrations()).containsOnlyKeys("create.v1", "legacy");
+    }
+
     interface AbstractCommand extends Command<Void> {
     }
 

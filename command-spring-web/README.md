@@ -5,6 +5,16 @@ Use this module to expose selected commands over HTTP. It includes
 The web module has no Spring Boot runtime dependency. The application supplies
 the servlet runtime.
 
+## Public command names
+
+Use `CommandTypeRegistry.builder().versioned("CreateUser", 1, CreateUser.class).build()`
+to expose only `CreateUser.v1`. For an existing service, keep the stored type
+canonical with `.register("CreateUser", CreateUser.class, "CreateUser.v1")`.
+Both spellings then share one replay identity. The map constructor continues
+to treat every key as independent.
+
+See [versions, deprecation and replay migration](../docs/guide/http.md#public-names-versions-and-aliases).
+
 ## Migration from 0.5.x
 
 - Read MVC errors as RFC 9457 `application/problem+json` instead of expecting

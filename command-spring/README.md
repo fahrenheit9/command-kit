@@ -297,7 +297,7 @@ Version the public command type when the operation changes meaning.
 The decoder fingerprints the original `data` tree before binding it to Java.
 Unchanged input keeps its fingerprint across compatible record changes.
 Omitting `language`, sending `null` and sending `"en"` are distinct requests
-even if all produce the same command. Changing the data or type for the same
+even if all produce the same command. Changing the data or [canonical type](../docs/guide/http.md#public-names-versions-and-aliases) for the same
 scoped key returns HTTP 409. Object order and formatting are ignored. Array
 order matters even for sets. Write-only inputs participate in comparison.
 
