@@ -60,6 +60,7 @@ export default defineConfig({
         { text: 'Storage and scopes', link: '/guide/storage' }
       ] },
       { text: 'Testing and examples', items: [
+        { text: 'JMH benchmarks', link: '/guide/benchmarks' },
         { text: 'Testing commands', link: '/guide/testing' },
         { text: 'Run the examples', link: '/guide/examples' },
         { text: 'PostgreSQL observability', link: '/guide/postgresql-observability' }

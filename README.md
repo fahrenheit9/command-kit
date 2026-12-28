@@ -360,6 +360,12 @@ the contract in one process and provides no durable transaction.
 See [validation, interception and testing](command-spring/README.md) and the
 [framework-free builder and store contract](command-core/README.md).
 
+## Benchmarks
+
+[Run the optional JMH suites](benchmarks/README.md) or inspect the
+[Steam Deck baseline](docs/guide/benchmarks.md) for dispatch, validation,
+interceptors, instrumentation and separate storage measurements.
+
 ## Documentation and development
 
 - [Architecture decision records](docs/adr/README.md)

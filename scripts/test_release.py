@@ -53,6 +53,20 @@ class PublicationModelTest(unittest.TestCase):
                 for managed in pom.findall("{*}dependencyManagement/{*}dependencies/{*}dependency"):
                     self.assertNotEqual(managed.findtext("{*}groupId"), "org.springframework.boot")
 
+    def test_benchmarks_are_opt_in_and_never_published(self):
+        root = ET.parse(self.root / "pom.xml")
+        modules = [module.text for module in root.findall("{*}modules/{*}module")]
+        self.assertNotIn("benchmarks", modules)
+        profiles = [profile.findtext("{*}id") for profile in root.findall("{*}profiles/{*}profile")
+                    if any(m.text == "benchmarks" for m in profile.findall("{*}modules/{*}module"))]
+        self.assertEqual(profiles, ["benchmarks"])
+        bench = ET.parse(self.root / "benchmarks/pom.xml")
+        for flag in ("maven.deploy.skip", "central.publishing.skip"):
+            self.assertEqual(bench.findtext("{*}properties/{*}" + flag), "true")
+        for module in [".", *modules]:
+            pom = ET.parse(self.root / module / "pom.xml")
+            self.assertNotIn("org.openjdk.jmh", [group.text for group in pom.findall(".//{*}groupId")])
+
     def test_examples_are_excluded_from_snapshot_and_release_deployment(self):
         for module in ET.parse(self.root / "pom.xml").findall("{*}modules/{*}module"):
             if module.text.startswith("examples/"):

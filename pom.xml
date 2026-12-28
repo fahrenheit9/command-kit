@@ -153,6 +153,13 @@
 
     <profiles>
         <profile>
+            <id>benchmarks</id>
+            <modules>
+                <module>benchmarks</module>
+            </modules>
+        </profile>
+
+        <profile>
             <id>coverage</id>
             <modules>
                 <module>coverage</module>

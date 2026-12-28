@@ -93,3 +93,10 @@ jobs:
           path: docs/.vitepress/dist/
           if-no-files-found: error
       - run: python3 scripts/test_release.py
+      - name: Smoke test JMH scenarios without performance thresholds
+        if: matrix.java == '25'
+        run: |
+          mvn -B -ntp -Pbenchmarks -pl benchmarks -am clean package \
+            -Dtest=BenchmarkTest -Dsurefire.failIfNoSpecifiedTests=false
+          java -cp 'benchmarks/target/classes:benchmarks/target/dependency/*' org.openjdk.jmh.Main \
+            -foe true -f 0 -wi 0 -i 1 -r 100ms
