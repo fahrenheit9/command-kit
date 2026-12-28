@@ -4,7 +4,7 @@
 
 Use the [__STABLE__ release documentation](https://github.com/fahrenheit9/command-kit/tree/v__STABLE__) for the published API. This site follows [main](https://github.com/fahrenheit9/command-kit/tree/main). Check the [changelog](https://github.com/fahrenheit9/command-kit/blob/main/CHANGELOG.md) for changes since the latest release.
 
-CI verifies the four examples on Java 21 and 25. The 0.6.0 release build includes the parent POM and seven libraries. The examples, migrations and generated jOOQ classes stay in the example projects. See [GitHub Releases](https://github.com/fahrenheit9/command-kit/releases) for available versions and release notes.
+CI verifies the five Java examples on Java 21 and 25. The 0.6.0 release build includes the parent POM and seven libraries. The examples, migrations and generated jOOQ classes stay in the example projects. See [GitHub Releases](https://github.com/fahrenheit9/command-kit/releases) for available versions and release notes.
 
 ## Module guides
 
@@ -37,6 +37,8 @@ Native images are outside the verified JVM matrix. Test reflection, proxies and 
 **[Plain Java](https://github.com/fahrenheit9/command-kit/tree/main/examples/plain-java)** — Build a bus and dispatch a typed greeting without a framework.
 
 **[Spring Boot](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-bus)** — Discover an application service and run a local command without HTTP.
+
+**[Spring Modulith](./modulith)** — Separate commands and queries and test transactional outbox writes.
 
 **[MVC demo](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-demo)** — Compare the in-memory store with the [PostgreSQL example](./examples#postgresql) using the same HTTP commands.
 

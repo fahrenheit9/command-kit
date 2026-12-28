@@ -60,6 +60,7 @@
         <module>command-spring-starter</module>
         <module>examples/plain-java</module>
         <module>examples/spring-bus</module>
+        <module>examples/spring-modulith</module>
         <module>examples/spring-demo</module>
         <module>examples/spring-postgresql</module>
     </modules>

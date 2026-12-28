@@ -2,6 +2,8 @@
 
 ## Unreleased — 0.6.0
 
+- Add a [Spring Modulith example](examples/spring-modulith) with typed writes, query services, module verification and transactional outbox rollback.
+
 - Publish aggregate Javadoc with the site and verify the Maven and Gradle quick starts.
   Add a PostgreSQL walkthrough for replay, concurrency and recovery.
 
