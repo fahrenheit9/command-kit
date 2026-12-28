@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 0.5.0
+## 0.5.0
 
 - Add opt-in JMH benchmarks and a reproducible Steam Deck baseline for the
   command pipeline, telemetry and execution stores.
