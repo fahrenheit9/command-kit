@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.7.0
 
+- Compare all seven libraries against their published 0.6.0 JARs in the
+  [non-blocking API advisory](CONTRIBUTING.md#public-api-advisory).
+
 ## 0.6.0
 
 - Add a [non-blocking Java API comparison](CONTRIBUTING.md#public-api-advisory)

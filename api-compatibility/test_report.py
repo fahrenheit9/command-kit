@@ -50,23 +50,43 @@ class AdvisoryTest(unittest.TestCase):
             self.assertEqual(report.compare(tool, old, new, folder / "break", old, new), (1, 1, 1))
             self.assertIn("execute", (folder / "break.html").read_text())
 
-    def test_missing_baseline_and_tool_failure_remain_informative(self):
+    def test_missing_inputs_and_tool_failure_remain_informative(self):
         def download(path, digest):
-            if "command-core/" in path or path == report.TOOL:
+            if "command-missing/" in path or path == report.TOOL:
                 raise FileNotFoundError(path)
             return Path(path)
 
-        with tempfile.TemporaryDirectory() as work, patch.object(report, "REPORT", Path(work)), \
-                patch.object(report, "download", download), redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-            report.main("")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            base = root / "api-compatibility"
+            base.mkdir()
+            output = base / "target/report"
+            baseline = {
+                "version": "1.0.0",
+                "modules": {"command-missing": "a", "command-existing": "b", "command-unbuilt": "c"},
+                "new": ["command-new"],
+            }
+            (base / "baseline.json").write_text(json.dumps(baseline))
+            modules = [*baseline["modules"], *baseline["new"], "examples/demo"]
+            entries = "".join(f"<module>{module}</module>" for module in modules)
+            (root / "pom.xml").write_text(f"<project><version>1.1.0</version><modules>{entries}</modules></project>")
+            for module in ("command-missing", "command-existing", "command-new"):
+                target = root / module / "target"
+                target.mkdir(parents=True)
+                (target / f"{module}-1.1.0.jar").touch()
 
-            summary = (Path(work) / "summary.md").read_text()
-            self.assertIn("command-core | Baseline unavailable | —", summary)
-            self.assertIn("command-test | Tool unavailable | —", summary)
-            self.assertIn("command-store-testkit | New module | —", summary)
+            with patch.object(report, "BASE", base), patch.object(report, "REPORT", output), \
+                    patch.object(report, "download", download), redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                report.main("")
+
+            summary = (output / "summary.md").read_text()
+            self.assertIn("command-missing | Baseline unavailable | —", summary)
+            self.assertIn("command-existing | Tool unavailable | —", summary)
+            self.assertIn("command-unbuilt | Candidate unavailable | —", summary)
+            self.assertIn("command-new | New module | —", summary)
             self.assertNotIn("examples/", summary)
             self.assertNotIn("Compared", summary)
-            self.check_badge(Path(work), "incomplete", "64748b")
+            self.check_badge(output, "incomplete", "64748b")
 
     def test_pages_handles_missing_and_complete_reports(self):
         with tempfile.TemporaryDirectory() as work:

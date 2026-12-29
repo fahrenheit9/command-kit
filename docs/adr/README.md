@@ -26,4 +26,10 @@ decision can precede its implementation.
 | [0014](0014-execution-guarantees.md) | Coordinate keyed execution in one host transaction | Execution and rollback guarantees |
 | [0015](0015-audit-field-allowlist.md) | Keep command fields private by default in gateway observations | Gateway audit |
 
-All listed decisions are accepted.
+ADRs 0001 through 0015 are accepted.
+
+## Proposed decisions
+
+| ADR | Proposal | Target release |
+| --- | --- | --- |
+| [0016](0016-rename-to-writ.md) | Rename Command Kit to Writ | 0.8.0 |
