@@ -2,6 +2,7 @@
 
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -33,6 +34,11 @@ public class {type_name} {{
 
 class AdvisoryTest(unittest.TestCase):
 
+    def check_badge(self, folder, message, color):
+        self.assertEqual(json.loads((folder / "badge.json").read_text()), {
+            "schemaVersion": 1, "label": "API compatibility", "message": message, "color": color,
+        })
+
     def test_removed_public_method_breaks_binary_and_source_but_excludes_internal_types(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
@@ -60,7 +66,7 @@ class AdvisoryTest(unittest.TestCase):
             self.assertIn("command-store-testkit | New module | —", summary)
             self.assertNotIn("examples/", summary)
             self.assertNotIn("Compared", summary)
-            self.assertIn("incomplete", (Path(work) / "badge.svg").read_text())
+            self.check_badge(Path(work), "incomplete", "64748b")
 
     def test_pages_handles_missing_and_complete_reports(self):
         with tempfile.TemporaryDirectory() as work:
@@ -68,17 +74,17 @@ class AdvisoryTest(unittest.TestCase):
             source = folder / "artifact"
             source.mkdir()
             report.publish(source, folder / "fallback")
-            self.assertIn("unavailable", (folder / "fallback/badge.svg").read_text())
+            self.check_badge(folder / "fallback", "unavailable", "64748b")
             self.assertIn("Report unavailable", (folder / "fallback/index.html").read_text())
 
             with patch.object(report, "REPORT", source), redirect_stdout(StringIO()):
                 report.write_report("0.5.0", "0.6.0", {"core": ("Compared", (1, 0, 0))})
-                self.assertIn("no breaks detected", (source / "badge.svg").read_text())
+                self.check_badge(source, "no breaks detected", "167747")
                 report.write_report("0.5.0", "0.6.0", {"core": ("Review", (1, 1, 1))})
                 (source / "core.html").write_text("API changes")
 
             report.publish(source, folder / "published")
-            self.assertIn("1 module flagged", (folder / "published/badge.svg").read_text())
+            self.check_badge(folder / "published", "1 module flagged", "92400e")
             self.assertEqual((folder / "published/core.html").read_text(), "API changes")
 
 

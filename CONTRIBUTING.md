@@ -126,6 +126,13 @@ Review upstream changes and the proposed diff, then wait for Java 21 and 25
 CI checks to pass before merging manually. For changes to publishing plugins,
 follow the rehearsal instructions in [RELEASING.md](RELEASING.md).
 
+## README badges
+
+All six badges use the Shields.io flat style. The coverage check and API advisory
+generate [endpoint JSON](https://shields.io/badges/endpoint-badge) alongside the
+reports at `coverage/badge.json` and `compatibility/badge.json` on Pages.
+Each badge links to its corresponding report. The API advisory remains optional.
+
 ## Public API advisory
 
 The [Public API advisory](.github/workflows/api-compatibility.yml)

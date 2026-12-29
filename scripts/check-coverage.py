@@ -1,6 +1,6 @@
 """Check the report-level counters produced by JaCoCo report-aggregate."""
 
-import os
+import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -22,12 +22,14 @@ for metric in ("LINE", "BRANCH"):
 
     percentage = f"{100 * covered / total:.2f}"
     print(f"{metric}: {covered}/{total} ({percentage}%), minimum {minimum}%")
-    if metric == "LINE" and "GITHUB_OUTPUT" in os.environ:
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-            print(f"lines={percentage}", file=output)
+    if metric == "LINE":
+        line_coverage = percentage
 
     if 100 * covered < minimum * total:
         failed = True
 
 if failed:
     raise SystemExit("Aggregate coverage is below the required minimum.")
+
+badge = {"schemaVersion": 1, "label": "coverage", "message": f"{line_coverage}%", "color": "167747"}
+report.with_name("badge.json").write_text(json.dumps(badge) + "\n")

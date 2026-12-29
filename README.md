@@ -1,11 +1,11 @@
 # Command Kit
 
-[![Maven Central](https://img.shields.io/maven-central/v/ovh.fahrenheit.commandkit/command-core)](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core)
-[![Published snapshot](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fovh%2Ffahrenheit%2Fcommandkit%2Fcommand-spring-starter%2Fmaven-metadata.xml&query=%2Fmetadata%2Fversioning%2Fversions%2Fversion%5Blast%28%29%5D&label=Snapshot&color=1d4ed8)](#development-snapshots)
-[![Verify](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml)
-[![Line coverage](https://fahrenheit9.github.io/command-kit/coverage/badge.svg)](https://fahrenheit9.github.io/command-kit/coverage/)
-[![API compatibility](https://fahrenheit9.github.io/command-kit/compatibility/badge.svg)](https://fahrenheit9.github.io/command-kit/compatibility/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Maven Central](https://img.shields.io/maven-central/v/ovh.fahrenheit.commandkit/command-core?style=flat)](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core)
+[![Published snapshot](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fovh%2Ffahrenheit%2Fcommandkit%2Fcommand-spring-starter%2Fmaven-metadata.xml&query=%2Fmetadata%2Fversioning%2Fversions%2Fversion%5Blast%28%29%5D&label=Snapshot&color=1d4ed8&style=flat)](#development-snapshots)
+[![Verify](https://img.shields.io/github/actions/workflow/status/fahrenheit9/command-kit/ci.yml?branch=main&label=Verify&style=flat)](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml)
+[![Line coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Ffahrenheit9.github.io%2Fcommand-kit%2Fcoverage%2Fbadge.json&style=flat)](https://fahrenheit9.github.io/command-kit/coverage/)
+[![API compatibility](https://img.shields.io/endpoint?url=https%3A%2F%2Ffahrenheit9.github.io%2Fcommand-kit%2Fcompatibility%2Fbadge.json&style=flat)](https://fahrenheit9.github.io/command-kit/compatibility/)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat)](LICENSE)
 
 **A synchronous, type-safe command bus for Java 21+.** Inject a local bus with Spring Boot,
 configure Spring explicitly or register handlers with the JDK alone. HTTP is opt-in.

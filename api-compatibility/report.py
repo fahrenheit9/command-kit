@@ -47,28 +47,18 @@ def compare(tool, old, new, output, old_path, new_path):
 
 
 def write_badge(folder, message, color):
-    label = "API compatibility"
-    width = 8 * len(message) + 16
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="{112 + width}" height="20" role="img">
-  <title>{label} · {message}</title>
-  <rect width="112" height="20" fill="#555"/>
-  <rect x="112" width="{width}" height="20" fill="{color}"/>
-  <g fill="white" text-anchor="middle" font-family="Verdana,sans-serif" font-size="11">
-    <text x="56" y="14">{label}</text>
-    <text x="{112 + width // 2}" y="14">{message}</text>
-  </g>
-</svg>"""
-    (folder / "badge.svg").write_text(svg)
+    badge = {"schemaVersion": 1, "label": "API compatibility", "message": message, "color": color}
+    (folder / "badge.json").write_text(json.dumps(badge) + "\n")
 
 
 def publish(source, destination):
-    required = ("index.html", "badge.svg", "summary.md")
+    required = ("index.html", "badge.json", "summary.md")
     if all((source / name).is_file() for name in required):
         shutil.copytree(source, destination)
         return
 
     destination.mkdir(parents=True, exist_ok=True)
-    write_badge(destination, "unavailable", "#64748b")
+    write_badge(destination, "unavailable", "64748b")
     (destination / "index.html").write_text("""<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Public API advisory</title>
 <h1>Report unavailable</h1>
@@ -96,11 +86,11 @@ def write_report(version, candidate, rows):
     statuses = [status for status, _ in rows.values()]
     flagged = statuses.count("Review") + statuses.count("Removed module")
     if set(statuses) - {"Compared", "Review", "Removed module", "New module"}:
-        write_badge(REPORT, "incomplete", "#64748b")
+        write_badge(REPORT, "incomplete", "64748b")
     elif flagged:
-        write_badge(REPORT, f"{flagged} module{'s' if flagged != 1 else ''} flagged", "#92400e")
+        write_badge(REPORT, f"{flagged} module{'s' if flagged != 1 else ''} flagged", "92400e")
     else:
-        write_badge(REPORT, "no breaks detected", "#167747")
+        write_badge(REPORT, "no breaks detected", "167747")
     message = "\n".join(summary) + "\n"
     (REPORT / "summary.md").write_text(message)
     print(message)
