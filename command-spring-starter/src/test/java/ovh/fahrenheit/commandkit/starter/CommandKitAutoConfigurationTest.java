@@ -444,7 +444,7 @@ class CommandKitAutoConfigurationTest {
             // Assert
             assertThat(properties).containsExactlyInAnyOrder("commandkit.enabled", "commandkit.logging.enabled",
                     "commandkit.observation.enabled", "commandkit.web.enabled", "commandkit.web.path",
-                    "commandkit.web.openapi.enabled", "commandkit.idempotency.policy");
+                    "commandkit.web.openapi.enabled", "commandkit.web.validation-details", "commandkit.idempotency.policy");
             assertThat(metadata.required("hints").required(0).required("values").valueStream()
                     .map(entry -> entry.required("value").asString()).toList())
                     .containsExactlyInAnyOrder("disabled", "optional", "required");

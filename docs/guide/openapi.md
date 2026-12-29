@@ -70,6 +70,10 @@ CommandOpenApiController commandOpenApiController(
   with a local JSON pointer. Follow the mapping to select a result for a
   known request. Component numbers can change across builds.
 - Default 400, 401, 403, 409 and 500 responses use RFC 9457.
+  With `commandkit.web.validation-details=true`, the 400 schema also describes
+  optional `errors` entries with `field` and `code`, plus an optional business `code`.
+  For a manually registered `CommandOpenApiController`, pass `true` as the fifth
+  constructor argument when [validation feedback](./http#validation-feedback) is enabled.
   Review [error migration and host overrides](./http#migrating-from-0-5-x).
 
 ## Client example

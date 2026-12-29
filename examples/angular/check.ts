@@ -1,8 +1,9 @@
 import '@angular/compiler';
 import assert from 'node:assert/strict';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { firstValueFrom, of } from 'rxjs';
+import { validationMessage } from './validation';
 import { CommandService } from './command.service';
 import { CreateUser, CreateUserV1 } from './generated/commands';
 
@@ -33,3 +34,15 @@ assert.deepEqual(requests[1].body, {
     type: 'CreateUser.v1', data: { name: 'Toto' }, idempotencyId: idempotencyKey
 });
 assert.equal(requests[1].options.headers['Correlation-Id'], correlationId);
+
+const invalid = new HttpErrorResponse({
+    status: 400,
+    error: { errors: [{ field: 'name', code: 'NotBlank' }] }
+});
+assert.equal(validationMessage(invalid), 'Enter a name.');
+assert.equal(validationMessage(new HttpErrorResponse({
+    status: 400, error: { code: 'user_exists' }
+})), 'This user already exists.');
+assert.equal(validationMessage(new HttpErrorResponse({
+    status: 400, error: { detail: 'private' }
+})), 'Could not submit the command.');

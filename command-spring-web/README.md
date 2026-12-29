@@ -22,6 +22,14 @@ to treat every key as independent.
 
 See [versions, deprecation and replay migration](../docs/guide/http.md#public-names-versions-and-aliases).
 
+## MVC errors
+
+From 0.7.0, unexpected HTTP 500 responses produce a [server diagnostic](../docs/guide/http.md#diagnose-unexpected-failures)
+even with command logging disabled. Responses remain generic by default.
+Set `commandkit.web.validation-details=true` to enable [public validation codes](../docs/guide/http.md#validation-feedback).
+For manually assembled MVC, use `new CommandHttpAdvice(true, mapper, codes)` with the
+decoder's mapper and a `CommandValidationCodeMapper` or `null` for Jakarta feedback alone.
+
 ## Migration from 0.5.x
 
 - Read MVC errors as RFC 9457 `application/problem+json` instead of expecting

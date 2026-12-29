@@ -26,6 +26,10 @@ final class CommandOpenApi {
     }
 
     ObjectNode generate(CommandTypeRegistry registry, String path) {
+        return generate(registry, path, false);
+    }
+
+    ObjectNode generate(CommandTypeRegistry registry, String path, boolean validationDetails) {
         var document = mapper.createObjectNode().put("openapi", "3.1.0");
         document.putObject("info").put("title", "Command API").put("version", "1");
         var paths = document.putObject("paths");
@@ -85,7 +89,7 @@ final class CommandOpenApi {
                     .putObject("schema").set("anyOf", results);
         }
 
-        problems(components, responses);
+        problems(components, responses, validationDetails);
         return document;
     }
 
@@ -118,7 +122,7 @@ final class CommandOpenApi {
         return response;
     }
 
-    private void problems(ObjectNode components, ObjectNode responses) {
+    private void problems(ObjectNode components, ObjectNode responses, boolean validationDetails) {
         var problem = components.putObject("Problem").put("type", "object");
         var fields = problem.putObject("properties");
         fields.putObject("status").put("type", "integer");
@@ -126,9 +130,18 @@ final class CommandOpenApi {
             fields.putObject(name).put("type", "string");
         }
         for (var code : List.of(400, 401, 403, 409, 500)) {
-            responses.putObject(code.toString()).put("description", HttpStatus.valueOf(code).getReasonPhrase())
+            var schema = responses.putObject(code.toString()).put("description", HttpStatus.valueOf(code).getReasonPhrase())
                     .putObject("content").putObject("application/problem+json")
                     .putObject("schema").put("$ref", SCHEMAS + "Problem");
+            if (code == 400 && validationDetails) {
+                var extensions = schema.putObject("properties");
+                extensions.putObject("code").put("type", "string");
+                var item = extensions.putObject("errors").put("type", "array").putObject("items").put("type", "object");
+                item.putArray("required").add("field").add("code");
+                var error = item.putObject("properties");
+                error.putObject("field").put("type", "string");
+                error.putObject("code").put("type", "string");
+            }
         }
     }
 }

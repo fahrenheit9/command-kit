@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.7.0
 
+- Log bounded code locations and correlation IDs for unexpected MVC failures.
+  Add [opt-in validation feedback](docs/guide/http.md#validation-feedback) and describe it in OpenAPI.
+
 - Add a [gateway builder](docs/guide/idempotency.md#migrate-existing-gateways) and typed Spring Boot idempotency settings.
   Deprecate the four-, six- and seven-argument gateway constructors and all
   `withObservers` overloads for removal in 0.8.0.

@@ -99,6 +99,17 @@ required or unavailable. The service returns the response body. An empty
 204 produces `null`. HTTP failures use Angular's error channel. See
 [problem responses](./http#migrating-from-0-5-x).
 
+## Handle validation feedback
+
+When the server enables [validation feedback](./http#validation-feedback), translate
+known codes in the client. Keep a generic fallback for malformed requests and
+unknown codes. For example, an Angular component can show an error for `name`.
+
+<<< ../../examples/angular/validation.ts
+
+Pass the function to your subscription's error handler, for example
+`error: (response: HttpErrorResponse) => this.message = validationMessage(response)`.
+
 ## Why minification works
 
 The generator records the exact wire name under a symbol on each instance.

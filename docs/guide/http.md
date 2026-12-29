@@ -168,6 +168,67 @@ A configured scope resolver returning null or global fails before store access
 with `IllegalStateException` (500). Check trusted host identity and tenant
 configuration before retrying. Invalid client keys still return 400.
 
+## Validation feedback
+
+By default, HTTP 400 responses contain no field names or business codes. From 0.7.0,
+enable feedback for the default advice in Boot or in the Spring environment used by
+`@EnableCommandKitWeb`.
+
+```properties
+commandkit.web.validation-details=true
+```
+
+For example, a Jakarta `@Size` violation on the first address can produce this
+`application/problem+json` body.
+
+```json
+{
+  "status": 400,
+  "title": "Bad Request",
+  "errors": [{"field": "addresses[0].zip", "code": "Size"}]
+}
+```
+
+Fields are relative to `data` and use Jackson input names, including naming strategies
+and `@JsonProperty`. Codes identify standard Jakarta constraints. The list is sorted
+and deduplicated. Ignored fields, map keys, class-level violations, custom constraint
+names and paths that cannot be mapped to public command inputs are omitted.
+Malformed JSON, unknown commands and key policy failures still receive generic responses.
+Treat both `errors` and `code` as optional.
+
+For business validation, register a `CommandValidationCodeMapper` bean to select a
+public constant for a known subtype of `CommandValidationException`.
+
+```java
+@Bean
+CommandValidationCodeMapper validationCodes() {
+    return failure -> failure instanceof OrderClosedException ? "order_closed" : null;
+}
+```
+
+The example adds `"code": "order_closed"` at the top level. Codes start with an
+ASCII letter and contain up to 64 letters, digits, underscores, dots or hyphens.
+Return `null` for unknown failures. Never derive codes from rejected values or
+exception text. Use client-side translations for messages. Higher-priority
+[host advice](#custom-problem-responses) still owns any exception it handles.
+
+## Diagnose unexpected failures
+
+The default advice writes one `ERROR` to the `CommandHttpAdvice` logger for an
+unexpected HTTP 500 even when `commandkit.logging.enabled=false`. Look up the
+effective correlation UUID when available, the cause type and up to twelve code
+locations. The client receives a generic problem. The diagnostic omits exception
+messages, suppressed exceptions, payloads, retry keys and metadata attributes.
+Expected 4xx responses do not trigger this report.
+
+If the full cause is necessary, register higher-priority advice scoped to
+`CommandController` for the specific failure type. In that handler, send the
+exception directly to an access-controlled incident sink with limited retention,
+then return `ProblemDetail.forStatus(HttpStatus.INTERNAL_SERVER_ERROR)` with
+`Cache-Control: no-store`. This replaces the default report for that failure.
+Keep the sink separate from ordinary logs and restrict access because exceptions
+can contain raw input. Review host logging filters and MDC configuration separately.
+
 ## Custom problem responses
 
 Boot and `@EnableCommandKitWeb` register `CommandHttpAdvice` for

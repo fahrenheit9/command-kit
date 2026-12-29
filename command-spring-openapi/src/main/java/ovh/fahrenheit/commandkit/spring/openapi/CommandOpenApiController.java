@@ -16,7 +16,12 @@ public final class CommandOpenApiController {
 
     public CommandOpenApiController(ObjectMapper mapper, CommandTypeRegistry registry, CommandGateway gateway,
                                     String path) {
-        document = new CommandOpenApi(mapper, gateway.idempotencyPolicy()).generate(registry, path);
+        this(mapper, registry, gateway, path, false);
+    }
+
+    public CommandOpenApiController(ObjectMapper mapper, CommandTypeRegistry registry, CommandGateway gateway,
+                                    String path, boolean validationDetails) {
+        document = new CommandOpenApi(mapper, gateway.idempotencyPolicy()).generate(registry, path, validationDetails);
     }
 
     @GetMapping(value = "${commandkit.web.path:/api/commands}/openapi.json", produces = MediaType.APPLICATION_JSON_VALUE)

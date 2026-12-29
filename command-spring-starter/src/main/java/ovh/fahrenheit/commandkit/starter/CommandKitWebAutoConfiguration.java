@@ -14,6 +14,7 @@ import org.springframework.web.servlet.DispatcherServlet;
 import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.spring.CommandController;
+import ovh.fahrenheit.commandkit.spring.CommandValidationCodeMapper;
 import ovh.fahrenheit.commandkit.spring.CommandDecoder;
 import ovh.fahrenheit.commandkit.spring.CommandHttpAdvice;
 import ovh.fahrenheit.commandkit.spring.openapi.CommandOpenApiController;
@@ -29,8 +30,9 @@ public class CommandKitWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    CommandHttpAdvice commandHttpAdvice() {
-        return new CommandHttpAdvice();
+    CommandHttpAdvice commandHttpAdvice(CommandKitProperties properties, ObjectMapper mapper,
+                                        @Nullable CommandValidationCodeMapper codes) {
+        return new CommandHttpAdvice(properties.web().validationDetails(), mapper, codes);
     }
 
     @Bean
@@ -55,7 +57,8 @@ public class CommandKitWebAutoConfiguration {
         @ConditionalOnMissingBean
         CommandOpenApiController commandOpenApiController(ObjectMapper mapper, CommandTypeRegistry registry,
                                                           CommandGateway gateway, CommandKitProperties properties) {
-            return new CommandOpenApiController(mapper, registry, gateway, properties.web().path());
+            return new CommandOpenApiController(mapper, registry, gateway, properties.web().path(),
+                    properties.web().validationDetails());
         }
     }
 }
