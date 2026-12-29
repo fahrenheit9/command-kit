@@ -1,6 +1,7 @@
 package ovh.fahrenheit.commandkit.spring;
 
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -10,9 +11,10 @@ import ovh.fahrenheit.commandkit.core.CommandContext;
 import ovh.fahrenheit.commandkit.core.CommandInterceptor;
 
 /** Logs one outcome per execution. Replays bypass this interceptor. */
-@Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
 public class CommandLoggingInterceptor implements CommandInterceptor {
+
+    private static final Logger log = LoggerFactory.getLogger(CommandLoggingInterceptor.class);
 
     @Override
     public <R> R intercept(Command<R> command, CommandChain<R> chain) {

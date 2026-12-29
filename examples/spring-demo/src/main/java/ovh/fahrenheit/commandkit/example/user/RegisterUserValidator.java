@@ -1,11 +1,13 @@
 package ovh.fahrenheit.commandkit.example.user;
 
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import ovh.fahrenheit.commandkit.core.CommandValidator;
 import ovh.fahrenheit.commandkit.example.user.command.RegisterUserCommand;
 
-@Slf4j
 public final class RegisterUserValidator implements CommandValidator<RegisterUserCommand> {
+
+    private static final Logger log = LoggerFactory.getLogger(RegisterUserValidator.class);
 
     private final UserRepository users;
 
