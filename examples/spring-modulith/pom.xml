@@ -15,7 +15,7 @@
     <description>Spring Modulith example with separate command and query paths.</description>
 
     <properties>
-        <spring-modulith.version>2.1.1</spring-modulith.version>
+        <spring-modulith.version>2.2.0</spring-modulith.version>
         <maven.deploy.skip>true</maven.deploy.skip>
         <central.publishing.skip>true</central.publishing.skip>
     </properties>
