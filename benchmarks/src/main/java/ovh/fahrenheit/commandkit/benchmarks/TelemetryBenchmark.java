@@ -56,7 +56,7 @@ public class TelemetryBenchmark {
         var telemetry = new CommandTelemetry(registry);
         var bus = CommandBus.builder().register(Echo.class, new EchoService()::handle)
                 .interceptor(telemetry).build();
-        gateway = new CommandGateway(bus).withObservers(telemetry);
+        gateway = CommandGateway.builder(bus).observer(telemetry).build();
         submission = new CommandSubmission<>(new Echo("Ada"), "echo");
     }
 

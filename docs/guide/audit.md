@@ -32,12 +32,11 @@ a custom gateway, configure its observers yourself.
 
 ## Plain Java
 
-Keep the gateway returned by `withObservers`. It takes a snapshot of the supplied
-observers, replacing any previous list. The varargs overload uses default classification.
+Call `.observer(...)` once per observer. Each build snapshots the observers in registration order.
 
 ```java
 CommandObserver observer = event -> System.out.println(event.stage());
-var gateway = new CommandGateway(bus).withObservers(observer);
+var gateway = CommandGateway.builder(bus).observer(observer).build();
 gateway.execute(new CommandSubmission<>(new Greet("Ada"), "greet"));
 ```
 
@@ -62,11 +61,13 @@ CommandAuditExtractor auditExtractor() {
 Register at most one extractor. In plain Java, pass the same extractor explicitly.
 
 ```java
-var observed = gateway.withObservers(
-        List.of(observer), CommandFailureClassifier.DEFAULT, extractor);
+var observed = CommandGateway.builder(bus)
+        .observer(observer)
+        .auditExtractor(extractor)
+        .build();
 ```
 
-The other overloads reset the selection to empty. Inside an observer, read
+Inside an observer, read
 `event.auditAttributes().get("userId")` and handle a missing value.
 
 - SUBMITTED and gateway authorization failures have no selected fields.
@@ -123,7 +124,7 @@ CommandFailureClassifier failureClassifier() {
 }
 ```
 
-In plain Java, use `gateway.withObservers(List.of(observer), classifier)`.
+In plain Java, add `.failureClassifier(classifier)` to the gateway builder.
 The classifier receives the exception for inspection. Avoid logging its message or
 retaining it. A classifier that throws a runtime exception or returns null leaves
 the default category in place.

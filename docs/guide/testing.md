@@ -4,14 +4,16 @@ Use [command-test](https://github.com/fahrenheit9/command-kit/tree/main/command-
 
 ## Record a dispatch and verify a retry
 
-Use the `Greet` record from the [quick start](./quickstart). Import the core types, `java.time.Clock`, `java.util.UUID` and the two helpers from `ovh.fahrenheit.commandkit.test`. This test fails if the gateway dispatches the same request twice.
+Use the `Greet` record from the [quick start](./quickstart). Import the core types, `java.util.UUID` and the two helpers from `ovh.fahrenheit.commandkit.test`. This test fails if the gateway dispatches the same request twice.
 
 ```java
 var bus = new RecordingCommandBus();
 bus.when(Greet.class).thenReturn("Hello, Ada!");
 
-var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-        new InMemoryCommandExecutionStore(), Clock.systemUTC());
+var gateway = CommandGateway.builder(bus)
+        .authorizer(CommandAuthorizer.PERMIT_ALL)
+        .executionStore(new InMemoryCommandExecutionStore())
+        .build();
 var request = new CommandSubmission<>(new Greet("Ada"), "Greet",
         new IdempotencyKey(UUID.randomUUID()),
         CommandFingerprinter.SHA256.fingerprint("Ada"));

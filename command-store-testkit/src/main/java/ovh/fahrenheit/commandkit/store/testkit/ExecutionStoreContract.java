@@ -58,7 +58,11 @@ public abstract class ExecutionStoreContract {
     }
 
     protected final CommandGateway gateway(CommandBus bus) {
-        return new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, newStore(() -> { }), clock());
+        return CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(newStore(() -> { }))
+                .clock(clock())
+                .build();
     }
 
     @Test
@@ -205,8 +209,11 @@ public abstract class ExecutionStoreContract {
             return command.text();
         }).build();
         var first = gateway(bus);
-        var second = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                newStore(competing::countDown), clock());
+        var second = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(newStore(competing::countDown))
+                .clock(clock())
+                .build();
         var pool = Executors.newFixedThreadPool(2, Thread.ofPlatform().daemon().factory());
 
         try {

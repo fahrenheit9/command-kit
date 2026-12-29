@@ -23,6 +23,7 @@ import ovh.fahrenheit.commandkit.core.CommandObservation;
 import ovh.fahrenheit.commandkit.core.CommandObserver;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
+import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
 import ovh.fahrenheit.commandkit.core.IdempotencyScope;
 import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
@@ -377,6 +378,32 @@ class CommandKitAutoConfigurationTest {
             // Assert
             assertThat(application).hasSingleBean(CommandController.class);
         });
+    }
+
+    @Test
+    void customGatewayOwnsItsPolicyAndSkipsStarterBinding() {
+        // Arrange
+        var gateway = new CommandGateway(mock(CommandBus.class));
+
+        // Act
+        local.withBean(CommandGateway.class, () -> gateway)
+                .withPropertyValues("commandkit.idempotency.policy=invalid").run(application -> {
+                    // Assert
+                    assertThat(application).doesNotHaveBean(CommandKitAutoConfiguration.IdempotencyProperties.class);
+                    assertThat(application.getBean(CommandGateway.class)).isSameAs(gateway);
+                });
+    }
+
+    @Test
+    void bindsTypedPolicyForTheDefaultGateway() {
+        // Act
+        local.withBean(CommandExecutionStore.class, () -> mock(CommandExecutionStore.class))
+                .withPropertyValues("commandkit.idempotency.policy=ReQuIrEd").run(application -> {
+                    // Assert
+                    var properties = application.getBean(CommandKitAutoConfiguration.IdempotencyProperties.class);
+                    assertThat(properties.policy()).isEqualTo(IdempotencyPolicy.REQUIRED);
+                    assertThat(application.getBean(CommandGateway.class).idempotencyPolicy()).isEqualTo(properties.policy());
+                });
     }
 
     @Test

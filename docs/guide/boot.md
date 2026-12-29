@@ -16,6 +16,16 @@ Add `command-spring-starter` and register a [service with a handler](./spring). 
 
 The starter provides Jakarta validation and a UTC gateway even without HTTP. A custom bus takes over discovery, validation and interception. A custom gateway owns its policy and store configuration. Supply your own store and public type registry when needed.
 
+## Require retry keys
+
+With a `CommandExecutionStore` bean registered, set this in `application.properties` to require a key on every gateway call.
+
+```properties
+commandkit.idempotency.policy=required
+```
+
+Boot binds the value to `IdempotencyPolicy` only when it creates the gateway. Plain Spring applications using `CommandGatewayConfiguration` can set the same property in the Spring `Environment`. Both accept `disabled`, `optional` and `required` case-insensitively. Omit the property to use the store-dependent default. An unknown value or a policy that needs a missing store fails startup.
+
 ## Lazy initialization
 
 Leave `spring.main.lazy-initialization=false` (the default) or mark each local handler

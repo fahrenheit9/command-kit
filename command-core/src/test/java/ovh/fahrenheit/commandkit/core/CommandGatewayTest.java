@@ -8,6 +8,7 @@ import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
@@ -15,6 +16,42 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.*;
 
 class CommandGatewayTest {
+
+    @Test
+    void localBuilderMatchesConstructorAndSnapshotsObserverOrder() {
+        // Arrange
+        var bus = CommandBus.builder().register(ExampleCommand.class, ExampleCommand::content).build();
+        var submission = new CommandSubmission<>(new ExampleCommand("Hello"), "Example");
+        var events = new ArrayList<String>();
+        CommandObserver first = event -> events.add("first " + event.stage());
+        CommandObserver second = event -> events.add("second " + event.stage());
+        var original = new CommandGateway(bus).withObservers(first, second);
+        var builder = CommandGateway.builder(bus).observer(first).observer(second);
+        var gateway = builder.build();
+        builder.observer(event -> events.add("late"));
+
+        // Act
+        var expected = original.execute(submission);
+        var order = new ArrayList<>(events);
+        events.clear();
+        var actual = gateway.execute(submission);
+
+        // Assert
+        assertThat(gateway.idempotencyPolicy()).isEqualTo(original.idempotencyPolicy());
+        assertThat(actual.result()).isEqualTo(expected.result());
+        assertThat(events).isNotEmpty().containsExactlyElementsOf(order);
+    }
+
+    @Test
+    void requiredPolicyNeedsAStore() {
+        // Arrange
+        var bus = CommandBus.builder().register(ExampleCommand.class, ExampleCommand::content).build();
+
+        // Act & Assert
+        assertThatThrownBy(() -> CommandGateway.builder(bus).idempotencyPolicy(IdempotencyPolicy.REQUIRED).build())
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("requires a CommandExecutionStore");
+    }
+
     @Test
     void executionStoreOwnsReplayAndHandlersReceiveOnlyBusinessData() {
         // Arrange
@@ -39,13 +76,25 @@ class CommandGatewayTest {
             return "Business result";
         }).build();
 
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, replay, clock);
+        // Act & Assert
+        assertThatThrownBy(() -> CommandGateway.builder(bus).executionStore(replay).build())
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("explicit CommandAuthorizer");
+
+        // Arrange
+        var checks = new AtomicInteger();
+        var gateway = CommandGateway.builder(bus)
+                .executionStore(replay)
+                .authorizer(command -> checks.incrementAndGet())
+                .clock(clock)
+                .build();
 
         // Act
         var execution = gateway.execute(new CommandSubmission<>(new ExampleCommand("Hello"), "Example", key,
                 CommandFingerprinter.SHA256.fingerprint("{}")));
 
         // Assert
+        assertThat(checks).hasValue(1);
+        assertThat(gateway.idempotencyPolicy()).isEqualTo(IdempotencyPolicy.OPTIONAL);
         assertThat(execution.replayed()).isTrue();
         assertThat(execution.receipt()).isSameAs(original);
         assertThat(calls).hasValue(0);

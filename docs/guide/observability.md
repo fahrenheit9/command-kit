@@ -131,9 +131,9 @@ var bus = CommandBus.builder()
         .interceptor(telemetry)
         .register(Greet.class, command -> "Hello, " + command.name() + "!")
         .build();
-var gateway = new CommandGateway(bus).withObservers(telemetry);
+var gateway = CommandGateway.builder(bus).observer(telemetry).build();
 ```
 
-Include any other [observers](./audit) in the same call because `withObservers`
-replaces the observer list. Automatic per-validator timing is specific to the
+Register additional [observers](./audit) with one `.observer(...)` call each before
+`.build()`. Automatic per-validator timing is specific to the
 Spring scanner.

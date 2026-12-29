@@ -12,7 +12,6 @@ import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.IdempotencyKey;
 
-import java.time.Clock;
 import java.util.UUID;
 
 /** Use identical business inputs for both stores. Key zero is reserved for replays. */
@@ -28,7 +27,7 @@ final class StoreTrial {
 
     StoreTrial(CommandExecutionStore store) {
         var bus = CommandBus.builder().register(Echo.class, new EchoService()::handle).build();
-        gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC());
+        gateway = CommandGateway.builder(bus).authorizer(CommandAuthorizer.PERMIT_ALL).executionStore(store).build();
         gateway.execute(request(0));
     }
 

@@ -20,9 +20,9 @@ during UTF-8 encoding. The Spring adapter fingerprints the submitted JSON data a
 The library deliberately contains no message model, outbox schema, JDBC code, or application migrations.
 The host application owns persistence and the atomic persistence of `R`.
 
-Use `gateway.withObservers(observer)` to create a gateway with synchronous attempt
-notifications. Use `gateway.withObservers(List.of(observer), classifier)` to classify
-domain failures. Only the overload with an explicit `CommandAuditExtractor`
+Use `CommandGateway.builder(bus).observer(observer).build()` for synchronous attempt
+notifications. Add `.failureClassifier(classifier)` to classify domain failures.
+Only an explicit `.auditExtractor(extractor)`
 shares selected command fields with observers. See [gateway lifecycle and audit](../docs/guide/audit.md) for
 event order, failure isolation and host transaction responsibilities.
 
@@ -136,8 +136,7 @@ A provider must return a non-null map. Exceptions propagate before dispatch.
 Read host state directly inside the provider to avoid recursively starting
 another command.
 
-For a custom bus or proxy, pass the metadata provider as the last argument
-to `new CommandGateway(bus, access, store, clock, policy, resolver, provider)`.
+For a custom bus or proxy, call `.metadataProvider(provider)` on the gateway builder.
 An explicit provider takes precedence for
 gateway submissions. A custom bus owns its standalone dispatch behavior.
 
@@ -175,7 +174,7 @@ Once the handler starts, dispatching even the same instance creates a child.
 ## Use the gateway
 
 ```java
-var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC());
+var gateway = CommandGateway.builder(bus).authorizer(CommandAuthorizer.PERMIT_ALL).executionStore(store).build();
 var command = new Greet("Ada");
 var direct = gateway.execute(new CommandSubmission<>(command, "greet"));
 
@@ -198,7 +197,7 @@ Here `permissions` is a host service that throws to deny access.
 
 ```java
 CommandAuthorizer policy = command -> permissions.requireAccess(command);
-var gateway = new CommandGateway(bus, policy, store, Clock.systemUTC());
+var gateway = CommandGateway.builder(bus).authorizer(policy).executionStore(store).build();
 ```
 
 Without a store use `new CommandGateway(bus, policy)`. The gateway binds the
@@ -222,8 +221,11 @@ from a host service or throws if unavailable.
 
 ```java
 IdempotencyScopeResolver resolver = () -> IdempotencyScope.of("workspace", workspace.requireId());
-var gateway = new CommandGateway(bus, policy, store, Clock.systemUTC(),
-        IdempotencyPolicy.OPTIONAL, resolver);
+var gateway = CommandGateway.builder(bus)
+        .authorizer(policy)
+        .executionStore(store)
+        .scopeResolver(resolver)
+        .build();
 var result = gateway.execute(submission);
 ```
 

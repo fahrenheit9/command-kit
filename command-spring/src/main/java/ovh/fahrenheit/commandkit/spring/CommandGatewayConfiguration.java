@@ -18,9 +18,7 @@ import ovh.fahrenheit.commandkit.core.CommandObservation;
 import ovh.fahrenheit.commandkit.core.CommandObserver;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
 import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
-
-import java.time.Clock;
-import java.util.Locale;
+import ovh.fahrenheit.commandkit.spring.internal.GatewayPolicySettings;
 
 /** Shared gateway defaults for explicit MVC configuration and the Boot starter. */
 public final class CommandGatewayConfiguration {
@@ -36,14 +34,9 @@ public final class CommandGatewayConfiguration {
                                   ObjectProvider<CommandAuditExtractor> extractors,
                                   ObjectProvider<CommandObserver> observers,
                                   ObjectProvider<CommandFailureClassifier> classifiers,
+                                  ObjectProvider<GatewayPolicySettings> settings,
                                   ConfigurableListableBeanFactory beans, Environment environment) {
-        var store = stores.getIfAvailable();
-        var policy = environment.getProperty("commandkit.idempotency.policy");
-
-        var configured = policy == null
-                ? (store == null ? IdempotencyPolicy.DISABLED : IdempotencyPolicy.OPTIONAL)
-                : parsePolicy(policy);
-
+        var policy = settings.getIfAvailable(() -> GatewayPolicySettings.from(environment)).policy();
         var resolver = resolvers.getIfAvailable();
         var host = authorizers.getIfAvailable(() -> CommandAuthorizer.PERMIT_ALL);
         var scanner = scanners.getIfAvailable();
@@ -55,31 +48,32 @@ public final class CommandGatewayConfiguration {
         };
 
         var classifier = classifiers.getIfAvailable(() -> CommandFailureClassifier.DEFAULT);
-        var gateway = new CommandGateway(commands, access, store, Clock.systemUTC(), configured, resolver,
-                metadata.getIfAvailable()).withObservers(observers.orderedStream().toList(),
-                (cause, fallback) -> classifier.classify(cause, cause instanceof ConstraintViolationException
-                        ? CommandObservation.Failure.VALIDATION : fallback),
-                extractors.getIfAvailable(() -> CommandAuditExtractor.NONE));
+        var builder = CommandGateway.builder(commands)
+                .authorizer(access)
+                .failureClassifier((cause, fallback) -> classifier.classify(cause,
+                        cause instanceof ConstraintViolationException ? CommandObservation.Failure.VALIDATION : fallback));
 
-        if (configured != IdempotencyPolicy.DISABLED && resolver == null
+        stores.ifAvailable(builder::executionStore);
+        metadata.ifAvailable(builder::metadataProvider);
+        extractors.ifAvailable(builder::auditExtractor);
+        observers.orderedStream().forEachOrdered(builder::observer);
+
+        if (resolver != null) {
+            builder.scopeResolver(resolver);
+        }
+
+        if (policy != null) {
+            builder.idempotencyPolicy(policy);
+        }
+
+        var gateway = builder.build();
+
+        if (gateway.idempotencyPolicy() != IdempotencyPolicy.DISABLED && resolver == null
                 && CommandHandlerScanner.securityAvailable(beans.getBeanClassLoader())) {
             log.warn("Global idempotency with Spring Security on the classpath may share results across users. "
                     + "Consider an IdempotencyScopeResolver.");
         }
 
         return gateway;
-    }
-
-    ////////////////////
-    // HELPER METHODS
-    ////////////////////
-
-    private IdempotencyPolicy parsePolicy(String policy) {
-        try {
-            return IdempotencyPolicy.valueOf(policy.strip().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException(
-                    "commandkit.idempotency.policy must be disabled, optional or required");
-        }
     }
 }
