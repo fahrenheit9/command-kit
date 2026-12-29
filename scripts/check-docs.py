@@ -1,6 +1,7 @@
 """Check local HTML references and fragments without third-party dependencies."""
 
 import json
+import os
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -30,7 +31,8 @@ class Document(HTMLParser):
 
 repo = Path(__file__).resolve().parents[1]
 root = repo / "docs/.vitepress/dist"
-base = "/command-kit/"
+base = os.environ.get("DOCS_BASE", "/command-kit/")
+release = os.environ.get("DOCS_RELEASE")
 if not (root / "index.html").is_file():
     raise SystemExit("Missing site. Run npm --prefix docs run build first.")
 documents = {path: Document(path) for path in root.rglob("*.html")}
@@ -55,6 +57,7 @@ for destination in bookmarks.values():
     documents[root / "index.html"].links.append(f"guide/{page}.html#{fragment}")
 
 stable, snapshot = re.findall(r"<version>(.*?)</version>", (repo / "README.md").read_text())
+stable = release or stable
 quickstart = documents[root / "guide/quickstart.html"]
 installation = documents[root / "guide/installation.html"]
 if "class LocalBusDemo" not in "".join(quickstart.text):
@@ -64,9 +67,20 @@ for suffix in (f"/command-core/{stable}", f"/command-spring-starter/{stable}", f
     if not any(link.endswith(suffix) for link in quickstart.links):
         errors.append(f"Missing release link ending in {suffix}")
 
-for document, version in ((quickstart, stable), (installation, snapshot), (documents[root / "index.html"], stable)):
+for document, version in ((quickstart, stable), (installation, release or snapshot), (documents[root / "index.html"], stable)):
     if f"<version>{version}</version>" not in "".join(document.text):
         errors.append(f"{document.path.name}: missing Maven version {version}")
+
+if f"command-spring-starter:{stable}" not in "".join(installation.text):
+    errors.append("Gradle dependency does not match the guide version")
+
+if release:
+    for path in [*root.glob("guide/*.html"), *root.glob("assets/**/*.js"), root / "index.html"]:
+        if "maven-snapshots" in path.read_text() or f"{stable}-SNAPSHOT" in path.read_text():
+            errors.append(f"{path.name}: development installation leaked into release")
+
+if not list((root / "assets/chunks").glob("@localSearchIndex*.js")):
+    errors.append("Missing local search index")
 
 for path, document in documents.items():
     for link in document.links:
@@ -74,6 +88,9 @@ for path, document in documents.items():
         if parsed.scheme or parsed.netloc:
             continue
         local = unquote(parsed.path)
+        if local.startswith("/") and not local.startswith(base):
+            errors.append(f"{path.name}: reference outside {base}: {link}")
+            continue
         if local.startswith(base):
             target = root / local.removeprefix(base)
         else:

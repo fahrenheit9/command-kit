@@ -91,6 +91,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: documentation
+          path: target/bundles
       - name: Publish notes and preserve the highest stable release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,7 +108,7 @@ jobs:
           if [[ "$highest" == "$GITHUB_REF_NAME" ]]; then
             latest=true
           fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --latest="$latest" \
+          gh release create "$GITHUB_REF_NAME" target/bundles/command-kit-docs.zip --verify-tag --latest="$latest" \
             --title "Command Kit $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
 
   advance:
@@ -132,16 +136,19 @@ jobs:
           git commit -am "chore(release): start $NEXT_VERSION"
           git push origin "HEAD:refs/heads/$SOURCE_BRANCH"
 
-  snapshot:
-    needs: advance
-    if: inputs.source_branch == 'main'
+  refresh-main:
+    needs: [github-release, advance]
+    if: >-
+      ${{ !cancelled() && needs.github-release.result == 'success' &&
+          (needs.advance.result == 'success' || github.event_name == 'push') }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
       contents: read
     steps:
       # Pushes made with GITHUB_TOKEN do not start a push workflow.
-      - name: Verify and publish the next main snapshot
+      - name: Refresh Pages and publish a snapshot only after advancing main
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_snapshot=true
+          PUBLISH_SNAPSHOT: ${{ inputs.source_branch == 'main' }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish_snapshot="$PUBLISH_SNAPSHOT"

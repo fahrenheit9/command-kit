@@ -392,6 +392,10 @@ interceptors, instrumentation and separate storage measurements.
 - [Publishing to Maven Central and GitHub Pages](RELEASING.md).
 - [Contributing](CONTRIBUTING.md), [security](SECURITY.md), [changelog](CHANGELOG.md).
 
+The [documentation site](https://fahrenheit9.github.io/command-kit/) serves the latest stable guide
+once 0.6.0 ships. Use the version menu for archived releases or the
+[development guide](https://fahrenheit9.github.io/command-kit/dev/) for main and snapshot installation.
+
 [Build and preview the documentation locally](CONTRIBUTING.md#documentation).
 CI tests Java 21 and 25. No external database or broker is needed.
 

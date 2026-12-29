@@ -22,7 +22,7 @@ A synchronous, type-safe command bus for Java. Let Spring Boot discover your han
 
 <div class="versions">
 
-[Stable __STABLE__](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/__STABLE__) · [__SNAPSHOT__](./guide/installation#snapshots)
+[Command Kit __STABLE__](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/__STABLE__)<!-- dev --> · [__SNAPSHOT__](./guide/installation#snapshots)<!-- end -->
 
 </div>
 </div>

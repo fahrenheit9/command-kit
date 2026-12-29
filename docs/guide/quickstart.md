@@ -1,6 +1,12 @@
 # Run your first command
 
+<!-- dev -->
 This guide follows the development branch (`__SNAPSHOT__`). The quick start works with the stable Maven Central release (`__STABLE__`). For newer features, [install a development snapshot](./installation#snapshots).
+
+<!-- end -->
+<!-- release -->
+This guide uses Command Kit __STABLE__ from Maven Central.
+<!-- end -->
 
 ## Spring Boot
 

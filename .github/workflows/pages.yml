@@ -12,26 +12,41 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      assembled: ${{ steps.assemble.outcome == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: documentation
-          path: site
+          path: target/bundles
+      # A manually prepared stable commit on main has no development bundle.
+      - name: Assemble stable, development and archived guides
+        id: assemble
+        if: hashFiles('target/bundles/dev.zip') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/docs_site.py assemble --fetch --site site
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.assemble.outcome == 'success'
         with:
           name: jacoco-java-25
           path: site/coverage
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.assemble.outcome == 'success'
         with:
           path: site
 
   publish:
     needs: build
+    if: needs.build.outputs.assembled == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write

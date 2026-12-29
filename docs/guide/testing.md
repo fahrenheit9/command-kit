@@ -1,6 +1,6 @@
 # Testing commands
 
-Use [command-test](https://github.com/fahrenheit9/command-kit/tree/main/command-test) with Command Kit 0.3.0 or later. For a development build, follow the [snapshot instructions](./installation#snapshots). Use the same version as `command-core`, set the artifact ID to `command-test` and add `<scope>test</scope>` to the dependency. The helpers require only the core library.
+Use [command-test](https://github.com/fahrenheit9/command-kit/tree/main/command-test) with Command Kit 0.3.0 or later.<!-- dev --> For a development build, follow the [snapshot instructions](./installation#snapshots).<!-- end --> Use the same version as `command-core`, set the artifact ID to `command-test` and add `<scope>test</scope>` to the dependency. The helpers require only the core library.
 
 ## Record a dispatch and verify a retry
 

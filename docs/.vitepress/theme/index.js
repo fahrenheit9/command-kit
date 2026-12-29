@@ -1,10 +1,24 @@
 import DefaultTheme from 'vitepress/theme-without-fonts'
 import legacy from '../legacy.json'
+import { h, onMounted } from 'vue'
+import { loadVersions } from './versions.js'
+import VersionPicker from './VersionPicker.vue'
+import VersionNotice from './VersionNotice.vue'
 import './style.css'
 
 export default {
   extends: DefaultTheme,
-  enhanceApp() {
+  Layout: {
+    setup() {
+      onMounted(loadVersions)
+      return () => h(DefaultTheme.Layout, null, {
+        'page-top': () => h(VersionNotice),
+        'doc-before': () => h(VersionNotice)
+      })
+    }
+  },
+  enhanceApp({ app }) {
+    app.component('VersionPicker', VersionPicker)
     if (import.meta.env.SSR) {
       return
     }
