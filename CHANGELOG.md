@@ -2,6 +2,8 @@
 
 ## Unreleased — 0.7.0
 
+- Replace Lombok-generated loggers with explicit SLF4J loggers in command-spring and the MVC example.
+
 - Compare all seven libraries against their published 0.6.0 JARs in the
   [non-blocking API advisory](CONTRIBUTING.md#public-api-advisory).
 

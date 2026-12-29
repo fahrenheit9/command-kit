@@ -1,7 +1,8 @@
 package ovh.fahrenheit.commandkit.spring;
 
 import jakarta.validation.ConstraintViolationException;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.annotation.Bean;
@@ -22,8 +23,9 @@ import java.time.Clock;
 import java.util.Locale;
 
 /** Shared gateway defaults for explicit MVC configuration and the Boot starter. */
-@Slf4j
 public final class CommandGatewayConfiguration {
+
+    private static final Logger log = LoggerFactory.getLogger(CommandGatewayConfiguration.class);
 
     @Bean
     CommandGateway commandGateway(CommandBus commands, ObjectProvider<CommandExecutionStore> stores,
