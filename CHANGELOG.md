@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased — 0.7.0
+
 ## 0.6.0
 
 - Add a [non-blocking Java API comparison](CONTRIBUTING.md#public-api-advisory)
