@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 0.6.0
+## 0.6.0
 
 - Add a [non-blocking Java API comparison](CONTRIBUTING.md#public-api-advisory)
   against 0.5.0. Direct callers of removed `CommandController` exception handlers
