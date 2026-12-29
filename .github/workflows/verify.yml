@@ -106,14 +106,16 @@ jobs:
         if: matrix.java == '25'
         run: |
           npm ci --prefix docs
-          npm --prefix docs run build
-          python3 scripts/check-docs.py
+          python3 scripts/docs_site.py build
+          if [[ -f target/bundles/dev.zip ]]; then
+            python3 scripts/test_docs_site.py
+          fi
       - name: Upload the verified documentation
         if: matrix.java == '25'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: documentation
-          path: docs/.vitepress/dist/
+          path: target/bundles/*.zip
           if-no-files-found: error
       - run: python3 scripts/test_release.py
       - name: Smoke test JMH scenarios without performance thresholds

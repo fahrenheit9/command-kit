@@ -8,7 +8,7 @@
 
 **OpenAPI** — Add [command-spring-openapi](./openapi) to publish the command contract. It includes the MVC transport.
 
-## Stable release
+## Maven Central
 
 In a Spring Boot 4.2 project with Java 21+, add [command-spring-starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/__STABLE__) to the dependencies in `pom.xml`. Maven downloads the library from Central using its default configuration.
 
@@ -94,6 +94,7 @@ For the [plain Java fallback](./quickstart#plain-java), replace
 `command-spring-starter` with `command-core` in the selected build and
 use `Hello` as the entry point. Copy only the plain Java source in this case.
 
+<!-- dev -->
 ## Use a development snapshot {#snapshots}
 
 Check the [published snapshot versions](https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/commandkit/command-spring-starter/maven-metadata.xml) before selecting a build. For a remote snapshot, add the following repository to your Maven project.
@@ -128,5 +129,12 @@ Run `mvn -U verify` to refresh an existing snapshot. Alternatively, build locall
     <version>__SNAPSHOT__</version>
 </dependency>
 ```
+
+<!-- end -->
+<!-- release -->
+<span id="snapshots"></span>
+
+For snapshot builds, select Development in the version menu.
+<!-- end -->
 
 Core types live in `ovh.fahrenheit.commandkit.core`. Spring adapters live in `ovh.fahrenheit.commandkit.spring`. Guide examples generally omit imports.

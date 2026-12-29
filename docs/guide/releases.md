@@ -2,9 +2,14 @@
 
 ## Stable and development versions
 
-Use the [__STABLE__ release documentation](https://github.com/fahrenheit9/command-kit/tree/v__STABLE__) for the published API. This site follows [main](https://github.com/fahrenheit9/command-kit/tree/main). Check the [changelog](https://github.com/fahrenheit9/command-kit/blob/main/CHANGELOG.md) for changes since the latest release.
+Use the [__STABLE__ release documentation](https://github.com/fahrenheit9/command-kit/tree/v__STABLE__) for the published API. <!-- dev -->This guide follows [main](https://github.com/fahrenheit9/command-kit/tree/main).<!-- end --> Check the [changelog](https://github.com/fahrenheit9/command-kit/blob/main/CHANGELOG.md) for release notes.
 
-CI verifies the five Java examples on Java 21 and 25. The 0.6.0 release build includes the parent POM and seven libraries. The examples, migrations and generated jOOQ classes stay in the example projects. See [GitHub Releases](https://github.com/fahrenheit9/command-kit/releases) for available versions and release notes.
+CI verifies the five Java examples on Java 21 and 25. The release build includes the parent POM and seven libraries. The examples, migrations and generated jOOQ classes stay in the example projects. See [GitHub Releases](https://github.com/fahrenheit9/command-kit/releases) for available versions and release notes.
+
+The version menu keeps the current page when available. The root serves the highest
+stable release, each release from 0.6.0 has its own archived guides and Javadoc,
+and Development follows main. Earlier releases remain available as Git tags.
+The coverage report always follows main.
 
 ## Module guides
 

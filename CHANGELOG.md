@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.6.0
 
+- Archive guides and Javadoc with each GitHub Release. Switch between stable,
+  development and earlier guides while preserving the current page when available.
+
 - Add a [Spring Modulith example](examples/spring-modulith) with typed writes, query services, module verification and transactional outbox rollback.
 
 - Publish aggregate Javadoc with the site and verify the Maven and Gradle quick starts.

@@ -3,26 +3,37 @@ import { defineConfig } from 'vitepress'
 
 const repository = 'https://github.com/fahrenheit9/command-kit'
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
-const [stable, snapshot] = Array.from(readme.matchAll(/<version>(.*?)<\/version>/g), match => match[1])
+const [published, snapshot] = Array.from(readme.matchAll(/<version>(.*?)<\/version>/g), match => match[1])
+
+const base = process.env.DOCS_BASE || '/command-kit/'
+const release = process.env.DOCS_RELEASE
+const stable = release || published
 
 if (!stable || !snapshot?.endsWith('-SNAPSHOT')) {
   throw new Error('Expected stable and snapshot Maven versions in README.md')
 }
 
 export default defineConfig({
-  base: '/command-kit/',
+  base,
   title: 'Command Kit',
   description: 'A synchronous, type-safe command bus for Java 21 and Spring.',
   srcExclude: ['adr/**'],
-  head: [['link', { rel: 'icon', href: '/command-kit/mark.svg' }]],
+  head: [['link', { rel: 'icon', href: base + 'mark.svg' }]],
   markdown: {
     config(md) {
       md.core.ruler.before('normalize', 'command-kit-versions', state => {
+        state.src = state.src.replace(/<!-- (dev|release) -->([\s\S]*?)<!-- end -->/g,
+          (_, channel, body) => channel === (release ? 'release' : 'dev') ? body : '')
+        if (release) {
+          state.src = state.src.replaceAll(repository + '/tree/main', repository + '/tree/v' + release)
+            .replaceAll(repository + '/blob/main/', repository + '/blob/v' + release + '/')
+        }
         state.src = state.src.replaceAll('__STABLE__', stable).replaceAll('__SNAPSHOT__', snapshot)
       })
     }
   },
   themeConfig: {
+    docsVersion: release || snapshot,
     logo: '/mark.svg',
     search: { provider: 'local' },
     outline: { level: [2, 3] },
@@ -31,11 +42,8 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/quickstart', activeMatch: '/guide/(?!examples)' },
       { text: 'Examples', link: '/guide/examples' },
       { text: 'Javadoc', link: '/javadoc/index.html', target: '_blank' },
-      { text: 'Versions', items: [
-        { text: 'Stable · ' + stable, link: repository + '/tree/v' + stable },
-        { text: 'Development · ' + snapshot, link: '/guide/installation#snapshots' },
-        { text: 'Release notes', link: repository + '/releases' }
-      ] }
+      { component: 'VersionPicker' },
+      { text: 'Releases', link: repository + '/releases' }
     ],
     sidebar: [
       { text: 'Getting started', items: [
@@ -75,7 +83,7 @@ export default defineConfig({
         { text: 'Releases and resources', link: '/guide/releases' }
       ] }
     ],
-    editLink: { pattern: repository + '/edit/main/docs/:path' },
+    editLink: release ? undefined : { pattern: repository + '/edit/main/docs/:path' },
     footer: {
       message: 'Released under the MIT license.',
       copyright: 'Created by <a href="https://www.adrienhoudart.be/">Adrien Houdart</a>'

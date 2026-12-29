@@ -37,6 +37,27 @@ covers the guides, legacy bookmarks and generated API pages. CI uploads the veri
 site for Pages publication on main. Keep both `docs/public/javadoc/` and
 `docs/.vitepress/dist/` out of commits.
 
+To rehearse Pages on a snapshot checkout, use the commands below. The test
+builds two simulated releases from the current sources and checks that a development
+update preserves both archives byte for byte. It uses no GitHub credentials.
+
+```sh
+python3 scripts/docs_site.py build
+python3 scripts/test_docs_site.py
+```
+
+For a local version menu, place release assets in `target/bundles/` as
+`MAJOR.MINOR.PATCH.zip` alongside `dev.zip`. Use a fresh output directory.
+
+```sh
+python3 scripts/docs_site.py assemble --site target/preview/command-kit
+python3 -m http.server 8000 --bind 127.0.0.1 --directory target/preview
+```
+
+Open `http://127.0.0.1:8000/command-kit/`. Keep snapshot-only installation
+instructions inside `<!-- dev -->` and `<!-- end -->` markers. Use
+`<!-- release -->` for text specific to a published guide.
+
 With Gradle 9.2.1 on PATH, run the snippets from the installation and quick start
 guides in temporary projects. The first command uses the stable release. The second
 installs the local starter and its dependencies in your Maven repository, as in CI.

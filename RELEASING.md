@@ -144,14 +144,28 @@ manual procedure below and keep the protections in place.
 
 ## Documentation versions
 
-The live guide at `/command-kit/guide/` follows main. The VitePress build reads the
-stable and snapshot Maven versions from the root README updated by `scripts/set-version.py`.
-Rebuild after changing versions. Release preparation checks both the release and the
-next snapshot. Use the corresponding Git tag for the exact released sources.
+Starting with 0.6.0, verification builds the guide twice from the tag for the
+root and the permanent version URL. Both builds include Javadoc and local search.
+The GitHub Release job attaches `command-kit-docs.zip` at creation. Keep the
+asset unchanged. Enable immutable releases in the repository settings when available.
 
-If we publish archived guides later, build each release tag with a base such as
-`/command-kit/0.4/` and move development documentation to `/command-kit/next/`.
-Keep the root landing page, existing bookmarks and `/command-kit/coverage/` working.
+After publication, Verify on main assembles Pages from the development bundle
+and all published stable GitHub Release assets from 0.6.0 onward. A missing or
+mismatched archive stops deployment. Restore the original verified asset before
+retrying Verify. Publish documentation corrections in a new patch.
+
+- `/command-kit/` serves the highest semantic version, including after a backport.
+- `/command-kit/0.6.0/` keeps that exact release and its own `javadoc/`.
+- `/command-kit/dev/` serves main with snapshot installation instructions.
+- `/command-kit/coverage/` always serves the Java 25 report from main.
+
+Before the first archive, the root also serves the development guide. A stable
+preparation commit on main defers Pages publication until the next snapshot.
+For a manual tag push, complete the snapshot update above. A maintenance release
+refreshes Pages without publishing a new main snapshot.
+
+Check `versions.json`, switch editions from a deep link and verify local search
+after deployment. See the [local rehearsal](CONTRIBUTING.md#documentation).
 
 ## Backport while main advances
 
