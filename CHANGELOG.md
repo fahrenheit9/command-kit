@@ -2,6 +2,10 @@
 
 ## Unreleased — 0.6.0
 
+- Add a [non-blocking Java API comparison](CONTRIBUTING.md#public-api-advisory)
+  against 0.5.0. Direct callers of removed `CommandController` exception handlers
+  need to [migrate to MVC advice](command-spring-web/README.md#migration-from-05x).
+
 - Archive guides and Javadoc with each GitHub Release. Switch between stable,
   development and earlier guides while preserving the current page when available.
 

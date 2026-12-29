@@ -142,6 +142,11 @@ The default scanner warns once per exposed class missing a handler, even with mu
 
 ## Migrating from 0.5.x
 
+The public exception handlers `conflictingRetry()`, `denied(CommandAccessDeniedException)`,
+`invalidRetryKey()` and `missingCommandHandler()` were removed from `CommandController`.
+Code calling these methods directly needs to migrate to MVC advice and recompile.
+Standalone MockMvc tests can use `.setControllerAdvice(new CommandHttpAdvice())`.
+
 For string results, request `Accept: application/json` to receive a quoted,
 escaped JSON string such as `"Hello, Ada!"`. Use `Accept: text/plain` for
 raw text. JSON numbers and booleans remain unquoted. A 204 has no body.

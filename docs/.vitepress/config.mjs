@@ -21,6 +21,17 @@ export default defineConfig({
   head: [['link', { rel: 'icon', href: base + 'mark.svg' }]],
   markdown: {
     config(md) {
+      md.core.ruler.after('inline', 'javadoc-links', state => {
+        for (const token of state.tokens) {
+          for (const child of token.children || []) {
+            if (child.type === 'link_open' && child.attrGet('href')?.startsWith('/javadoc/')) {
+              child.attrSet('href', base + child.attrGet('href').slice(1))
+              child.attrSet('target', '_blank')
+              child.attrSet('rel', 'noopener noreferrer')
+            }
+          }
+        }
+      })
       md.core.ruler.before('normalize', 'command-kit-versions', state => {
         state.src = state.src.replace(/<!-- (dev|release) -->([\s\S]*?)<!-- end -->/g,
           (_, channel, body) => channel === (release ? 'release' : 'dev') ? body : '')
@@ -79,6 +90,8 @@ export default defineConfig({
         { text: 'PostgreSQL observability', link: '/guide/postgresql-observability' }
       ] },
       { text: 'Reference', items: [
+        { text: 'API compatibility (main)', link: 'https://fahrenheit9.github.io/command-kit/compatibility/', target: '_blank' },
+        { text: 'Coverage (main)', link: 'https://fahrenheit9.github.io/command-kit/coverage/', target: '_blank' },
         { text: 'Sequence diagrams', link: '/guide/sequences' },
         { text: 'Releases and resources', link: '/guide/releases' }
       ] }

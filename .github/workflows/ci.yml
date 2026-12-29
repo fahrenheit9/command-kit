@@ -15,6 +15,9 @@ permissions:
   contents: read
 
 jobs:
+  advisory:
+    uses: ./.github/workflows/api-compatibility.yml
+
   verify:
     uses: ./.github/workflows/verify.yml
 
