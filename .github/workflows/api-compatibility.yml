@@ -1,0 +1,50 @@
+name: Public API advisory
+
+on:
+  workflow_call:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compare published libraries
+        continue-on-error: true
+        run: mvn -B -ntp -Papi-compatibility -pl api-compatibility -am -DskipTests clean verify
+      - name: Summarize findings
+        if: always()
+        run: |
+          report=api-compatibility/target/report/summary.md
+          if [[ -s "$report" ]]; then
+            cat "$report" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Public API advisory unavailable" >> "$GITHUB_STEP_SUMMARY"
+            echo "No comparison completed. See the job log." >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::Public API advisory unavailable"
+          fi
+      - name: Upload HTML and XML reports
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: public-api-advisory
+          path: api-compatibility/target/report/
+          if-no-files-found: warn
+      - name: Check the comparison with an intentional binary break
+        continue-on-error: true
+        run: python3 api-compatibility/test_report.py

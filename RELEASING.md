@@ -157,6 +157,7 @@ retrying Verify. Publish documentation corrections in a new patch.
 - `/command-kit/` serves the highest semantic version, including after a backport.
 - `/command-kit/0.6.0/` keeps that exact release and its own `javadoc/`.
 - `/command-kit/dev/` serves main with snapshot installation instructions.
+- `/command-kit/compatibility/` serves the optional main API advisory or an unavailable notice.
 - `/command-kit/coverage/` always serves the Java 25 report from main.
 
 Before the first archive, the root also serves the development guide. A stable

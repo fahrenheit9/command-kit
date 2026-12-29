@@ -1,0 +1,11 @@
+{
+  "version": "0.5.0",
+  "modules": {
+    "command-core": "e929de1de9152bb8d082a1f5e807f051b3dca83b877e6030d026abc59ac015fa",
+    "command-test": "69e2a26b750e2b298b238dec9725707156e03d2f9613d363933ee6c0af3775c3",
+    "command-spring": "608fe632ed30c309e335da86dab1a2301580a0d0cc13fb0b343e4f8273762ec5",
+    "command-spring-web": "b31b27d5476c3e672e992ad987eac598ccebe71ac7ca27112c256fdcc25b5c3d",
+    "command-spring-starter": "96639b74e90797d212f73b1107fa1277a77cf20c2eebed10780a85c6810cabbb"
+  },
+  "new": ["command-spring-openapi", "command-store-testkit"]
+}

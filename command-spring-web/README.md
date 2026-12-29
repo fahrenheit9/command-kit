@@ -34,8 +34,10 @@ See [versions, deprecation and replay migration](../docs/guide/http.md#public-na
   raises `IllegalStateException` for null, global or invalid scopes.
 - Boot and `@EnableCommandKitWeb` register `CommandHttpAdvice`. When assembling
   MVC manually, register it alongside the controller. In standalone MockMvc
-  tests use `.setControllerAdvice(new CommandHttpAdvice())`. The previous
-  controller exception-handler methods have been removed.
+  tests use `.setControllerAdvice(new CommandHttpAdvice())`. Direct calls to the removed
+  `CommandController` methods `conflictingRetry()`, `denied(CommandAccessDeniedException)`,
+  `invalidRetryKey()` and `missingCommandHandler()` are source and binary incompatible.
+  Update callers and recompile them before upgrading.
 
 ## Migration from 0.3.x
 

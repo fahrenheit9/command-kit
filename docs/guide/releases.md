@@ -29,6 +29,11 @@ The [aggregate Javadoc](/javadoc/index.html) follows the site build. Start with 
 [store contract](/javadoc/ovh/fahrenheit/commandkit/core/CommandExecutionStore.html).
 Use the [security policy](https://github.com/fahrenheit9/command-kit/blob/main/SECURITY.md) for private vulnerability reports.
 
+The [API compatibility report](https://fahrenheit9.github.io/command-kit/compatibility/)
+compares main with a pinned Maven Central release. Open a module to inspect binary
+and source changes. The badge counts modules requiring review. An incomplete
+comparison is marked separately. The report is advisory throughout 0.x.
+
 The [coverage report](https://fahrenheit9.github.io/command-kit/coverage/) tracks lines and branches across the library modules.
 
 The [architecture decision records](https://github.com/fahrenheit9/command-kit/tree/main/docs/adr) explain the project scope and the choices behind the public API.

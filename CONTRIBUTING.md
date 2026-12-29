@@ -126,6 +126,43 @@ Review upstream changes and the proposed diff, then wait for Java 21 and 25
 CI checks to pass before merging manually. For changes to publishing plugins,
 follow the rehearsal instructions in [RELEASING.md](RELEASING.md).
 
+## Public API advisory
+
+The [Public API advisory](.github/workflows/api-compatibility.yml)
+runs on pull requests, main, maintenance branches, pushed release tags and manual
+dispatch. Verification, Pages and publication have no dependency on this workflow.
+During 0.x, findings and unavailable comparisons are informational. Keep this
+workflow out of required status checks.
+
+Use Java 21+, Maven 3.9+, Python 3 and curl from the repository root.
+
+```sh
+mvn -Papi-compatibility -pl api-compatibility -am -DskipTests clean verify
+python3 api-compatibility/test_report.py
+```
+
+Pages collects the report from the same main run without waiting for the advisory.
+If the artifact is missing or late, the [public report](https://fahrenheit9.github.io/command-kit/compatibility/)
+and README badge show that it is unavailable until the next deployment.
+
+Open `api-compatibility/target/report/index.html` or download the
+`public-api-advisory` artifact. The job summary counts affected types per
+library. Follow the HTML links for individual members. Only a completed
+comparison with zero breaks indicates no detected incompatibility. Missing
+inputs, tool failures, removed libraries and new modules have distinct statuses.
+The tests compile a deliberately incompatible pair of JARs and simulate failures.
+
+japicmp checks public and protected Java API outside internal packages. The
+reactor supplies the same third-party classpath on both sides. Examples stay
+outside the comparison. Review HTTP, serialization and runtime behavior separately.
+
+The [baseline](api-compatibility/baseline.json) pins Maven Central JARs by release
+and SHA-256. To advance it, review the published modules, update the version and
+all checksums together, and list only modules introduced since that release under
+`new`. Keep [the reporting module](api-compatibility/pom.xml) dependent on all
+published libraries so Maven packages them before comparison. Document any
+intentional breaks and migration steps in the changelog.
+
 ## Maven build
 
 The root POM owns Java 21 compilation, parameter names, UTF-8 encoding and Maven
