@@ -8,18 +8,23 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.ConfigurationPropertiesBinding;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.convert.converter.Converter;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
+import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
 import ovh.fahrenheit.commandkit.spring.CommandAuthorize;
 import ovh.fahrenheit.commandkit.spring.CommandGatewayConfiguration;
 import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
 import ovh.fahrenheit.commandkit.spring.CommandLoggingInterceptor;
 import ovh.fahrenheit.commandkit.spring.CommandTelemetry;
 import ovh.fahrenheit.commandkit.spring.internal.CommandMethods;
+import ovh.fahrenheit.commandkit.spring.internal.GatewayPolicySettings;
 
 /** Enables a local bus by default. Storage and execution logging are opt-in. */
 @AutoConfiguration
@@ -72,6 +77,18 @@ public class CommandKitAutoConfiguration {
 
     @ConditionalOnMissingBean(CommandGateway.class)
     @Import(CommandGatewayConfiguration.class)
+    @EnableConfigurationProperties(IdempotencyProperties.class)
     static class DefaultGateway {
+
+        @Bean
+        @ConfigurationPropertiesBinding
+        static Converter<String, IdempotencyPolicy> idempotencyPolicyConverter() {
+            return GatewayPolicySettings::parse;
+        }
+    }
+
+    /** @param policy defaults to optional with a store or disabled without one */
+    @ConfigurationProperties("commandkit.idempotency")
+    record IdempotencyProperties(IdempotencyPolicy policy) implements GatewayPolicySettings {
     }
 }

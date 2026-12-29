@@ -58,8 +58,10 @@ for exception and void assertions.
 ## Test gateway retries
 
 ```java
-var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-        new InMemoryCommandExecutionStore(), Clock.systemUTC());
+var gateway = CommandGateway.builder(bus)
+        .authorizer(CommandAuthorizer.PERMIT_ALL)
+        .executionStore(new InMemoryCommandExecutionStore())
+        .build();
 ```
 
 Within one store instance, the same scope and key replay the original receipt

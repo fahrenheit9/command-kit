@@ -172,7 +172,7 @@ Register a `CommandAuthorizer` bean for additional gateway checks. In plain Java
 
 ```java
 CommandAuthorizer policy = command -> permissions.requireAccess(command);
-var gateway = new CommandGateway(bus, policy, store, Clock.systemUTC());
+var gateway = CommandGateway.builder(bus).authorizer(policy).executionStore(store).build();
 ```
 
 The gateway binds metadata, then checks the supplied policy before retry policy, scope resolution or storage. Spring wires the host and scanner checks independently of bus decorators. When building a gateway manually, include `scanner::authorize` for Spring handlers. Use `PERMIT_ALL` only for unrestricted results. A new submission rechecks current rights. Direct bus calls bypass gateway-only policies. If a stored result needs a separate read permission, enforce it in your store.

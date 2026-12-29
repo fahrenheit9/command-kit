@@ -4,6 +4,7 @@ import ovh.fahrenheit.commandkit.core.CommandObservation.Failure;
 import ovh.fahrenheit.commandkit.core.CommandObservation.Stage;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,18 +41,37 @@ public class CommandGateway {
         this(commands, authorizer, null, Clock.systemUTC(), IdempotencyPolicy.DISABLED, null, null);
     }
 
-    /** Keyed execution requires an explicit access policy, including for replay. */
+    /**
+     * Keyed execution requires an explicit access policy, including for replay.
+     *
+     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
+     *             Set authorizer, executionStore and clock.
+     */
+    @Deprecated(since = "0.7.0", forRemoval = true)
     public CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
                           Clock clock) {
         this(commands, authorizer, executions, clock, IdempotencyPolicy.OPTIONAL, null, null);
     }
 
+    /**
+     * Configures the key policy and optional scope.
+     *
+     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
+     *             Set authorizer, executionStore, clock and idempotencyPolicy. Set scopeResolver when present.
+     */
+    @Deprecated(since = "0.7.0", forRemoval = true)
     public CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
                           Clock clock, IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver) {
         this(commands, authorizer, executions, clock, policy, scopeResolver, null);
     }
 
-    /** An explicit metadata provider takes precedence over the bus provider. */
+    /**
+     * An explicit metadata provider takes precedence over the bus provider.
+     *
+     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
+     *             Set the execution options and use metadataProvider to override bus metadata.
+     */
+    @Deprecated(since = "0.7.0", forRemoval = true)
     public CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
                           Clock clock, IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver,
                           CommandMetadataProvider metadataProvider) {
@@ -59,19 +79,42 @@ public class CommandGateway {
                 List.of(), CommandFailureClassifier.DEFAULT, CommandAuditExtractor.NONE);
     }
 
-    /** Returns a gateway with the same routing configuration and the supplied observers in notification order. */
+    /** Starts a local UTC gateway. Enabling keyed execution requires an explicit authorizer. */
+    public static Builder builder(CommandBus commands) {
+        return new Builder(commands);
+    }
+
+    /**
+     * Replaces observers in notification order and sets the failure classifier.
+     *
+     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
+     *             Register each observer in order and set failureClassifier.
+     */
+    @Deprecated(since = "0.7.0", forRemoval = true)
     public CommandGateway withObservers(List<CommandObserver> observers, CommandFailureClassifier classifier) {
         return withObservers(observers, classifier, CommandAuditExtractor.NONE);
     }
 
-    /** Explicitly allows the extracted attributes to be shared with every supplied observer. */
+    /**
+     * Shares the extracted attributes with every supplied observer.
+     *
+     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
+     *             Register each observer in order and set failureClassifier and auditExtractor.
+     */
+    @Deprecated(since = "0.7.0", forRemoval = true)
     public CommandGateway withObservers(List<CommandObserver> observers, CommandFailureClassifier classifier,
                                         CommandAuditExtractor extractor) {
         return new CommandGateway(commands, authorizer, executions, clock, policy, scopeResolver, metadataProvider,
                 observers, classifier, extractor);
     }
 
-    /** Returns a gateway using the supplied observers and the default failure categories. */
+    /**
+     * Replaces observers and uses the default failure categories.
+     *
+     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
+     *             Register each observer in order before building.
+     */
+    @Deprecated(since = "0.7.0", forRemoval = true)
     public CommandGateway withObservers(CommandObserver... observers) {
         return withObservers(List.of(observers), CommandFailureClassifier.DEFAULT);
     }
@@ -101,6 +144,104 @@ public class CommandGateway {
         var provider = metadataProvider == null ? ContextualCommandBus.providerOf(commands) : metadataProvider;
 
         return CommandContext.execute(provider, context -> executeInContext(submission, context));
+    }
+
+    /** Builds immutable gateways. Each build snapshots observers in registration order. */
+    public static final class Builder {
+
+        private final CommandBus commands;
+
+        private final List<CommandObserver> observers = new ArrayList<>();
+
+        private CommandAuthorizer authorizer;
+
+        private CommandExecutionStore executionStore;
+
+        private Clock clock = Clock.systemUTC();
+
+        private IdempotencyPolicy idempotencyPolicy;
+
+        private IdempotencyScopeResolver scopeResolver;
+
+        private CommandMetadataProvider metadataProvider;
+
+        private CommandFailureClassifier failureClassifier = CommandFailureClassifier.DEFAULT;
+
+        private CommandAuditExtractor auditExtractor = CommandAuditExtractor.NONE;
+
+        private Builder(CommandBus commands) {
+            this.commands = Objects.requireNonNull(commands, "Command bus is required");
+        }
+
+        public Builder authorizer(CommandAuthorizer authorizer) {
+            this.authorizer = Objects.requireNonNull(authorizer, "authorizer");
+
+            return this;
+        }
+
+        public Builder executionStore(CommandExecutionStore executionStore) {
+            this.executionStore = Objects.requireNonNull(executionStore, "executionStore");
+
+            return this;
+        }
+
+        public Builder clock(Clock clock) {
+            this.clock = Objects.requireNonNull(clock, "clock");
+
+            return this;
+        }
+
+        public Builder idempotencyPolicy(IdempotencyPolicy idempotencyPolicy) {
+            this.idempotencyPolicy = Objects.requireNonNull(idempotencyPolicy, "idempotencyPolicy");
+
+            return this;
+        }
+
+        public Builder scopeResolver(IdempotencyScopeResolver scopeResolver) {
+            this.scopeResolver = Objects.requireNonNull(scopeResolver, "scopeResolver");
+
+            return this;
+        }
+
+        public Builder metadataProvider(CommandMetadataProvider metadataProvider) {
+            this.metadataProvider = Objects.requireNonNull(metadataProvider, "metadataProvider");
+
+            return this;
+        }
+
+        public Builder failureClassifier(CommandFailureClassifier failureClassifier) {
+            this.failureClassifier = Objects.requireNonNull(failureClassifier, "failureClassifier");
+
+            return this;
+        }
+
+        public Builder auditExtractor(CommandAuditExtractor auditExtractor) {
+            this.auditExtractor = Objects.requireNonNull(auditExtractor, "auditExtractor");
+
+            return this;
+        }
+
+        public Builder observer(CommandObserver observer) {
+            observers.add(Objects.requireNonNull(observer, "observer"));
+
+            return this;
+        }
+
+        public CommandGateway build() {
+            var policy = idempotencyPolicy;
+            if (policy == null) {
+                policy = executionStore == null ? IdempotencyPolicy.DISABLED : IdempotencyPolicy.OPTIONAL;
+            }
+
+            if (executionStore != null && policy != IdempotencyPolicy.DISABLED && authorizer == null) {
+                throw new IllegalStateException("Keyed execution requires an explicit CommandAuthorizer");
+            }
+
+            var access = authorizer == null ? CommandAuthorizer.PERMIT_ALL : authorizer;
+
+            return new CommandGateway(commands, access, executionStore, clock, policy, scopeResolver,
+                    metadataProvider, observers, failureClassifier, auditExtractor);
+        }
     }
 
     private CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,

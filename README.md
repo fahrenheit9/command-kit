@@ -229,7 +229,7 @@ for host integration, replay semantics and thread boundaries.
 ## Gateway audit (0.5.0+)
 
 Register a `CommandObserver` bean with Spring Boot or use
-`new CommandGateway(bus).withObservers(observer)` in plain Java.
+`CommandGateway.builder(bus).observer(observer).build()` in plain Java.
 Command fields stay private by default. A host `CommandAuditExtractor` can
 [allow specific fields](docs/guide/audit.md#allow-specific-command-fields) after authorization.
 Each submission has a fresh attempt ID, including retries served from storage.
@@ -323,6 +323,10 @@ The gateway defaults to `disabled` without a store and `optional` with one.
 Explicit `optional` or `required` needs a `CommandExecutionStore` at startup.
 Omit the field for an unkeyed call. A null, blank or malformed key returns 400.
 Use `required` when callers must provide a retry key.
+
+From 0.7.0, use `CommandGateway.builder(bus).build()` for local calls. For retries,
+add `.authorizer(authorizer).executionStore(store)` before `.build()`.
+See the [gateway examples](docs/guide/idempotency.md) for both setups.
 
 ## Testing commands
 

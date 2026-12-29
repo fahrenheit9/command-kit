@@ -165,7 +165,7 @@ If you replace the gateway, supply the handler policy explicitly. For example,
 with the Spring scanner and no additional host restrictions, use
 
 ```java
-var gateway = new CommandGateway(bus, scanner::authorize, store, Clock.systemUTC());
+var gateway = CommandGateway.builder(bus).authorizer(scanner::authorize).executionStore(store).build();
 ```
 
 If you also have a host policy, call it first and then `scanner.authorize(command)`
