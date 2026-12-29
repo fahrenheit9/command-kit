@@ -31,6 +31,8 @@ class CommandOpenApiSchemaTest {
         var fields = envelope.at("/properties/data/properties");
 
         // Assert
+        assertThat(document.at("/paths/~1commands/post/responses/400/content/application~1problem+json/schema")
+                .has("properties")).isFalse();
         assertThat(envelope.required("required").toString()).contains("idempotencyId");
         assertThat(envelope.at("/properties/data/required/0").asString()).isEqualTo("id");
         assertThat(fields.at("/id/format").asString()).isEqualTo("uuid");

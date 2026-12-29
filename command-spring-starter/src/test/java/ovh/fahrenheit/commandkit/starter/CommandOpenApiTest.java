@@ -3,6 +3,7 @@ package ovh.fahrenheit.commandkit.starter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
+import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -33,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(classes = CommandOpenApiTest.Application.class, properties = {
         "commandkit.web.enabled=true",
         "commandkit.web.openapi.enabled=true",
+        "commandkit.web.validation-details=true",
         "commandkit.web.path=/custom/commands",
         "spring.jackson.property-naming-strategy=SNAKE_CASE"
 })
@@ -61,6 +63,11 @@ class CommandOpenApiTest {
         assertThat(response).doesNotContain("ovh.fahrenheit", "CreateAccount", "InternalOnly", "AccountView", "secret");
         assertThat(document.required("paths").propertyNames()).containsExactly(PATH);
         var operation = document.required("paths").required(PATH).required("post");
+        var badRequest = operation.at("/responses/400/content/application~1problem+json/schema/properties");
+        assertThat(badRequest.at("/errors/items/properties/field/type").asString()).isEqualTo("string");
+        assertThat(badRequest.at("/code/type").asString()).isEqualTo("string");
+        assertThat(operation.at("/responses/500/content/application~1problem+json/schema/properties").isMissingNode())
+                .isTrue();
         var schema = operation.at("/requestBody/content/application~1json/schema");
         var mapping = schema.at("/discriminator/mapping");
         assertThat(mapping.propertyNames()).containsExactlyInAnyOrder("add", "add.v1", "add.v2", "ack");
@@ -74,6 +81,8 @@ class CommandOpenApiTest {
         sample(mvc, samples, "add.v1", "{\"first_name\":\"Ada\"}", key, 200);
         sample(mvc, samples, "add.v2", "{\"item_count\":3}", UUID.randomUUID(), 200);
         sample(mvc, samples, "ack", "{}", UUID.randomUUID(), 204);
+        sample(mvc, samples, "add", "{}", UUID.randomUUID(), 400);
+        assertThat(samples.get(samples.size() - 1).at("/body/errors/0/field").asString()).isEqualTo("first_name");
         sample(mvc, samples, "add.v3", "{}", UUID.randomUUID(), 400);
         sample(mvc, samples, "add", "{\"first_name\":\"Bob\"}", key, 409);
 
@@ -105,7 +114,7 @@ class CommandOpenApiTest {
         }
     }
 
-    record CreateAccount(String firstName) implements Command<AccountView> {
+    record CreateAccount(@NotBlank String firstName) implements Command<AccountView> {
     }
 
     record AccountView(@JsonProperty("public_label") String label, @JsonIgnore String secret) {

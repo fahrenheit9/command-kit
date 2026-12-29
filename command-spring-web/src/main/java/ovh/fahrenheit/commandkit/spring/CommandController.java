@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandContext;
@@ -23,6 +25,10 @@ import java.util.UUID;
 /** Returns synchronous business results and keeps execution metadata in response headers. */
 @RestController
 public final class CommandController {
+
+    static final String CORRELATION = CommandController.class.getName() + ".correlation";
+
+    static final String COMMAND_TYPE = CommandController.class.getName() + ".commandType";
 
     private final CommandDecoder decoder;
 
@@ -48,7 +54,18 @@ public final class CommandController {
     }
 
     public ResponseEntity<?> handle(CommandEnvelope envelope) {
+        var request = RequestContextHolder.getRequestAttributes();
+        if (request != null) {
+            // Preserve only the effective UUID after the synchronous command context closes.
+            CommandContext.currentMetadata().ifPresent(metadata ->
+                    request.setAttribute(CORRELATION, metadata.correlationId(), RequestAttributes.SCOPE_REQUEST));
+        }
+
         var submission = decoder.decode(envelope);
+        if (request != null) {
+            request.setAttribute(COMMAND_TYPE, submission.command().getClass(), RequestAttributes.SCOPE_REQUEST);
+        }
+
         var execution = gateway.execute(submission);
         var result = execution.result();
 

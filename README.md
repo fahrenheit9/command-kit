@@ -307,6 +307,9 @@ The default Spring scanner warns at startup for each such class.
 
 Starting in 0.6.0, MVC errors use RFC 9457 `application/problem+json`.
 Input validation returns 400 by default. JSON string results include quotes.
+From 0.7.0, set `commandkit.web.validation-details=true` to opt into
+[public validation codes](docs/guide/http.md#validation-feedback).
+Unexpected HTTP 500 responses produce a server diagnostic even with command logging disabled.
 See [migration and host overrides](command-spring-web/README.md#migration-from-05x).
 
 A replay returns the original business result, even if the underlying state has since changed.

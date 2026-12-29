@@ -30,10 +30,12 @@ record CommandKitProperties(@DefaultValue("true") boolean enabled,
     /**
      * @param enabled expose the Spring MVC command endpoint when command-spring-web is installed
      * @param path POST endpoint for synchronous command execution
+     * @param validationDetails expose public validation fields and approved business codes on HTTP 400
      * @param openapi optional OpenAPI document settings
      */
     record Web(@DefaultValue("false") boolean enabled,
                @DefaultValue("/api/commands") String path,
+               @DefaultValue("false") boolean validationDetails,
                @DefaultValue OpenApi openapi) {
 
         Web {

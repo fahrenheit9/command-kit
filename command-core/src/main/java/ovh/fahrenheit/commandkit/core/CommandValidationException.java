@@ -1,9 +1,11 @@
 package ovh.fahrenheit.commandkit.core;
 
 /**
- * Rejects invalid command input before business execution.
+ * Signals invalid command input.
  *
- * <p>The message may be exposed to HTTP clients and must not contain sensitive data.
+ * <p>The default MVC advice returns HTTP 400 without the exception message.
+ * Hosts may opt into public validation codes or override the mapping with their own advice.
+ * Keep sensitive data out of messages even when clients receive only a code.
  */
 public class CommandValidationException extends RuntimeException {
 
