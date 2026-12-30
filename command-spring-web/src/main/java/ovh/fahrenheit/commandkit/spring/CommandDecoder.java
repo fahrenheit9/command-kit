@@ -15,10 +15,10 @@ import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.type.LogicalType;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import ovh.fahrenheit.commandkit.core.Command;
-import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.IdempotencyKey;
@@ -73,10 +73,10 @@ public class CommandDecoder {
         this.registry = registry;
     }
 
-    // A host gateway or bus can route commands without local handler metadata.
+    // The local scanner owns diagnostics regardless of which gateway submits the command.
     @Autowired(required = false)
-    void checkMappings(CommandGatewayConfiguration defaults, CommandBus bus) {
-        if (bus instanceof CommandHandlerScanner scanner) {
+    void checkMappings(CommandHandlerScanner scanner, @Value("${commandkit.web.check-handlers:true}") boolean enabled) {
+        if (enabled) {
             scanner.checkExposedCommands(registry.commandClasses());
         }
     }
@@ -85,10 +85,6 @@ public class CommandDecoder {
     public CommandSubmission<?> decode(CommandEnvelope envelope) {
         if (envelope.data() == null) {
             throw badRequest("Command data is required");
-        }
-
-        if (envelope.data().has("idempotencyId")) {
-            throw badRequest("idempotencyId must be supplied in the command envelope only");
         }
 
         var type = envelope.type();

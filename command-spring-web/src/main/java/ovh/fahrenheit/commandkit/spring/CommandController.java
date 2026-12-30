@@ -17,7 +17,8 @@ import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandContext;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandMetadata;
-import ovh.fahrenheit.commandkit.core.NoResult;
+import ovh.fahrenheit.commandkit.spring.internal.CommandHttpResult;
+import tools.jackson.databind.node.NullNode;
 
 import java.util.Map;
 import java.util.UUID;
@@ -69,8 +70,13 @@ public final class CommandController {
         var execution = gateway.execute(submission);
         var result = execution.result();
 
-        var status = result == NoResult.INSTANCE || (result == null && returnsVoid(submission.command()))
-                ? HttpStatus.NO_CONTENT : HttpStatus.OK;
+        var declared = ResolvableType.forClass(submission.command().getClass()).as(Command.class)
+                .getGeneric(0).resolve(Object.class);
+        if (result != null && !declared.isInstance(result)) {
+            throw new IllegalStateException("Command result does not match the declared result type");
+        }
+
+        var status = CommandHttpResult.status(declared);
 
         var response = ResponseEntity.status(status)
                 .cacheControl(CacheControl.noStore())
@@ -80,7 +86,11 @@ public final class CommandController {
         CommandContext.currentMetadata().ifPresent(metadata ->
                 response.header("Correlation-Id", metadata.correlationId().toString()));
 
-        return response.body(status == HttpStatus.NO_CONTENT ? null : result);
+        if (status == HttpStatus.NO_CONTENT) {
+            return response.build();
+        }
+
+        return response.body(result == null ? NullNode.getInstance() : result);
     }
 
     ////////////////////
@@ -106,9 +116,5 @@ public final class CommandController {
         }
 
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Expected one UUID in Correlation-Id");
-    }
-
-    private static boolean returnsVoid(Command<?> command) {
-        return ResolvableType.forClass(command.getClass()).as(Command.class).resolveGeneric(0) == Void.class;
     }
 }

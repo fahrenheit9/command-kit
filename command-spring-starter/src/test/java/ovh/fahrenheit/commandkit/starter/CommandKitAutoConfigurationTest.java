@@ -356,7 +356,8 @@ class CommandKitAutoConfigurationTest {
     }
 
     @Test
-    void customBusOwnsHttpRouting() {
+    @ExtendWith(OutputCaptureExtension.class)
+    void customBusOwnsHttpRouting(CapturedOutput output) {
         // Arrange
         var bus = CommandBus.builder().register(Greet.class, command -> "Hello").build();
 
@@ -365,18 +366,33 @@ class CommandKitAutoConfigurationTest {
             // Assert
             assertThat(application).hasSingleBean(CommandController.class)
                     .doesNotHaveBean(CommandHandlerScanner.class);
+            assertThat(output.getAll()).doesNotContain("No handler found for command ");
         });
     }
 
-    @Test
-    void customGatewayCanRouteOutsideTheLocalScanner() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @ExtendWith(OutputCaptureExtension.class)
+    void customGatewayCanChooseLocalDiagnostics(boolean enabled, CapturedOutput output) {
         // Arrange
-        var bus = CommandBus.builder().register(Greet.class, command -> "Hello").build();
+        var registry = CommandTypeRegistry.builder().register("greet", Greet.class)
+                .register("cancel", Cancel.class, "alias").build();
+        var runner = mvc.withPropertyValues("commandkit.web.enabled=true", "commandkit.web.check-handlers=" + enabled)
+                .withBean(CommandTypeRegistry.class, () -> registry)
+                .withBean(LocalService.class)
+                .withBean(CommandGateway.class, () -> new CommandGateway(CommandBus.builder().build()));
 
         // Act
-        mappedWeb().withBean(CommandGateway.class, () -> new CommandGateway(bus)).run(application -> {
+        runner.run(application -> {
             // Assert
-            assertThat(application).hasSingleBean(CommandController.class);
+            assertThat(application).hasSingleBean(CommandController.class).hasSingleBean(CommandHandlerScanner.class);
+            assertThat(output.getAll()).doesNotContain("No handler found for command " + Greet.class.getName());
+            var warning = "No handler found for command " + Cancel.class.getName();
+            if (enabled) {
+                assertThat(output.getAll()).containsOnlyOnce(warning);
+            } else {
+                assertThat(output.getAll()).doesNotContain(warning);
+            }
         });
     }
 
@@ -444,10 +460,19 @@ class CommandKitAutoConfigurationTest {
             // Assert
             assertThat(properties).containsExactlyInAnyOrder("commandkit.enabled", "commandkit.logging.enabled",
                     "commandkit.observation.enabled", "commandkit.web.enabled", "commandkit.web.path",
-                    "commandkit.web.openapi.enabled", "commandkit.web.validation-details", "commandkit.idempotency.policy");
+                    "commandkit.web.openapi.enabled", "commandkit.web.validation-details",
+                    "commandkit.web.check-handlers", "commandkit.idempotency.policy");
             assertThat(metadata.required("hints").required(0).required("values").valueStream()
                     .map(entry -> entry.required("value").asString()).toList())
                     .containsExactlyInAnyOrder("disabled", "optional", "required");
+        }
+    }
+
+    static class LocalService {
+
+        @CommandHandler
+        public String handle(Greet command) {
+            return "Hello";
         }
     }
 

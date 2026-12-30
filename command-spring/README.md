@@ -34,8 +34,9 @@ the implementation repeats the annotations. When sharing logic, delegate to
 an unannotated helper from the concrete handler.
 
 Late and prototype handlers are rejected
-when instantiated. With the default gateway and scanner, each exposed command
-class without a handler triggers one startup warning, even with multiple aliases.
+when instantiated. With a local scanner, each exposed command class without a
+handler triggers one startup warning, even with multiple aliases or a custom gateway.
+Set `commandkit.web.check-handlers=false` for intentional external routing.
 The scanner does not search the classpath for internal command classes.
 Dispatch without a handler throws `CommandHandlerNotFoundException`.
 The MVC endpoint maps this exception to an HTTP 500 problem response.

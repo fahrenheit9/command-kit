@@ -10,6 +10,7 @@ Add `command-spring-starter` and register a [service with a handler](./spring). 
 | `commandkit.observation.enabled` | false | Enable [Micrometer observations](./observability) with the host registry. |
 | `commandkit.logging.enabled` | false | Log command type and outcome at DEBUG and failures at WARN. |
 | `commandkit.web.enabled` | false | Expose the servlet MVC endpoint. |
+| `commandkit.web.check-handlers` | true | [Warn once](./http#local-handler-checks) per public command missing a local handler. |
 | `commandkit.web.validation-details` | false | Enable [public field errors and approved business codes](./http#validation-feedback) on HTTP 400. |
 | `commandkit.web.openapi.enabled` | false | Publish the [OpenAPI document](./openapi) with the optional module and MVC endpoint enabled. |
 | `commandkit.web.path` | /api/commands | Choose a POST path starting with a slash. |

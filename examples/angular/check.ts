@@ -5,12 +5,15 @@ import { Injector, runInInjectionContext } from '@angular/core';
 import { firstValueFrom, of } from 'rxjs';
 import { validationMessage } from './validation';
 import { CommandService } from './command.service';
-import { CreateUser, CreateUserV1 } from './generated/commands';
+import { CreateUser, CreateUserV1, DeleteUser } from './generated/commands';
 
 const requests: { path: string; body: unknown; options: { headers: Record<string, string> } }[] = [];
 const http = {
-    post(path: string, body: unknown, options: unknown) {
+    post(path: string, body: { type: string }, options: unknown) {
         requests.push(JSON.parse(JSON.stringify({ path, body, options })));
+        if (body.type === 'DeleteUser') {
+            return of(null);
+        }
         return of({ value: 'user-id' });
     }
 };
@@ -19,7 +22,7 @@ const service = runInInjectionContext(injector, () => new CommandService());
 const cmd = new CreateUser();
 cmd.name = 'Toto';
 
-const result = await firstValueFrom(service.execute(cmd));
+const result: { value?: string } | null = await firstValueFrom(service.execute(cmd));
 assert.equal(result?.value, 'user-id');
 assert.equal(requests[0].path, '/api/commands');
 assert.deepEqual(requests[0].body, { type: 'CreateUser', data: { name: 'Toto' } });
@@ -34,6 +37,11 @@ assert.deepEqual(requests[1].body, {
     type: 'CreateUser.v1', data: { name: 'Toto' }, idempotencyId: idempotencyKey
 });
 assert.equal(requests[1].options.headers['Correlation-Id'], correlationId);
+
+const remove = new DeleteUser();
+remove.id = { value: crypto.randomUUID() };
+const deleted: null = await firstValueFrom(service.execute(remove));
+assert.equal(deleted, null);
 
 const invalid = new HttpErrorResponse({
     status: 400,

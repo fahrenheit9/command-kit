@@ -32,7 +32,17 @@ final class CommandJsonSchemas {
     }
 
     ObjectNode output(JavaType type) {
-        return resolve(type);
+        if (type.hasRawClass(Object.class)) {
+            // An Object result can be any JSON value, including a scalar or null.
+            return components.objectNode();
+        }
+
+        var result = components.objectNode();
+        var alternatives = result.putArray("anyOf");
+        alternatives.add(resolve(type));
+        alternatives.addObject().put("type", "null");
+
+        return result;
     }
 
     ////////////////////

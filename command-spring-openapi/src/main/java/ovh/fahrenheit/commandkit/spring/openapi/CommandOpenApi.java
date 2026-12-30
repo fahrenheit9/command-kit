@@ -3,8 +3,8 @@ package ovh.fahrenheit.commandkit.spring.openapi;
 import org.springframework.http.HttpStatus;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
-import ovh.fahrenheit.commandkit.core.NoResult;
 import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
+import ovh.fahrenheit.commandkit.spring.internal.CommandHttpResult;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -73,12 +73,13 @@ final class CommandOpenApi {
             properties.set("data", schemas.input(command));
 
             var result = command.findSuperType(Command.class).containedTypeOrUnknown(0);
-            if (result.hasRawClass(Void.class) || result.hasRawClass(NoResult.class)) {
-                envelope.put("x-success-status", 204);
-                success(responses, HttpStatus.NO_CONTENT);
+            var status = CommandHttpResult.status(result.getRawClass());
+            envelope.put("x-success-status", status.value());
+            if (status == HttpStatus.NO_CONTENT) {
+                success(responses, status);
             } else {
                 var resultRef = SCHEMAS + "Result" + id;
-                envelope.put("x-success-status", 200).put("x-result-schema", resultRef);
+                envelope.put("x-result-schema", resultRef);
                 components.set("Result" + id, schemas.output(result));
                 results.addObject().put("$ref", resultRef);
             }

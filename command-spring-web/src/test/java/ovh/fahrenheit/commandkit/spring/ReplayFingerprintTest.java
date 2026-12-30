@@ -1,5 +1,7 @@
 package ovh.fahrenheit.commandkit.spring;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -30,6 +32,34 @@ class ReplayFingerprintTest {
 
     private static final CommandDecoder DECODER = new CommandDecoder(MAPPER,
             new CommandTypeRegistry(Map.of("update", Update.class)));
+
+    @Test
+    void onlyEnvelopePropertiesSupplyRetryMetadata() {
+        // Arrange
+        record Named(String idempotencyId) implements Command<Void> {
+        }
+        record Aliased(@JsonAlias("idempotencyId") String reference) implements Command<Void> {
+        }
+        record Ignored(@JsonIgnore String idempotencyId) implements Command<Void> {
+        }
+        var registry = new CommandTypeRegistry(Map.of("named", Named.class, "aliased", Aliased.class,
+                "ignored", Ignored.class));
+        var decoder = new CommandDecoder(MAPPER, registry);
+        var data = MAPPER.createObjectNode().put("idempotencyId", "business");
+
+        // Act
+        var named = decoder.decode(new CommandEnvelope("named", data, null));
+        var aliased = decoder.decode(new CommandEnvelope("aliased", data, null));
+        var ignored = decoder.decode(new CommandEnvelope("ignored", data, null));
+
+        // Assert
+        assertThat(named.command()).isEqualTo(new Named("business"));
+        assertThat(aliased.command()).isEqualTo(new Aliased("business"));
+        assertThat(ignored.command()).isEqualTo(new Ignored(null));
+        assertThat(named.idempotencyKey()).isNull();
+        assertThat(aliased.idempotencyKey()).isNull();
+        assertThat(ignored.idempotencyKey()).isNull();
+    }
 
     @Test
     void canonicalizesNestedNamesAndIgnoresWhitespaceAndRetryMetadata() {

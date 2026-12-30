@@ -2,6 +2,11 @@
 
 ## Unreleased — 0.7.0
 
+- Align MVC and OpenAPI on declared result types. HTTP 200 null results now use JSON `null`.
+  Deprecate `NoResult` for removal in 0.8.0 in favor of `Command<Void>`.
+  Allow business fields named `idempotencyId` and check local handlers independently
+  of gateway selection. See [HTTP migration](docs/guide/http.md#migrating-to-0-7-0).
+
 - Mark expected domain rejections with `BusinessFailure` and override submission
   categories with a host classifier. Preserve Jakarta validation when a classifier
   fails or returns null. See the [dashboard impact](docs/guide/observability.md#dashboard-impact-in-0-7-0).

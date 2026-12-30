@@ -25,8 +25,9 @@ decision can precede its implementation.
 | [0013](0013-command-fingerprints.md) | Fingerprint submitted command data | Replay equivalence and migration |
 | [0014](0014-execution-guarantees.md) | Coordinate keyed execution in one host transaction | Execution and rollback guarantees |
 | [0015](0015-audit-field-allowlist.md) | Keep command fields private by default in gateway observations | Gateway audit |
+| [0017](0017-command-http-contract.md) | Separate envelope metadata from business input and declare HTTP outcomes | MVC and OpenAPI alignment |
 
-ADRs 0001 through 0015 are accepted.
+ADRs 0001 through 0015 and 0017 are accepted.
 
 ## Proposed decisions
 

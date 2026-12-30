@@ -42,7 +42,7 @@ class CommandHttpTest {
         gateway = mock(CommandGateway.class);
 
         var decoder = new CommandDecoder(new ObjectMapper(), new CommandTypeRegistry(Map.of(
-                "Example", Example.class, "Change", Change.class)));
+                "Example", Example.class, "Change", Change.class, "Scalar", Scalar.class)));
 
         mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway))
                 .setControllerAdvice(new CommandHttpAdvice()).build();
@@ -221,7 +221,7 @@ class CommandHttpTest {
     }
 
     @Test
-    void businessPayloadCannotOverrideTheRetryKey() throws Exception {
+    void undeclaredBusinessFieldStillFailsStrictDecoding() throws Exception {
         // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
                         .content(envelope("Example", "{\"content\":\"Hello\",\"idempotencyId\":null}")))
@@ -229,6 +229,19 @@ class CommandHttpTest {
 
         // Assert
         verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void incompatibleStoredResultFailsWithoutExposingTheValue() throws Exception {
+        // Arrange
+        var receipt = new CommandReceipt(new CommandId(commandId), new IdempotencyKey(key), "Example", Instant.EPOCH);
+        when(gateway.execute(any())).thenReturn(new CommandExecution<>(receipt, 123456, true));
+
+        // Act & Assert
+        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope("Example", "{}")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.detail").doesNotExist());
     }
 
     @Test
@@ -260,11 +273,11 @@ class CommandHttpTest {
         // Arrange
         var value = new ObjectMapper().readValue(json, Object.class);
         when(gateway.execute(any())).thenReturn(new CommandExecution<>(
-                new CommandReceipt(new CommandId(commandId), null, "Example", Instant.EPOCH), value));
+                new CommandReceipt(new CommandId(commandId), null, "Scalar", Instant.EPOCH), value));
 
         // Act & Assert
         mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON).content(envelope("Example", "{}")))
+                        .accept(MediaType.APPLICATION_JSON).content(envelope("Scalar", "{}")))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().string(json));
@@ -343,6 +356,9 @@ class CommandHttpTest {
 
     enum Mode {
         ENABLED, DISABLED
+    }
+
+    record Scalar() implements Command<Object> {
     }
 
     record Change(Mode mode) implements Command<Void> {
