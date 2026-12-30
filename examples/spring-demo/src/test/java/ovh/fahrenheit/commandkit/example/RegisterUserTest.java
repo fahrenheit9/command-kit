@@ -99,7 +99,7 @@ class RegisterUserTest {
         request.put("idempotencyId", key.toString());
         request.putObject("data").put("name", "Example").put("email", email);
 
-        return mvc.perform(post("/api/commands")
+        return mvc.perform(post("/api/commands").contextPath("/api")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(request)));
     }

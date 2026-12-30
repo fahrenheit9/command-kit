@@ -35,7 +35,7 @@ record CommandKitProperties(@DefaultValue("true") boolean enabled,
      * @param openapi optional OpenAPI document settings
      */
     record Web(@DefaultValue("false") boolean enabled,
-               @DefaultValue("/api/commands") String path,
+               @DefaultValue("/commands") String path,
                @DefaultValue("true") boolean checkHandlers,
                @DefaultValue("false") boolean validationDetails,
                @DefaultValue OpenApi openapi) {

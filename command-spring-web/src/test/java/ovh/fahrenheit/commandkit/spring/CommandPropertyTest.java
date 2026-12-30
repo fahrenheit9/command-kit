@@ -275,7 +275,7 @@ class CommandPropertyTest {
     }
 
     private ResultActions submit(MockMvc mvc, String data) throws Exception {
-        return mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"type\":\"register\",\"data\":" + data + "}"));
     }
 }

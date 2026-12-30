@@ -38,9 +38,10 @@ java -jar examples/spring-postgresql/target/spring-postgresql-*.jar
 Submit this request twice, restarting the application between calls if desired.
 
 ```sh
+# The servlet context is /api and the command route is /commands.
 curl -i http://localhost:8080/api/commands -H 'Content-Type: application/json' \
   -d '{"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'
-curl http://localhost:8080/users
+curl http://localhost:8080/api/users
 ```
 
 Both responses contain the same user ID and `Command-Id`. The second response

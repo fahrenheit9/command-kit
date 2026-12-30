@@ -26,17 +26,30 @@ The document is disabled by default, even when the command route is active.
 ```properties
 commandkit.web.enabled=true
 commandkit.web.openapi.enabled=true
-commandkit.web.path=/api/commands
+commandkit.web.path=/commands
 ```
 
 ```bash
-curl -fsS http://localhost:8080/api/commands/openapi.json -o commands.json
+curl -fsS http://localhost:8080/commands/openapi.json -o commands.json
 ```
 
 For a custom POST route such as `/orders/commands`, fetch
 `GET /orders/commands/openapi.json`. Use a literal path without a trailing slash.
 Apply the application's access rules to the GET route as well. The document
 reveals public wire names and field shapes. It grants no command permissions.
+
+## Deployment prefix
+
+The document separates the application prefix from the operation path. At the
+origin root, `servers[0].url` is `/`. Under `server.servlet.context-path=/shop`,
+fetch `/shop/commands/openapi.json`. It advertises `/shop` in `servers[0].url` and
+`/commands` in `paths`. The client combines them once to POST to `/shop/commands`.
+
+MVC derives the prefix from the current servlet mapping without embedding a host.
+Behind a proxy that rewrites URLs, configure the application to use trusted
+forwarded headers and have the proxy replace incoming forwarding headers.
+Alternatively, set the [Angular base URL](./typescript#override-the-deployment-prefix)
+to the browser-visible prefix.
 
 ## Explicit Spring MVC
 
@@ -50,7 +63,7 @@ import ovh.fahrenheit.commandkit.spring.openapi.CommandOpenApiController;
 @Bean
 CommandOpenApiController commandOpenApiController(
         ObjectMapper mapper, CommandTypeRegistry registry, CommandGateway gateway,
-        @Value("${commandkit.web.path:/api/commands}") String path) {
+        @Value("${commandkit.web.path:/commands}") String path) {
     return new CommandOpenApiController(mapper, registry, gateway, path);
 }
 ```
@@ -87,9 +100,11 @@ Start the [Spring demo](./examples) with
 console on the demo origin. The demo accepts `CreateUser.v1` as an alias.
 
 ```js
-const route = '/api/commands'
-const spec = await fetch(route + '/openapi.json').then(r => r.json())
-const operation = spec.paths[route].post
+const spec = await fetch('/api/commands/openapi.json').then(r => r.json())
+const [path, methods] = Object.entries(spec.paths)
+  .find(([, item]) => item.post?.operationId === 'submitCommand')
+const route = spec.servers[0].url.replace(/\/+$/, '') + path
+const operation = methods.post
 const schema = operation.requestBody.content['application/json'].schema
 const type = 'CreateUser.v1'
 if (!Object.hasOwn(schema.discriminator.mapping, type)) {

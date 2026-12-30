@@ -44,7 +44,7 @@ The [PostgreSQL example](https://github.com/fahrenheit9/command-kit/tree/main/ex
 java -jar examples/spring-postgresql/target/spring-postgresql-*.jar
 ```
 
-Send the request above, restart the PostgreSQL demo with the same database and HMAC key, then send it again. The second response should contain the original user ID and `Command-Id` with `Idempotency-Replayed: true`. Check `GET /users` for a single new user.
+Send the request above, restart the PostgreSQL demo with the same database and HMAC key, then send it again. The second response should contain the original user ID and `Command-Id` with `Idempotency-Replayed: true`. Check `GET /api/users` for a single new user.
 
 Flyway applies the migrations at startup. Maven generates jOOQ classes from the SQL files without a running database. To exercise concurrent submissions, rollback, migrations and cleanup in a disposable PostgreSQL instance, start a Docker-compatible runtime and run the integration tests.
 

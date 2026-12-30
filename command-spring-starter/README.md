@@ -17,7 +17,7 @@ are shared by default. See [gateway lifecycle and audit](../docs/guide/audit.md)
 | `commandkit.observation.enabled` | `false` | Use the host `ObservationRegistry` for [metrics and traces](../docs/guide/observability.md) |
 | `commandkit.logging.enabled` | `false` | Register the execution logging interceptor |
 | `commandkit.web.enabled` | `false` | Expose the command endpoint in Spring MVC |
-| `commandkit.web.path` | `/api/commands` | Set the POST path starting with `/` |
+| `commandkit.web.path` | `/commands` | Set the POST path relative to the application context, starting with `/` |
 | `commandkit.web.check-handlers` | `true` | [Check public command mappings](../docs/guide/http.md#local-handler-checks) when a local scanner is available |
 | `commandkit.web.validation-details` | `false` | Include [public validation codes](../docs/guide/http.md#validation-feedback) on HTTP 400 |
 | `commandkit.web.openapi.enabled` | `false` | With `command-spring-openapi`, publish [OpenAPI 3.1](../docs/guide/openapi.md) at the command path plus `/openapi.json` |
@@ -63,11 +63,11 @@ Enable the endpoint in `application.properties`.
 
 ```properties
 commandkit.web.enabled=true
-commandkit.web.path=/api/commands
+commandkit.web.path=/commands
 ```
 
 ```sh
-curl -i -X POST http://localhost:8080/api/commands \
+curl -i -X POST http://localhost:8080/commands \
   -H 'Content-Type: application/json' \
   -d '{"type":"greet","data":{"name":"Ada"}}'
 ```

@@ -4,7 +4,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { firstValueFrom, of } from 'rxjs';
 import { validationMessage } from './validation';
-import { CommandService } from './command.service';
+import { COMMAND_BASE_URL, CommandService } from './command.service';
 import { CreateUser, CreateUserV1, DeleteUser } from './generated/commands';
 
 const requests: { path: string; body: unknown; options: { headers: Record<string, string> } }[] = [];
@@ -42,6 +42,13 @@ const remove = new DeleteUser();
 remove.id = { value: crypto.randomUUID() };
 const deleted: null = await firstValueFrom(service.execute(remove));
 assert.equal(deleted, null);
+
+const proxy = Injector.create({ parent: injector, providers: [
+    { provide: COMMAND_BASE_URL, useValue: 'https://example.org/shop/' }
+] });
+const overridden = runInInjectionContext(proxy, () => new CommandService());
+await firstValueFrom(overridden.execute(cmd));
+assert.equal(requests[3].path, 'https://example.org/shop/commands');
 
 const invalid = new HttpErrorResponse({
     status: 400,

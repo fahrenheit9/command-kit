@@ -258,11 +258,13 @@ For Boot, keep `spring-boot-starter-webmvc` and the [Command Kit starter](comman
 Set `commandkit.web.enabled=true` for Boot. For explicit Spring MVC, use
 [@EnableCommandKitWeb](command-spring/README.md#spring-mvc). Supply a
 `CommandTypeRegistry` bean to allowlist external names. Handler discovery alone
-does not publish commands. The default route is `POST /api/commands`.
+does not publish commands. From 0.7.0 the default route is `POST /commands`.
+The demos set `server.servlet.context-path=/api`, making the public route
+`POST /api/commands`. See [route migration](docs/guide/http.md#deployment-paths).
 Starting in 0.6.0, [version public names and declare aliases](docs/guide/http.md#public-names-versions-and-aliases)
 without changing the envelope.
 Add `command-spring-openapi` and set `commandkit.web.openapi.enabled=true` to publish the [OpenAPI 3.1 contract](docs/guide/openapi.md)
-at `GET /api/commands/openapi.json` with the default Boot route.
+at `GET /commands/openapi.json` for a root deployment.
 See [TypeScript integration with Angular](docs/guide/typescript.md) to generate command classes and infer results.
 
 ```json

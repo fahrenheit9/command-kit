@@ -51,8 +51,11 @@ The browser only needs the POST endpoint at runtime.
 Copy `command.service.ts` and the generated `commands.ts` and `schema.ts`
 files into your app, keeping both generated files in a sibling `generated/`
 directory. Register `provideHttpClient()` in your application providers.
-The service posts to the path from the contract on the current origin.
-Configure a development proxy for `/api` if Spring runs on a different port.
+The service combines the first OpenAPI server path and the command route on
+the browser's current origin. The generator uses `/` if the server is absent.
+The URL used to download the contract does not select the runtime host.
+For local development, proxy the public prefix (for example `/api`) to Spring,
+preserving it if Spring uses the same context path.
 
 ```ts
 import { Component, inject } from '@angular/core';
@@ -102,6 +105,28 @@ after migrating to `Command<Void>`. A command property named `idempotencyId`
 stays inside `data`. Pass `options.idempotencyKey` separately to request replay.
 HTTP failures use Angular's error channel. See
 [problem responses](./http#migrating-from-0-5-x).
+
+## Override the deployment prefix
+
+The demo advertises `/api` and `/commands` separately. For a deployment under
+`/shop`, regenerate from that server or set an application provider at runtime.
+
+```ts
+import { provideHttpClient } from '@angular/common/http';
+import { COMMAND_BASE_URL } from './command.service';
+
+export const providers = [
+    provideHttpClient(),
+    { provide: COMMAND_BASE_URL, useValue: '/shop' }
+];
+```
+
+The example posts to `/shop/commands`. The token replaces the entire prefix,
+including any prefix added by a reverse proxy. Use `/` for a root deployment or
+an absolute base such as `https://api.example.org/shop` for another origin.
+Configure CORS on that server for the Angular origin and the request headers.
+Omit the command route from the token. A custom route such as `/actions` comes
+from the generated contract. The signature of `execute()` stays the same.
 
 ## Handle validation feedback
 

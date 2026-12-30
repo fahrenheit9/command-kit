@@ -79,9 +79,10 @@ jobs:
           java -jar examples/spring-demo/target/spring-demo-*-exec.jar --server.address=127.0.0.1 --server.port=18080 --commandkit.web.openapi.enabled=true &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
-          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:18080/users -o /dev/null
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:18080/api/users -o /dev/null
           if [[ "${{ matrix.java }}" == "25" ]]; then
             npm ci --prefix examples/angular
+            bash scripts/check-angular.sh
             npm --prefix examples/angular run generate -- http://127.0.0.1:18080/api/commands/openapi.json
             npm --prefix examples/angular test
           fi

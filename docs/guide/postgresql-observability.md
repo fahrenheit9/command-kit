@@ -73,7 +73,7 @@ submit_user Ada
 submit_user Grace
 key=$(python3 -c 'import uuid; print(uuid.uuid4())')
 submit_user ""
-curl http://127.0.0.1:18089/users
+curl http://127.0.0.1:18089/api/users
 ```
 
 ## Stop and reset

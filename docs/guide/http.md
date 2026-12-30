@@ -8,7 +8,7 @@ For Boot, keep `command-spring-starter`, add `org.springframework.boot:spring-bo
 
 ```properties
 commandkit.web.enabled=true
-commandkit.web.path=/api/commands
+commandkit.web.path=/commands
 ```
 
 For explicit Spring MVC, use `@EnableCommandKitWeb` instead of `@EnableCommandKit` and provide a Jackson 3 `tools.jackson.databind.ObjectMapper` bean. In either setup, publish only the names clients may invoke.
@@ -21,7 +21,7 @@ CommandTypeRegistry commandTypes() {
 ```
 
 ```bash
-curl -i http://localhost:8080/api/commands \
+curl -i http://localhost:8080/commands \
   -H 'Content-Type: application/json' \
   -H 'Correlation-Id: 6d299bad-0ea7-412e-a534-ffc1a810cd72' \
   -d '{"type":"greet","data":{"name":"Ada"}}'
@@ -149,7 +149,28 @@ If a custom gateway deliberately routes elsewhere while a scanner is present,
 set `commandkit.web.check-handlers=false`. Set it to `true` to restore the
 diagnostic. The setting does not change routing or authorization.
 
+## Deployment paths
+
+From 0.7.0 the default POST route is `/commands`. Spring applies the application
+context before the route. The optional OpenAPI document lives at the same URL
+with `/openapi.json` appended.
+
+| `server.servlet.context-path` | `commandkit.web.path` | Public POST path |
+| --- | --- | --- |
+| Root | Default | `/commands` |
+| `/api` | Default | `/api/commands` |
+| `/shop` | Default | `/shop/commands` |
+| `/shop` | `/actions` | `/shop/actions` |
+
+Both demos set `server.servlet.context-path=/api`. This also moves the user
+query endpoint to `/api/users`. To preserve the pre-0.7.0 route on an existing
+root application without moving other endpoints, set `commandkit.web.path=/api/commands`.
+Keep the context out of the route when it already provides the prefix.
+Update security matchers, reverse proxies and generated clients when changing paths.
+
 ## Migrating to 0.7.0
+
+Review the [new default command route](#deployment-paths) before upgrading.
 
 ### Envelope and payload names
 

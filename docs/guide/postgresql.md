@@ -44,7 +44,7 @@ key=8b4de272-376f-4bbd-a6ce-5adb09de7c47
 submit Ada "$key"
 submit Ada "$key"
 submit Grace "$key"
-curl -s http://127.0.0.1:18056/users
+curl -s http://127.0.0.1:18056/api/users
 ```
 
 Expect two 200 responses with the same user ID and `Command-Id`. The second has
@@ -61,7 +61,7 @@ race=ce19507a-23be-4bdb-b969-84d55fd38653
 submit Lin "$race" &
 submit Lin "$race" &
 wait
-curl -s http://127.0.0.1:18056/users
+curl -s http://127.0.0.1:18056/api/users
 ```
 
 Expect one Lin and one replay. At READ COMMITTED, a competing insert waits for

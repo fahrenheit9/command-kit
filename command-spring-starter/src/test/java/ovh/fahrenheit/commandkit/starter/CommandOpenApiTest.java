@@ -62,6 +62,7 @@ class CommandOpenApiTest {
 
         // Assert
         assertThat(response).doesNotContain("ovh.fahrenheit", "CreateAccount", "InternalOnly", "AccountView", "secret");
+        assertThat(document.at("/servers/0/url").asString()).isEqualTo("/");
         assertThat(document.required("paths").propertyNames()).containsExactly(PATH);
         var operation = document.required("paths").required(PATH).required("post");
         var badRequest = operation.at("/responses/400/content/application~1problem+json/schema/properties");
@@ -78,7 +79,7 @@ class CommandOpenApiTest {
         assertThat(response).contains("first_name", "public_label", "item_count", "idempotencyId");
 
         // Act & Assert
-        mvc.perform(get("/api/commands/openapi.json")).andExpect(status().isNotFound());
+        mvc.perform(get("/commands/openapi.json")).andExpect(status().isNotFound());
         sample(mvc, samples, "add", "{\"first_name\":\"Ada\"}", key, 200);
         sample(mvc, samples, "add.v1", "{\"first_name\":\"Ada\"}", key, 200);
         sample(mvc, samples, "add.v2", "{\"item_count\":3}", UUID.randomUUID(), 200);
@@ -108,6 +109,21 @@ class CommandOpenApiTest {
 
         // Export only synthetic test data for the independent CI validator.
         mapper.writeValue(Path.of("target", "openapi-fixture.json").toFile(), fixture);
+    }
+
+    @Test
+    void contextPathIsRequestScopedAndSeparateFromTheCommandRoute(@Autowired WebApplicationContext context)
+            throws Exception {
+        // Arrange
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+
+        // Act & Assert
+        for (var prefix : List.of("/shop", "/shop/api", "")) {
+            mvc.perform(get(prefix + PATH + "/openapi.json").contextPath(prefix))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.servers[0].url").value(prefix.isEmpty() ? "/" : prefix))
+                    .andExpect(jsonPath("$.paths['/custom/commands'].post.operationId").value("submitCommand"));
+        }
     }
 
     @Test
