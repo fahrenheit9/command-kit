@@ -1,6 +1,44 @@
-# Spring Security
+# Security & Authorization {#spring-security}
 
-A manager can edit a document today and lose access tomorrow. A retry can return a saved result without invoking the handler. Place `@CommandAuthorize` on the handler so the default gateway checks the caller’s current rights before looking up that result.
+Your application identifies the caller. Command Kit checks whether that caller may
+execute a command or read a saved result. For example, a manager who loses access
+to a document must also lose access to the result of an earlier edit.
+
+## Choose an authorization policy
+
+| What you need | What to configure | Spring Security |
+| --- | --- | --- |
+| No handler restrictions | Leave handlers unannotated and keep the defaults | Optional |
+| Require a signed-in caller for every Spring handler | [`commandkit.security.require-authentication=true`](#authentication-default) | Required |
+| Check a role or permission on specific handlers | [`@CommandAuthorize`](#security-setup) | Required |
+| Centralize application rules or use your own identity service | [`CommandAuthorizer` bean](#programmatic-authorization) | Optional |
+| Combine global and per-handler rules | Register the bean and annotate selected handlers. Both checks must pass. | Required for annotations |
+| Protect a plain Java gateway | [Supply an authorizer to the builder](#authorize-each-attempt) | Optional |
+
+The [HTTP registry](./http#enable-the-endpoint) selects which commands clients can
+submit. Listing a command grants no permissions. The host still controls HTTP
+authentication and filters.
+
+## How a submission is authorized
+
+The default Spring gateway follows this order for every submission, including retries.
+A denial stops the attempt before the store can reveal whether a key exists.
+
+<div class="authorization-flow" role="group" aria-label="Default Spring gateway authorization and execution order">
+  <div><strong>Gateway submission</strong>HTTP request or Java call</div>
+  <div><strong>Application policy</strong>Run the CommandAuthorizer bean if present</div>
+  <div><strong>Handler policy</strong>Evaluate @CommandAuthorize or apply the configured default</div>
+  <div><strong>Idempotency</strong>Check key policy and, for keyed calls, resolve scope and consult the store</div>
+  <div class="authorization-outcomes">
+    <div><strong>Replay</strong>Return the original receipt and result</div>
+    <div><strong>New execution</strong>Run interceptors, validation and the handler</div>
+  </div>
+</div>
+
+Direct Spring bus calls enter at the application policy and proceed from the handler
+policy straight to execution. The gateway and scanner share one decision for the
+same command in the same attempt. Each nested command and retry gets a fresh check.
+See [what happens when access is revoked](#security-replay).
 
 ## Protect a handler {#security-setup}
 

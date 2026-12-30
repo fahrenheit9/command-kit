@@ -220,7 +220,7 @@ The default gateway checks current permissions on every retry. If a manager
 loses edit access, the MVC endpoint returns HTTP 403 before reading the saved
 result. An unauthenticated request reaching a protected handler gets HTTP 401.
 
-See the [Spring Security guide](https://fahrenheit9.github.io/command-kit/guide/security.html)
+See the [Security & Authorization guide](https://fahrenheit9.github.io/command-kit/guide/security.html)
 for a complete example, [bean configuration](command-spring/README.md#customize-command-expressions)
 and [retry isolation by principal](command-spring-starter/README.md#spring-security).
 
