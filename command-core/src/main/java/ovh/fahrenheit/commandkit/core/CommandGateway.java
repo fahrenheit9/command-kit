@@ -362,14 +362,18 @@ public class CommandGateway {
     }
 
     private Failure classify(RuntimeException cause, Failure fallback) {
-        if (cause instanceof CommandValidationException || cause instanceof IdempotencyPolicyException) {
+        if (cause instanceof SecurityException) {
+            fallback = Failure.AUTHORIZATION;
+        } else if (cause instanceof BusinessFailure) {
+            if (fallback != Failure.AUTHORIZATION) {
+                fallback = Failure.BUSINESS;
+            }
+        } else if (cause instanceof CommandValidationException || cause instanceof IdempotencyPolicyException) {
             fallback = Failure.VALIDATION;
         } else if (cause instanceof CommandHandlerNotFoundException) {
             fallback = Failure.MISSING_HANDLER;
         } else if (cause instanceof IdempotencyConflictException) {
             fallback = Failure.CONFLICT;
-        } else if (cause instanceof SecurityException) {
-            fallback = Failure.AUTHORIZATION;
         }
 
         try {

@@ -50,6 +50,22 @@ durations together double counts work.
 | `commandkit.execution` | Each entry into the bus interceptor, including rejected inputs | `success`, `validation`, `failure` |
 | `commandkit.validation` | Each Spring Jakarta validation pass and each matching typed validator | `success`, `validation`, `failure` |
 
+### Dashboard impact in 0.7.0
+
+Existing metric names and allowed outcomes stay the same. When you adopt
+[`BusinessFailure`](./audit#classify-failures), marked rejections move from
+`infrastructure` or `validation` to `business` on `commandkit.submission` unless
+your classifier overrides the default. Spring also keeps Jakarta violations
+under `validation` if a classifier fails or returns null. Check alert thresholds
+and compare counts by outcome across the deployment. Alerts on all failed
+submissions still include business rejections.
+
+The bus execution and validator timers keep their existing categories. A marked
+subclass of `CommandValidationException` can produce a `business` submission
+and a `validation` execution for the same attempt.
+
+### Reading submission counts
+
 For example, after a new command, an identical retry and a conflicting retry,
 expect three submission samples, one execution sample and a single run of each
 applicable check. If the first check rejects the command, later checks and the

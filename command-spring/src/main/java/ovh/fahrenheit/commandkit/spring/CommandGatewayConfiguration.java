@@ -14,11 +14,13 @@ import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandFailureClassifier;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandMetadataProvider;
-import ovh.fahrenheit.commandkit.core.CommandObservation;
+import ovh.fahrenheit.commandkit.core.CommandObservation.Failure;
 import ovh.fahrenheit.commandkit.core.CommandObserver;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
 import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
 import ovh.fahrenheit.commandkit.spring.internal.GatewayPolicySettings;
+
+import java.util.Objects;
 
 /** Shared gateway defaults for explicit MVC configuration and the Boot starter. */
 public final class CommandGatewayConfiguration {
@@ -50,8 +52,7 @@ public final class CommandGatewayConfiguration {
         var classifier = classifiers.getIfAvailable(() -> CommandFailureClassifier.DEFAULT);
         var builder = CommandGateway.builder(commands)
                 .authorizer(access)
-                .failureClassifier((cause, fallback) -> classifier.classify(cause,
-                        cause instanceof ConstraintViolationException ? CommandObservation.Failure.VALIDATION : fallback));
+                .failureClassifier((cause, fallback) -> classify(classifier, cause, fallback));
 
         stores.ifAvailable(builder::executionStore);
         metadata.ifAvailable(builder::metadataProvider);
@@ -75,5 +76,22 @@ public final class CommandGatewayConfiguration {
         }
 
         return gateway;
+    }
+
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private static Failure classify(CommandFailureClassifier classifier, RuntimeException cause, Failure fallback) {
+        if (!(cause instanceof ConstraintViolationException) || fallback == Failure.BUSINESS) {
+            return classifier.classify(cause, fallback);
+        }
+
+        // Preserve the Jakarta default even when the host classifier fails. Core does not know Jakarta.
+        try {
+            return Objects.requireNonNullElse(classifier.classify(cause, Failure.VALIDATION), Failure.VALIDATION);
+        } catch (RuntimeException ignored) {
+            return Failure.VALIDATION;
+        }
     }
 }

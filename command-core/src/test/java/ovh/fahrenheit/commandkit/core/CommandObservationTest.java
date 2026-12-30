@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import ovh.fahrenheit.commandkit.core.CommandObservation.Failure;
 import ovh.fahrenheit.commandkit.core.CommandObservation.Stage;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -154,9 +153,73 @@ class CommandObservationTest {
     }
 
     @Test
+    void markerDoesNotTurnAnAuthorizationFailureIntoABusinessRejection() {
+        // Arrange
+        var denied = new Rejected();
+        var gateway = CommandGateway.builder(CommandBus.builder().build())
+                .authorizer(command -> {
+                    throw denied;
+                })
+                .observer(events::add)
+                .build();
+
+        // Act & Assert
+        assertThatThrownBy(() -> gateway.execute(request)).isSameAs(denied);
+        assertThat(events).extracting(CommandObservation::stage).containsExactly(Stage.SUBMITTED, Stage.FAILED);
+        assertThat(events.getLast().failure()).isEqualTo(Failure.AUTHORIZATION);
+    }
+
+    @Test
+    void markedValidationFailureDefaultsToBusinessEvenWhenTheClassifierFails() {
+        // Arrange
+        var rejection = new Rejected();
+        var bus = CommandBus.builder().register(Greet.class, command -> {
+            throw rejection;
+        }).build();
+        var builder = CommandGateway.builder(bus).observer(events::add);
+        var gateways = List.of(builder.build(),
+                builder.failureClassifier((cause, fallback) -> null).build(),
+                builder.failureClassifier((cause, fallback) -> {
+                    throw new IllegalStateException("Classifier unavailable");
+                }).build());
+
+        for (var gateway : gateways) {
+            // Arrange
+            events.clear();
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(request)).isSameAs(rejection);
+            assertThat(events).extracting(CommandObservation::stage)
+                    .containsExactly(Stage.SUBMITTED, Stage.DISPATCHING, Stage.FAILED);
+            assertThat(events.getLast().failure()).isEqualTo(Failure.BUSINESS);
+        }
+    }
+
+    @Test
+    void hostCanOverrideTheMarkerWithoutReplacingTheException() {
+        // Arrange
+        var rejection = new Rejected();
+        var bus = CommandBus.builder().register(Greet.class, command -> {
+            throw rejection;
+        }).build();
+        var gateway = CommandGateway.builder(bus)
+                .observer(events::add)
+                .failureClassifier((cause, fallback) -> {
+                    assertThat(cause).isSameAs(rejection);
+                    assertThat(fallback).isEqualTo(Failure.BUSINESS);
+
+                    return Failure.VALIDATION;
+                }).build();
+
+        // Act & Assert
+        assertThatThrownBy(() -> gateway.execute(request)).isSameAs(rejection);
+        assertThat(events.getLast().failure()).isEqualTo(Failure.VALIDATION);
+    }
+
+    @Test
     void storeFailureAfterDispatchDoesNotSignalReturn() {
         // Arrange
-        var failure = new IllegalStateException("Write failed");
+        var failure = new IllegalStateException("Write failed", new Rejected());
         var store = new CommandExecutionStore() {
             @Override
             public <R> CommandExecution<R> execute(CommandSubmission<R> submission, CommandReceipt receipt,
@@ -167,8 +230,11 @@ class CommandObservationTest {
             }
         };
         var bus = CommandBus.builder().register(Greet.class, Greet::name).build();
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC())
-                .withObservers(events::add);
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .observer(events::add)
+                .build();
         var key = new IdempotencyKey(UUID.randomUUID());
         var keyed = new CommandSubmission<>(request.command(), request.type(), key,
                 CommandFingerprinter.SHA256.fingerprint("private"));
@@ -180,6 +246,13 @@ class CommandObservationTest {
         assertThat(events.getLast().failure()).isEqualTo(Failure.INFRASTRUCTURE);
         assertThat(events.getLast().executionId()).isNull();
         assertThat(events.toString()).doesNotContain(key.value().toString());
+    }
+
+    static final class Rejected extends CommandValidationException implements BusinessFailure {
+
+        Rejected() {
+            super("Private rejection");
+        }
     }
 
     record Greet(String name) implements Command<String> {

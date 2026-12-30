@@ -1,6 +1,8 @@
 package ovh.fahrenheit.commandkit.example.user;
 
-public class UserNotFoundException extends RuntimeException {
+import ovh.fahrenheit.commandkit.core.BusinessFailure;
+
+public class UserNotFoundException extends RuntimeException implements BusinessFailure {
 
     public UserNotFoundException(UserId id) {
         super("Unknown user " + id.value());
