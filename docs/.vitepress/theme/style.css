@@ -187,6 +187,49 @@
     }
 }
 
+.authorization-flow {
+    margin-block: 1.5rem;
+    text-align: center;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.authorization-flow > div:not(.authorization-outcomes),
+.authorization-outcomes > div {
+    padding: 0.6rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--vp-c-bg-soft);
+}
+
+.authorization-flow strong {
+    display: block;
+    color: var(--vp-c-brand-1);
+}
+
+.authorization-flow > div + div {
+    position: relative;
+    margin-top: 1.6rem;
+}
+
+.authorization-flow > div + div::before {
+    content: "↓";
+    position: absolute;
+    inset: -1.6rem 0 auto;
+    line-height: 1.6rem;
+    color: var(--vp-c-text-2);
+}
+
+.authorization-outcomes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 0.6rem;
+}
+
+.authorization-outcomes > div {
+    background: var(--vp-c-brand-soft);
+}
+
 .sequence {
     --accent: var(--vp-c-brand-1);
     --muted: var(--vp-c-text-2);
