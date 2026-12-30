@@ -13,10 +13,11 @@ whether the caller still has access.
 
 Bind the synchronous context first. Require an explicit authorizer on gateways
 with storage. Check it before retry policy, scope resolution and storage.
-The default Spring gateway applies the optional host policy followed by the
-scanner policy. Direct Spring dispatch checks the scanner policy before its
-internal interceptors. Forwarding the same command within an attempt reuses
-the scanner decision. Nested dispatch and retries start fresh attempts.
+From 0.7.0 the Spring scanner combines the optional host authorizer and handler
+rule, in that order. The default gateway invokes this combined policy before
+storage, or the host authorizer alone when the scanner is absent. Direct Spring
+dispatch checks the combined policy before its internal interceptors.
+Forwarding the same command within an attempt reuses both decisions. Nested dispatch and retries start fresh attempts.
 
 ## Consequences
 

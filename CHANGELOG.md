@@ -2,6 +2,13 @@
 
 ## Unreleased — 0.7.0
 
+- Apply the Spring `CommandAuthorizer` bean to direct and nested dispatch as well
+  as gateway attempts. Review [internal callers and custom gateways](docs/guide/security.md#programmatic-authorization)
+  before upgrading.
+
+- Add [opt-in authentication for unannotated Spring handlers](docs/guide/security.md#authentication-default)
+  on direct dispatch and before gateway replay. Existing defaults stay unchanged.
+
 - Change the default POST route from `/api/commands` to `/commands`. The demos
   set the servlet context to `/api`, moving user queries to `/api/users`.
   Publish the deployment prefix in OpenAPI and support a runtime Angular base URL.

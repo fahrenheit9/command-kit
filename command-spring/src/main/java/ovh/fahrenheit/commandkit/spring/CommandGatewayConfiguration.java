@@ -40,14 +40,10 @@ public final class CommandGatewayConfiguration {
                                   ConfigurableListableBeanFactory beans, Environment environment) {
         var policy = settings.getIfAvailable(() -> GatewayPolicySettings.from(environment)).policy();
         var resolver = resolvers.getIfAvailable();
-        var host = authorizers.getIfAvailable(() -> CommandAuthorizer.PERMIT_ALL);
         var scanner = scanners.getIfAvailable();
-        CommandAuthorizer access = command -> {
-            host.authorize(command);
-            if (scanner != null) {
-                scanner.authorize(command);
-            }
-        };
+        CommandAuthorizer access = scanner != null
+                ? scanner::authorize
+                : authorizers.getIfAvailable(() -> CommandAuthorizer.PERMIT_ALL);
 
         var classifier = classifiers.getIfAvailable(() -> CommandFailureClassifier.DEFAULT);
         var builder = CommandGateway.builder(commands)

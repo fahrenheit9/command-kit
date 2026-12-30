@@ -7,13 +7,19 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param enabled enable Command Kit auto-configuration
  * @param logging execution logging settings
  * @param observation optional Micrometer instrumentation
+ * @param security handler authorization defaults
  * @param web optional MVC endpoint settings
  */
 @ConfigurationProperties("commandkit")
 record CommandKitProperties(@DefaultValue("true") boolean enabled,
                             @DefaultValue Logging logging,
                             @DefaultValue Observation observation,
+                            @DefaultValue Security security,
                             @DefaultValue Web web) {
+
+    /** @param requireAuthentication require a signed-in caller for handlers without an explicit rule */
+    record Security(@DefaultValue("false") boolean requireAuthentication) {
+    }
 
     /** @param enabled observe gateway submissions and bus executions */
     record Observation(@DefaultValue("false") boolean enabled) {

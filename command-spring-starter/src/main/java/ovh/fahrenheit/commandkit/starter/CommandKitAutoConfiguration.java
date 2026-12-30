@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.core.env.Environment;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
@@ -24,6 +25,7 @@ import ovh.fahrenheit.commandkit.spring.CommandHandlerScanner;
 import ovh.fahrenheit.commandkit.spring.CommandLoggingInterceptor;
 import ovh.fahrenheit.commandkit.spring.CommandTelemetry;
 import ovh.fahrenheit.commandkit.spring.internal.CommandMethods;
+import ovh.fahrenheit.commandkit.spring.internal.CommandSecuritySettings;
 import ovh.fahrenheit.commandkit.spring.internal.GatewayPolicySettings;
 
 /** Enables a local bus by default. Storage and execution logging are opt-in. */
@@ -40,7 +42,12 @@ public class CommandKitAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(CommandHandlerScanner.class)
-    static BeanPostProcessor rejectUnenforcedCommandRules() {
+    static BeanPostProcessor rejectUnenforcedCommandRules(Environment environment) {
+        if (CommandSecuritySettings.requiresAuthentication(environment)) {
+            throw new BeanCreationException(CommandSecuritySettings.REQUIRE_AUTHENTICATION
+                    + " requires the Command Kit scanner");
+        }
+
         return new BeanPostProcessor() {
             @Override
             public Object postProcessAfterInitialization(Object bean, String beanName) {

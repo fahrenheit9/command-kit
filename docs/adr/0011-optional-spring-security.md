@@ -13,8 +13,9 @@ method is called. A replay skips that call.
 Let the default scanner associate a handler's `@CommandAuthorize` expression
 with its concrete command type. Parse the expression at startup and evaluate it
 against the current authenticated caller and command at the boundary defined by
-[ADR 0010](0010-authorization-before-replay.md). Leave unannotated handlers
-subject to host policies. Keep authentication and the filter chain in the host.
+[ADR 0010](0010-authorization-before-replay.md). By default, leave unannotated handlers
+subject to host policies. From 0.7.0, hosts can opt into a shared authentication
+requirement for unannotated handlers with `commandkit.security.require-authentication=true`. Keep authentication and the filter chain in the host.
 
 Use a dedicated annotation so the library can check access without simulating
 a method invocation or executing Spring's method advice twice. Missing Spring

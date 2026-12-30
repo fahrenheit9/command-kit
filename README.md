@@ -180,11 +180,16 @@ service method. Annotating an interface or a base declaration inherited by a bea
 fails startup. JDK proxy interfaces can still expose unannotated signatures.
 
 The default Spring scanner checks handler rules before interceptors on direct
-dispatch and before storage on gateway calls. Unannotated handlers inherit
+dispatch and before storage on gateway calls. By default, unannotated handlers inherit
 the application's access policy. For a JDK-only bus, see
 [plain Java authorization](command-core/README.md#authorize-submissions).
 
 ## Spring Security
+
+For [programmatic authorization](docs/guide/security.md#programmatic-authorization),
+register a `CommandAuthorizer` bean. From 0.7.0 the Spring scanner checks it on
+direct and nested dispatch as well as default gateway submissions, including
+replays. This works without Spring Security. The host identifies the caller.
 
 Add `spring-boot-starter-security` for Boot or `spring-security-core` for
 explicit Spring. The host authenticates the caller. A protected handler
@@ -197,6 +202,11 @@ public String handle(Greet command) {
     return "Hello, " + command.name() + "!";
 }
 ```
+
+From 0.7.0, set `commandkit.security.require-authentication=true` to require a
+signed-in caller for every unannotated Spring handler, including internal commands.
+The default is `false`. Explicit rules and host gateway checks still apply before
+replay. See [authentication defaults](docs/guide/security.md#authentication-default).
 
 Starting with 0.4.0, command rules use the application's Spring Security beans.
 
