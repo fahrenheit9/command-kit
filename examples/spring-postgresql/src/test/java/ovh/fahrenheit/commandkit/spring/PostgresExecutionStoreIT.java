@@ -70,6 +70,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Testcontainers
 class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
 
+    private static final String CONTEXT_PATH = "/api";
+
+    private static final String COMMANDS_PATH = CONTEXT_PATH + "/commands";
+
+    private static final String USERS_PATH = CONTEXT_PATH + "/users";
+
+    private static final String REPLAY_HEADER = "Idempotency-Replayed";
+
     @Container
     @ServiceConnection
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:17-alpine");
@@ -183,7 +191,7 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         submit("RegisterUser", registration, registerKey)
-                .andExpect(header().string("Idempotency-Replayed", "true"))
+                .andExpect(header().string(REPLAY_HEADER, "true"))
                 .andExpect(content().json(id));
         submit("RegisterUser", registration, UUID.randomUUID()).andExpect(status().isConflict());
 
@@ -197,8 +205,8 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
         submit("RenameUser", rename, renameKey).andExpect(status().isNoContent());
         submit("RenameUser", rename, renameKey)
                 .andExpect(status().isNoContent())
-                .andExpect(header().string("Idempotency-Replayed", "true"));
-        mvc.perform(get("/api/users").contextPath("/api")).andExpect(content().json("""
+                .andExpect(header().string(REPLAY_HEADER, "true"));
+        mvc.perform(get(USERS_PATH).contextPath(CONTEXT_PATH)).andExpect(content().json("""
                 [{"id":%s,"name":"Grace"}]
                 """.formatted(id)));
 
@@ -212,9 +220,9 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
         submit("DeleteUser", delete, deleteKey).andExpect(status().isNoContent());
         submit("DeleteUser", delete, deleteKey)
                 .andExpect(status().isNoContent())
-                .andExpect(header().string("Idempotency-Replayed", "true"));
+                .andExpect(header().string(REPLAY_HEADER, "true"));
         submit("DeleteUser", delete, UUID.randomUUID()).andExpect(status().isNotFound());
-        mvc.perform(get("/api/users").contextPath("/api")).andExpect(content().json("[]"));
+        mvc.perform(get(USERS_PATH).contextPath(CONTEXT_PATH)).andExpect(content().json("[]"));
     }
 
     @Test
@@ -487,7 +495,7 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
     ////////////////////
 
     private ResultActions submit(String type, String data, UUID retryKey) throws Exception {
-        return mvc.perform(post("/api/commands").contextPath("/api").contentType(MediaType.APPLICATION_JSON).content("""
+        return mvc.perform(post(COMMANDS_PATH).contextPath(CONTEXT_PATH).contentType(MediaType.APPLICATION_JSON).content("""
                 {"type":"%s","data":%s,"idempotencyId":"%s"}
                 """.formatted(type, data, retryKey)));
     }

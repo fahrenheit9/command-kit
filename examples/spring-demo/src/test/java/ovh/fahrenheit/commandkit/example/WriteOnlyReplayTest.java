@@ -28,6 +28,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.COMMAND_ID_HEADER;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.CONTEXT_PATH;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.REPLAY_HEADER;
 
 class WriteOnlyReplayTest {
 
@@ -51,12 +55,12 @@ class WriteOnlyReplayTest {
 
         // Act & Assert
         mvc.perform(request(key, "first")).andExpect(status().isOk())
-                .andExpect(header().string("Idempotency-Replayed", "false"));
+                .andExpect(header().string(REPLAY_HEADER, "false"));
         mvc.perform(request(key, "first")).andExpect(status().isOk())
-                .andExpect(header().string("Idempotency-Replayed", "true"));
+                .andExpect(header().string(REPLAY_HEADER, "true"));
         mvc.perform(request(key, "second")).andExpect(status().isConflict())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(header().doesNotExist("Command-Id"));
+                .andExpect(header().doesNotExist(COMMAND_ID_HEADER));
 
         // Assert
         assertThat(calls).hasValue(1);
@@ -71,7 +75,7 @@ class WriteOnlyReplayTest {
     ////////////////////
 
     private MockHttpServletRequestBuilder request(UUID key, String code) {
-        return post("/api/commands").contextPath("/api").contentType(MediaType.APPLICATION_JSON).content("""
+        return post(COMMANDS_PATH).contextPath(CONTEXT_PATH).contentType(MediaType.APPLICATION_JSON).content("""
                 {"type":"register","data":{"name":"Ada","code":"%s"},"idempotencyId":"%s"}
                 """.formatted(code, key));
     }

@@ -31,17 +31,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.COMMAND_ID_HEADER;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.CUSTOM_COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.CUSTOM_OPENAPI_PATH;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.OPENAPI_SUFFIX;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.REPLAY_HEADER;
 
 @SpringBootTest(classes = CommandOpenApiTest.Application.class, properties = {
         "commandkit.web.enabled=true",
         "commandkit.web.openapi.enabled=true",
         "commandkit.web.validation-details=true",
-        "commandkit.web.path=/custom/commands",
+        "commandkit.web.path=" + CUSTOM_COMMANDS_PATH,
         "spring.jackson.property-naming-strategy=SNAKE_CASE"
 })
 class CommandOpenApiTest {
 
-    private static final String PATH = "/custom/commands";
+    private static final String CORRELATION_ID_HEADER = "Correlation-Id";
 
     @Autowired
     private ObjectMapper mapper;
@@ -55,7 +61,7 @@ class CommandOpenApiTest {
         var key = UUID.randomUUID();
 
         // Act
-        var response = mvc.perform(get(PATH + "/openapi.json")).andExpect(status().isOk())
+        var response = mvc.perform(get(CUSTOM_OPENAPI_PATH)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         var document = mapper.readTree(response);
         fixture.set("document", document);
@@ -63,8 +69,8 @@ class CommandOpenApiTest {
         // Assert
         assertThat(response).doesNotContain("ovh.fahrenheit", "CreateAccount", "InternalOnly", "AccountView", "secret");
         assertThat(document.at("/servers/0/url").asString()).isEqualTo("/");
-        assertThat(document.required("paths").propertyNames()).containsExactly(PATH);
-        var operation = document.required("paths").required(PATH).required("post");
+        assertThat(document.required("paths").propertyNames()).containsExactly(CUSTOM_COMMANDS_PATH);
+        var operation = document.required("paths").required(CUSTOM_COMMANDS_PATH).required("post");
         var badRequest = operation.at("/responses/400/content/application~1problem+json/schema/properties");
         assertThat(badRequest.at("/errors/items/properties/field/type").asString()).isEqualTo("string");
         assertThat(badRequest.at("/code/type").asString()).isEqualTo("string");
@@ -79,7 +85,7 @@ class CommandOpenApiTest {
         assertThat(response).contains("first_name", "public_label", "item_count", "idempotencyId");
 
         // Act & Assert
-        mvc.perform(get("/commands/openapi.json")).andExpect(status().isNotFound());
+        mvc.perform(get(COMMANDS_PATH + OPENAPI_SUFFIX)).andExpect(status().isNotFound());
         sample(mvc, samples, "add", "{\"first_name\":\"Ada\"}", key, 200);
         sample(mvc, samples, "add.v1", "{\"first_name\":\"Ada\"}", key, 200);
         sample(mvc, samples, "add.v2", "{\"item_count\":3}", UUID.randomUUID(), 200);
@@ -119,10 +125,10 @@ class CommandOpenApiTest {
 
         // Act & Assert
         for (var prefix : List.of("/shop", "/shop/api", "")) {
-            mvc.perform(get(prefix + PATH + "/openapi.json").contextPath(prefix))
+            mvc.perform(get(prefix + CUSTOM_OPENAPI_PATH).contextPath(prefix))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.servers[0].url").value(prefix.isEmpty() ? "/" : prefix))
-                    .andExpect(jsonPath("$.paths['/custom/commands'].post.operationId").value("submitCommand"));
+                    .andExpect(jsonPath("$.paths['" + CUSTOM_COMMANDS_PATH + "'].post.operationId").value("submitCommand"));
         }
     }
 
@@ -136,10 +142,11 @@ class CommandOpenApiTest {
 
         // Act & Assert
         for (var input : List.of(body, body.replaceFirst("idempotencyId", "reference"))) {
-            mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
+            mvc.perform(post(CUSTOM_COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
                             .content(input))
                     .andExpect(status().isOk())
-                    .andExpect(header().string("Idempotency-Replayed", "false"))
+                    .andExpect(header().string(REPLAY_HEADER, "false"))
                     .andExpect(content().string("\"external:nested\""));
         }
     }
@@ -268,10 +275,12 @@ class CommandOpenApiTest {
         sample(mvc, samples, type, "{}", key, status);
         var replay = samples.get(samples.size() - 1);
 
-        assertThat(first.at("/headers/Idempotency-Replayed").asString()).isEqualTo("false");
-        assertThat(replay.at("/headers/Idempotency-Replayed").asString()).isEqualTo("true");
-        assertThat(replay.at("/headers/Command-Id")).isEqualTo(first.at("/headers/Command-Id"));
-        assertThat(replay.at("/headers/Correlation-Id")).isNotEqualTo(first.at("/headers/Correlation-Id"));
+        var firstHeaders = first.required("headers");
+        var replayHeaders = replay.required("headers");
+        assertThat(firstHeaders.required(REPLAY_HEADER).asString()).isEqualTo("false");
+        assertThat(replayHeaders.required(REPLAY_HEADER).asString()).isEqualTo("true");
+        assertThat(replayHeaders.required(COMMAND_ID_HEADER)).isEqualTo(firstHeaders.required(COMMAND_ID_HEADER));
+        assertThat(replayHeaders.required(CORRELATION_ID_HEADER)).isNotEqualTo(firstHeaders.required(CORRELATION_ID_HEADER));
         if (status == 200) {
             assertThat(first.required("body").toString()).isEqualTo(body);
             assertThat(replay.required("body")).isEqualTo(first.required("body"));
@@ -281,14 +290,15 @@ class CommandOpenApiTest {
     private void sample(MockMvc mvc, ArrayNode samples, String type, String data, UUID key, int status) throws Exception {
         var request = mapper.createObjectNode().put("type", type).put("idempotencyId", key.toString());
         request.set("data", mapper.readTree(data));
-        var response = mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
+        var response = mvc.perform(post(CUSTOM_COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON)
                         .content(mapper.writeValueAsBytes(request)))
                 .andExpect(status().is(status)).andReturn().getResponse();
         var sample = samples.addObject().put("status", status);
         sample.set("request", request);
         var headers = sample.putObject("headers");
         if (status < 300) {
-            for (var name : List.of("Command-Id", "Correlation-Id", "Idempotency-Replayed")) {
+            for (var name : List.of(COMMAND_ID_HEADER, CORRELATION_ID_HEADER, REPLAY_HEADER)) {
                 assertThat(response.getHeader(name)).isNotBlank();
                 headers.put(name, response.getHeader(name));
             }

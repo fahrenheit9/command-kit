@@ -27,8 +27,19 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMAND_ID_HEADER;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.CORRELATION_ID_HEADER;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.REPLAY_HEADER;
 
 class CommandHttpTest {
+
+    private static final String EXAMPLE_TYPE = "Example";
+
+    private static final String EXAMPLE_DATA = "{\"content\":\"Hello\"}";
+
+    private static final String SCALAR_TYPE = "Scalar";
+
     private final UUID key = UUID.randomUUID();
 
     private final UUID commandId = UUID.randomUUID();
@@ -42,7 +53,7 @@ class CommandHttpTest {
         gateway = mock(CommandGateway.class);
 
         var decoder = new CommandDecoder(new ObjectMapper(), new CommandTypeRegistry(Map.of(
-                "Example", Example.class, "Change", Change.class, "Scalar", Scalar.class)));
+                EXAMPLE_TYPE, Example.class, "Change", Change.class, SCALAR_TYPE, Scalar.class)));
 
         mvc = MockMvcBuilders.standaloneSetup(new CommandController(decoder, gateway))
                 .setControllerAdvice(new CommandHttpAdvice()).build();
@@ -52,14 +63,15 @@ class CommandHttpTest {
     void responseSeparatesServerCommandIdFromClientRetryKey() throws Exception {
         // Arrange
         when(gateway.execute(any())).thenReturn(new CommandExecution<>(
-                new CommandReceipt(new CommandId(commandId), new IdempotencyKey(key), "Example", Instant.EPOCH),
+                new CommandReceipt(new CommandId(commandId), new IdempotencyKey(key), EXAMPLE_TYPE, Instant.EPOCH),
                 "Hello"));
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", "{\"content\":\"Hello\"}")))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope(EXAMPLE_TYPE, EXAMPLE_DATA)))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Command-Id", commandId.toString()))
-                .andExpect(header().string("Idempotency-Replayed", "false"))
+                .andExpect(header().string(COMMAND_ID_HEADER, commandId.toString()))
+                .andExpect(header().string(REPLAY_HEADER, "false"))
                 .andExpect(content().string("Hello"));
 
         // Assert
@@ -74,7 +86,8 @@ class CommandHttpTest {
     @ValueSource(strings = {"null", "[]", "{\"content\":42}", "{\"content\":\"Hello\",\"extra\":1}"})
     void malformedPayloadNeverReachesGateway(String data) throws Exception {
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", data)))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope(EXAMPLE_TYPE, data)))
                 .andExpect(status().isBadRequest());
 
         // Assert
@@ -89,7 +102,7 @@ class CommandHttpTest {
             seen.set(CommandContext.current().orElseThrow());
             return command.content();
         }).build();
-        var types = new CommandTypeRegistry(Map.of("Example", Example.class));
+        var types = new CommandTypeRegistry(Map.of(EXAMPLE_TYPE, Example.class));
         var controller = new CommandController(new CommandDecoder(new ObjectMapper(), types), new CommandGateway(bus));
         var endpoint = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new CommandHttpAdvice()).build();
@@ -97,10 +110,10 @@ class CommandHttpTest {
         var spoofedId = UUID.randomUUID().toString();
 
         // Act & Assert
-        var response = endpoint.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
+        var response = endpoint.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
                         .principal(() -> "authenticated")
-                        .header("Correlation-Id", correlation)
-                        .header("Command-Id", spoofedId)
+                        .header(CORRELATION_ID_HEADER, correlation)
+                        .header(COMMAND_ID_HEADER, spoofedId)
                         .header("Causation-Id", spoofedId)
                         .header("Tenant-Id", "untrusted")
                         .header("Principal-Id", "untrusted")
@@ -108,7 +121,7 @@ class CommandHttpTest {
                                 {"type":"Example","data":{"content":"Hello"}}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Correlation-Id", correlation))
+                .andExpect(header().string(CORRELATION_ID_HEADER, correlation))
                 .andExpect(content().string("Hello"))
                 .andReturn().getResponse();
 
@@ -117,7 +130,7 @@ class CommandHttpTest {
         assertThat(context.metadata().attributes()).isEmpty();
         assertThat(context.causationId()).isNull();
         assertThat(context.correlationId().toString()).isEqualTo(correlation);
-        assertThat(response.getHeader("Command-Id")).isNotEqualTo(spoofedId)
+        assertThat(response.getHeader(COMMAND_ID_HEADER)).isNotEqualTo(spoofedId)
                 .isEqualTo(context.commandId().value().toString());
         assertThat(CommandContext.currentMetadata()).isEmpty();
     }
@@ -132,14 +145,14 @@ class CommandHttpTest {
             seen.set(CommandContext.currentMetadata().orElseThrow());
 
             return new CommandExecution<>(new CommandReceipt(
-                    new CommandId(commandId), new IdempotencyKey(key), "Example", Instant.EPOCH), "ok");
+                    new CommandId(commandId), new IdempotencyKey(key), EXAMPLE_TYPE, Instant.EPOCH), "ok");
         });
 
         var headers = new HttpHeaders();
-        headers.set("Correlation-Id", UUID.randomUUID().toString());
+        headers.set(CORRELATION_ID_HEADER, UUID.randomUUID().toString());
         var mapper = new ObjectMapper();
-        var envelope = new CommandEnvelope("Example", mapper.createObjectNode().put("content", "ok"), key);
-        var registry = new CommandTypeRegistry(Map.of("Example", Example.class));
+        var envelope = new CommandEnvelope(EXAMPLE_TYPE, mapper.createObjectNode().put("content", "ok"), key);
+        var registry = new CommandTypeRegistry(Map.of(EXAMPLE_TYPE, Example.class));
         var controller = new CommandController(new CommandDecoder(mapper, registry), gateway);
 
         // Act
@@ -147,7 +160,7 @@ class CommandHttpTest {
 
         // Assert
         assertThat(seen.get()).isSameAs(host);
-        assertThat(response.getHeaders().getFirst("Correlation-Id")).isEqualTo(host.correlationId().toString());
+        assertThat(response.getHeaders().getFirst(CORRELATION_ID_HEADER)).isEqualTo(host.correlationId().toString());
         assertThat(CommandContext.currentMetadata()).isEmpty();
     }
 
@@ -155,9 +168,9 @@ class CommandHttpTest {
     @ValueSource(strings = {"", "not-a-uuid", "1-2-3-4-5"})
     void malformedCorrelationNeverReachesGateway(String value) throws Exception {
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
-                        .header("Correlation-Id", value)
-                        .content(envelope("Example", "{\"content\":\"Hello\"}")))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .header(CORRELATION_ID_HEADER, value)
+                        .content(envelope(EXAMPLE_TYPE, EXAMPLE_DATA)))
                 .andExpect(status().isBadRequest());
 
         // Assert
@@ -168,9 +181,9 @@ class CommandHttpTest {
     @Test
     void duplicateCorrelationHeadersAreRejected() throws Exception {
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
-                        .header("Correlation-Id", UUID.randomUUID().toString(), UUID.randomUUID().toString())
-                        .content(envelope("Example", "{\"content\":\"Hello\"}")))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .header(CORRELATION_ID_HEADER, UUID.randomUUID().toString(), UUID.randomUUID().toString())
+                        .content(envelope(EXAMPLE_TYPE, EXAMPLE_DATA)))
                 .andExpect(status().isBadRequest());
 
         // Assert
@@ -180,7 +193,8 @@ class CommandHttpTest {
     @Test
     void unknownTypeNeverReachesGateway() throws Exception {
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("java.lang.Runtime", "{}")))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope("java.lang.Runtime", "{}")))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(400))
@@ -200,7 +214,7 @@ class CommandHttpTest {
                 """.formatted(keyValue);
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
 
         // Assert
@@ -213,7 +227,7 @@ class CommandHttpTest {
         when(gateway.execute(any())).thenThrow(new IdempotencyPolicyException("Key required"));
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"Example","data":{"content":"Hello"}}
                                 """))
@@ -223,8 +237,8 @@ class CommandHttpTest {
     @Test
     void undeclaredBusinessFieldStillFailsStrictDecoding() throws Exception {
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
-                        .content(envelope("Example", "{\"content\":\"Hello\",\"idempotencyId\":null}")))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope(EXAMPLE_TYPE, "{\"content\":\"Hello\",\"idempotencyId\":null}")))
                 .andExpect(status().isBadRequest());
 
         // Assert
@@ -234,12 +248,12 @@ class CommandHttpTest {
     @Test
     void incompatibleStoredResultFailsWithoutExposingTheValue() throws Exception {
         // Arrange
-        var receipt = new CommandReceipt(new CommandId(commandId), new IdempotencyKey(key), "Example", Instant.EPOCH);
+        var receipt = new CommandReceipt(new CommandId(commandId), new IdempotencyKey(key), EXAMPLE_TYPE, Instant.EPOCH);
         when(gateway.execute(any())).thenReturn(new CommandExecution<>(receipt, 123456, true));
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
-                        .content(envelope("Example", "{}")))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope(EXAMPLE_TYPE, "{}")))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.detail").doesNotExist());
     }
@@ -250,7 +264,8 @@ class CommandHttpTest {
         when(gateway.execute(any())).thenThrow(new IdempotencyConflictException());
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(envelope("Example", "{\"content\":\"Hello\"}")))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope(EXAMPLE_TYPE, EXAMPLE_DATA)))
                 .andExpect(status().isConflict())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(409));
@@ -259,7 +274,7 @@ class CommandHttpTest {
     @Test
     void rejectsNumericEnumValues() throws Exception {
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
                         .content(envelope("Change", "{\"mode\":0}")))
                 .andExpect(status().isBadRequest());
 
@@ -273,11 +288,11 @@ class CommandHttpTest {
         // Arrange
         var value = new ObjectMapper().readValue(json, Object.class);
         when(gateway.execute(any())).thenReturn(new CommandExecution<>(
-                new CommandReceipt(new CommandId(commandId), null, "Scalar", Instant.EPOCH), value));
+                new CommandReceipt(new CommandId(commandId), null, SCALAR_TYPE, Instant.EPOCH), value));
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON).content(envelope("Scalar", "{}")))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON).content(envelope(SCALAR_TYPE, "{}")))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().string(json));
@@ -289,8 +304,8 @@ class CommandHttpTest {
         when(gateway.execute(any())).thenThrow(new IllegalStateException("private"));
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON).content(envelope("Example", "{}")))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .accept(MediaType.APPLICATION_JSON).content(envelope(EXAMPLE_TYPE, "{}")))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(header().string("Cache-Control", "no-store"))
@@ -309,14 +324,14 @@ class CommandHttpTest {
         var scoped = new CommandGateway(CommandBus.builder().build(), CommandAuthorizer.PERMIT_ALL,
                 store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL,
                 () -> global ? IdempotencyScope.GLOBAL : null);
-        var types = new CommandTypeRegistry(Map.of("Example", Example.class));
+        var types = new CommandTypeRegistry(Map.of(EXAMPLE_TYPE, Example.class));
         var controller = new CommandController(new CommandDecoder(new ObjectMapper(), types), scoped);
         var endpoint = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new CommandHttpAdvice()).build();
 
         // Act & Assert
-        endpoint.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
-                        .content(envelope("Example", "{}")))
+        endpoint.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope(EXAMPLE_TYPE, "{}")))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(500))
@@ -329,15 +344,15 @@ class CommandHttpTest {
     @Test
     void hostCanOverrideValidationWithoutDisclosingRejectedValues() throws Exception {
         // Arrange
-        var types = new CommandTypeRegistry(Map.of("Example", Example.class));
+        var types = new CommandTypeRegistry(Map.of(EXAMPLE_TYPE, Example.class));
         var controller = new CommandController(new CommandDecoder(new ObjectMapper(), types), gateway);
         var endpoint = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new CommandHttpAdvice(), new ValidationAdvice()).build();
         when(gateway.execute(any())).thenThrow(new CommandValidationException("private"));
 
         // Act & Assert
-        endpoint.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
-                        .content(envelope("Example", "{}")))
+        endpoint.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
+                        .content(envelope(EXAMPLE_TYPE, "{}")))
                 .andExpect(status().is(422))
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(422))

@@ -19,6 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMAND_ID_HEADER;
 
 class DirectCommandHttpTest {
     @Test
@@ -27,7 +29,7 @@ class DirectCommandHttpTest {
         var mvc = mvc();
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"greet","data":{"name":"Ada"}}
                                 """))
@@ -41,7 +43,7 @@ class DirectCommandHttpTest {
         // Arrange
         var mvc = mvc();
 
-        var request = post("/commands").contentType(MediaType.APPLICATION_JSON)
+        var request = post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"type":"acknowledge","data":{}}
                         """);
@@ -56,7 +58,7 @@ class DirectCommandHttpTest {
         var mvc = mvc();
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"record-visit","data":{}}
                                 """))
@@ -71,7 +73,7 @@ class DirectCommandHttpTest {
         var mvc = mvc();
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"optional-greeting","data":{}}
                                 """))
@@ -100,7 +102,7 @@ class DirectCommandHttpTest {
         var mvc = mvc();
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
     }
 
@@ -114,13 +116,13 @@ class DirectCommandHttpTest {
                 .setControllerAdvice(new CommandHttpAdvice()).build();
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"greet","data":{"name":"Ada"}}
                                 """))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500))
-                .andExpect(header().doesNotExist("Command-Id"));
+                .andExpect(header().doesNotExist(COMMAND_ID_HEADER));
     }
 
     record Greet(String name) implements Command<Greeting> {

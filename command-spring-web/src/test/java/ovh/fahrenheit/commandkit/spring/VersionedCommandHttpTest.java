@@ -24,6 +24,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMAND_ID_HEADER;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.REPLAY_HEADER;
 
 class VersionedCommandHttpTest {
 
@@ -68,7 +71,7 @@ class VersionedCommandHttpTest {
         // Act & Assert
         var first = mvc.perform(request("legacy", DATA, key))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Idempotency-Replayed", "false"))
+                .andExpect(header().string(REPLAY_HEADER, "false"))
                 .andExpect(jsonPath("$.display_name").value("Ada"))
                 .andReturn().getResponse();
 
@@ -77,8 +80,8 @@ class VersionedCommandHttpTest {
                         {"last_name":"Lovelace","first_name":"Ada"}
                         """, key))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Command-Id", first.getHeader("Command-Id")))
-                .andExpect(header().string("Idempotency-Replayed", "true"))
+                .andExpect(header().string(COMMAND_ID_HEADER, first.getHeader(COMMAND_ID_HEADER)))
+                .andExpect(header().string(REPLAY_HEADER, "true"))
                 .andExpect(content().json(first.getContentAsString()));
 
         // Act & Assert
@@ -139,7 +142,7 @@ class VersionedCommandHttpTest {
     ////////////////////
 
     private MockHttpServletRequestBuilder request(String type, String data, UUID retryKey) {
-        return post("/commands").contentType(MediaType.APPLICATION_JSON).content("""
+        return post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content("""
                 {"type":"%s","data":%s,"idempotencyId":"%s"}
                 """.formatted(type, data, retryKey));
     }

@@ -21,10 +21,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.COMMAND_ID_HEADER;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.CONTEXT_PATH;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.REPLAY_HEADER;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.USERS_PATH;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 class DemoApplicationTest {
+
+    private static final String CREATE_USER_TYPE = "CreateUser";
 
     @Autowired
     private MockMvc mvc;
@@ -38,8 +45,8 @@ class DemoApplicationTest {
         var data = mapper.createObjectNode().put("name", "Ada");
 
         // Act
-        var keyed = decoder.decode(new CommandEnvelope("CreateUser", data, UUID.randomUUID()));
-        var direct = decoder.decode(new CommandEnvelope("CreateUser", data, null));
+        var keyed = decoder.decode(new CommandEnvelope(CREATE_USER_TYPE, data, UUID.randomUUID()));
+        var direct = decoder.decode(new CommandEnvelope(CREATE_USER_TYPE, data, null));
 
         // Assert
         assertThat(keyed.fingerprint().value()).startsWith("v1:hmac-sha256:demo:");
@@ -69,21 +76,21 @@ class DemoApplicationTest {
     void unkeyedRequestsExecuteIndependentlyEvenWithAStore() throws Exception {
         // Arrange
         var request = mapper.createObjectNode();
-        request.put("type", "CreateUser");
+        request.put("type", CREATE_USER_TYPE);
         request.putObject("data").put("name", "Unkeyed");
 
         // Act & Assert
         var first = submit(request).andExpect(status().isOk())
-                .andExpect(header().string("Idempotency-Replayed", "false"))
+                .andExpect(header().string(REPLAY_HEADER, "false"))
                 .andReturn().getResponse();
 
         // Act & Assert
         var second = submit(request).andExpect(status().isOk())
-                .andExpect(header().string("Idempotency-Replayed", "false"))
+                .andExpect(header().string(REPLAY_HEADER, "false"))
                 .andReturn().getResponse();
 
         // Assert
-        assertThat(first.getHeader("Command-Id")).isNotEqualTo(second.getHeader("Command-Id"));
+        assertThat(first.getHeader(COMMAND_ID_HEADER)).isNotEqualTo(second.getHeader(COMMAND_ID_HEADER));
         assertThat(first.getContentAsString()).isNotEqualTo(second.getContentAsString());
     }
 
@@ -95,11 +102,11 @@ class DemoApplicationTest {
         // Act & Assert
         var first = send(key, "Ada")
                 .andExpect(status().isOk())
-                .andExpect(header().string("Idempotency-Replayed", "false"))
+                .andExpect(header().string(REPLAY_HEADER, "false"))
                 .andReturn().getResponse();
 
         // Assert
-        var commandId = first.getHeader("Command-Id");
+        var commandId = first.getHeader(COMMAND_ID_HEADER);
         var correlation = first.getHeader("Correlation-Id");
         assertThat(correlation).isNotBlank().isNotIn(key, commandId);
         var userId = mapper.readTree(first.getContentAsString()).required("value").asString();
@@ -109,8 +116,8 @@ class DemoApplicationTest {
         // Act & Assert
         var replay = send("CreateUser.v1", key, "Ada")
                 .andExpect(status().isOk())
-                .andExpect(header().string("Idempotency-Replayed", "true"))
-                .andExpect(header().string("Command-Id", commandId))
+                .andExpect(header().string(REPLAY_HEADER, "true"))
+                .andExpect(header().string(COMMAND_ID_HEADER, commandId))
                 .andExpect(content().json(first.getContentAsString()))
                 .andReturn().getResponse();
 
@@ -138,7 +145,8 @@ class DemoApplicationTest {
         send(key, name).andExpect(status().isOk());
 
         // Act
-        var users = mapper.readTree(mvc.perform(get("/api/users").contextPath("/api")).andReturn().getResponse().getContentAsString());
+        var users = mapper.readTree(mvc.perform(get(USERS_PATH).contextPath(CONTEXT_PATH))
+                .andReturn().getResponse().getContentAsString());
 
         // Assert
         var matches = users.valueStream().filter(user -> user.path("name").asString().equals(name)).toList();
@@ -159,7 +167,8 @@ class DemoApplicationTest {
 
         // Act & Assert
         submit(rename).andExpect(status().isNoContent());
-        mvc.perform(get("/api/users").contextPath("/api")).andExpect(content().string(org.hamcrest.Matchers.containsString("Grace")));
+        mvc.perform(get(USERS_PATH).contextPath(CONTEXT_PATH))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Grace")));
 
         // Arrange
         var delete = mapper.createObjectNode();
@@ -169,13 +178,13 @@ class DemoApplicationTest {
 
         // Act & Assert
         var firstDelete = submit(delete).andExpect(status().isNoContent())
-                .andExpect(header().string("Idempotency-Replayed", "false"))
+                .andExpect(header().string(REPLAY_HEADER, "false"))
                 .andReturn().getResponse();
 
         // Act & Assert
         submit(delete).andExpect(status().isNoContent())
-                .andExpect(header().string("Idempotency-Replayed", "true"))
-                .andExpect(header().string("Command-Id", firstDelete.getHeader("Command-Id")))
+                .andExpect(header().string(REPLAY_HEADER, "true"))
+                .andExpect(header().string(COMMAND_ID_HEADER, firstDelete.getHeader(COMMAND_ID_HEADER)))
                 .andExpect(content().string(""));
 
         // Arrange
@@ -191,7 +200,7 @@ class DemoApplicationTest {
     ////////////////////
 
     private org.springframework.test.web.servlet.ResultActions send(String key, String name) throws Exception {
-        return send("CreateUser", key, name);
+        return send(CREATE_USER_TYPE, key, name);
     }
 
     private org.springframework.test.web.servlet.ResultActions send(String type, String key, String name) throws Exception {
@@ -205,7 +214,7 @@ class DemoApplicationTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions submit(tools.jackson.databind.JsonNode body) throws Exception {
-        return mvc.perform(post("/api/commands").contextPath("/api")
+        return mvc.perform(post(COMMANDS_PATH).contextPath(CONTEXT_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(body)));
     }

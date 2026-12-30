@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMANDS_PATH;
 
 class CommandJsonTest {
 
@@ -62,7 +63,7 @@ class CommandJsonTest {
                     """.formatted(amount);
 
             // Act & Assert
-            mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+            mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isOk())
                     .andExpect(content().string(amount));
 
@@ -97,7 +98,7 @@ class CommandJsonTest {
             var mvc = mvc(application.getBean(CommandController.class));
 
             // Act & Assert
-            mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+            mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
 
             // Assert
@@ -113,7 +114,7 @@ class CommandJsonTest {
             var mvc = mvc(application.getBean(CommandController.class));
 
             // Act & Assert
-            mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"type":"price","data":{"amount":1.10,"units":2}}
                                     """))

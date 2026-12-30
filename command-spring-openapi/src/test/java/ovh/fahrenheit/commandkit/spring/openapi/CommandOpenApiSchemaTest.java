@@ -18,6 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class CommandOpenApiSchemaTest {
 
+    private static final String COMMANDS_PATH = "/commands";
+
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @Test
@@ -26,12 +28,13 @@ class CommandOpenApiSchemaTest {
         var registry = CommandTypeRegistry.builder().register("save", Save.class).build();
 
         // Act
-        var document = new CommandOpenApi(mapper, IdempotencyPolicy.REQUIRED).generate(registry, "/commands");
+        var document = new CommandOpenApi(mapper, IdempotencyPolicy.REQUIRED).generate(registry, COMMANDS_PATH);
         var envelope = document.at("/components/schemas/Command1");
         var fields = envelope.at("/properties/data/properties");
 
         // Assert
-        assertThat(document.at("/paths/~1commands/post/responses/400/content/application~1problem+json/schema")
+        assertThat(document.required("paths").required(COMMANDS_PATH)
+                .at("/post/responses/400/content/application~1problem+json/schema")
                 .has("properties")).isFalse();
         assertThat(envelope.required("required").toString()).contains("idempotencyId");
         assertThat(envelope.at("/properties/data/required/0").asString()).isEqualTo("id");
@@ -53,8 +56,8 @@ class CommandOpenApiSchemaTest {
         var registry = CommandTypeRegistry.builder().register("clear", Clear.class).build();
 
         // Act
-        var document = new CommandOpenApi(mapper, IdempotencyPolicy.DISABLED).generate(registry, "/commands");
-        var responses = document.at("/paths/~1commands/post/responses");
+        var document = new CommandOpenApi(mapper, IdempotencyPolicy.DISABLED).generate(registry, COMMANDS_PATH);
+        var responses = document.required("paths").required(COMMANDS_PATH).at("/post/responses");
 
         // Assert
         assertThat(document.at("/components/schemas/Command1/properties").has("idempotencyId")).isFalse();
@@ -68,7 +71,7 @@ class CommandOpenApiSchemaTest {
         var registry = CommandTypeRegistry.builder().build();
 
         // Act
-        var document = new CommandOpenApi(mapper, IdempotencyPolicy.OPTIONAL).generate(registry, "/commands");
+        var document = new CommandOpenApi(mapper, IdempotencyPolicy.OPTIONAL).generate(registry, COMMANDS_PATH);
 
         // Assert
         assertThat(document.required("paths").isEmpty()).isTrue();
