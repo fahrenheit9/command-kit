@@ -119,7 +119,7 @@ def main():
     check(repeated == body and retry.get("Idempotency-Replayed") == "true", "Expected a stored result")
     submit(name + "-changed", key, 409)
     submit("", other, 400)
-    check(sum(user["name"] == name for user in get(APP + "/users")) == 1, "Expected one new user")
+    check(sum(user["name"] == name for user in get(APP + "/api/users")) == 1, "Expected one new user")
 
     wait_for("dashboard metrics", lambda: verify_metrics(targets, before, private))
     traces = wait_for("exported traces", lambda: verify_traces(targets, previous, private))

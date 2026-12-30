@@ -9,8 +9,9 @@ The demo includes [command-spring-openapi](../../command-spring-openapi/README.m
 Pass `--commandkit.web.openapi.enabled=true` to serve `GET /api/commands/openapi.json`.
 
 Run the [quick start](../../README.md#try-it-locally) from the repository root.
+The demo uses `server.servlet.context-path=/api` with the default `/commands` route.
 The demo accepts four commands at `POST /api/commands`. Creation and registration return
-the user ID with HTTP 200. Rename and delete return HTTP 204. Use `GET /users` to see the business state.
+the user ID with HTTP 200. Rename and delete return HTTP 204. Use `GET /api/users` to see the business state.
 
 | Command | Data | Handler result |
 | --- | --- | --- |
@@ -47,7 +48,7 @@ See [version migration](../../docs/guide/http.md#migrating-existing-clients).
 curl -i -X POST http://localhost:8080/api/commands \
   -H 'Content-Type: application/json' \
   -d '{"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}'
-curl http://localhost:8080/users
+curl http://localhost:8080/api/users
 ```
 
 Both responses contain the same user ID and `Command-Id`. On replay the

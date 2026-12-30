@@ -198,7 +198,7 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
         submit("RenameUser", rename, renameKey)
                 .andExpect(status().isNoContent())
                 .andExpect(header().string("Idempotency-Replayed", "true"));
-        mvc.perform(get("/users")).andExpect(content().json("""
+        mvc.perform(get("/api/users").contextPath("/api")).andExpect(content().json("""
                 [{"id":%s,"name":"Grace"}]
                 """.formatted(id)));
 
@@ -214,7 +214,7 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
                 .andExpect(status().isNoContent())
                 .andExpect(header().string("Idempotency-Replayed", "true"));
         submit("DeleteUser", delete, UUID.randomUUID()).andExpect(status().isNotFound());
-        mvc.perform(get("/users")).andExpect(content().json("[]"));
+        mvc.perform(get("/api/users").contextPath("/api")).andExpect(content().json("[]"));
     }
 
     @Test
@@ -487,7 +487,7 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
     ////////////////////
 
     private ResultActions submit(String type, String data, UUID retryKey) throws Exception {
-        return mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content("""
+        return mvc.perform(post("/api/commands").contextPath("/api").contentType(MediaType.APPLICATION_JSON).content("""
                 {"type":"%s","data":%s,"idempotencyId":"%s"}
                 """.formatted(type, data, retryKey)));
     }

@@ -71,7 +71,7 @@ class WriteOnlyReplayTest {
     ////////////////////
 
     private MockHttpServletRequestBuilder request(UUID key, String code) {
-        return post("/api/commands").contentType(MediaType.APPLICATION_JSON).content("""
+        return post("/api/commands").contextPath("/api").contentType(MediaType.APPLICATION_JSON).content("""
                 {"type":"register","data":{"name":"Ada","code":"%s"},"idempotencyId":"%s"}
                 """.formatted(code, key));
     }

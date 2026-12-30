@@ -21,8 +21,9 @@ commandkit.web.enabled=true
 commandkit.web.openapi.enabled=true
 ```
 
-Fetch `GET /api/commands/openapi.json` or append `/openapi.json` to your custom
-command path. Protect this route according to your application's access policy.
+Fetch `GET /commands/openapi.json` or append `/openapi.json` to your custom
+command path. The default assumes a root deployment. MVC publishes the servlet
+prefix in `servers[0].url` and the command route in `paths`. Protect this route according to your application's access policy.
 The document includes all allowlisted names regardless of the caller's roles.
 
 For explicit MVC, register `ovh.fahrenheit.commandkit.spring.openapi.CommandOpenApiController`

@@ -62,7 +62,7 @@ class CommandJsonTest {
                     """.formatted(amount);
 
             // Act & Assert
-            mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+            mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isOk())
                     .andExpect(content().string(amount));
 
@@ -97,7 +97,7 @@ class CommandJsonTest {
             var mvc = mvc(application.getBean(CommandController.class));
 
             // Act & Assert
-            mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+            mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
 
             // Assert
@@ -113,7 +113,7 @@ class CommandJsonTest {
             var mvc = mvc(application.getBean(CommandController.class));
 
             // Act & Assert
-            mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"type":"price","data":{"amount":1.10,"units":2}}
                                     """))

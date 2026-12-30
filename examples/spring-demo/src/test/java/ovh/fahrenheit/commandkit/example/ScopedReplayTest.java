@@ -109,7 +109,7 @@ class ScopedReplayTest {
     ////////////////////
 
     private MockHttpServletRequestBuilder request(UUID key) {
-        return post("/api/commands").contentType(MediaType.APPLICATION_JSON).content("""
+        return post("/api/commands").contextPath("/api").contentType(MediaType.APPLICATION_JSON).content("""
                 {"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"%s"}
                 """.formatted(key));
     }

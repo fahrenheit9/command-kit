@@ -138,7 +138,7 @@ class DemoApplicationTest {
         send(key, name).andExpect(status().isOk());
 
         // Act
-        var users = mapper.readTree(mvc.perform(get("/users")).andReturn().getResponse().getContentAsString());
+        var users = mapper.readTree(mvc.perform(get("/api/users").contextPath("/api")).andReturn().getResponse().getContentAsString());
 
         // Assert
         var matches = users.valueStream().filter(user -> user.path("name").asString().equals(name)).toList();
@@ -159,7 +159,7 @@ class DemoApplicationTest {
 
         // Act & Assert
         submit(rename).andExpect(status().isNoContent());
-        mvc.perform(get("/users")).andExpect(content().string(org.hamcrest.Matchers.containsString("Grace")));
+        mvc.perform(get("/api/users").contextPath("/api")).andExpect(content().string(org.hamcrest.Matchers.containsString("Grace")));
 
         // Arrange
         var delete = mapper.createObjectNode();
@@ -205,7 +205,7 @@ class DemoApplicationTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions submit(tools.jackson.databind.JsonNode body) throws Exception {
-        return mvc.perform(post("/api/commands")
+        return mvc.perform(post("/api/commands").contextPath("/api")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(body)));
     }

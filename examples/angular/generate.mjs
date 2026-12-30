@@ -14,6 +14,12 @@ if (!operation) {
 }
 
 const [route, path] = operation;
+const base = spec.servers?.[0]?.url ?? '/';
+for (const part of [base, route]) {
+    if (!part.startsWith('/') || part.startsWith('//') || /[\\?#{}]/.test(part)) {
+        throw new Error('Expected a same-origin server path and a literal command route');
+    }
+}
 const request = path.post.requestBody.content['application/json'].schema;
 const classes = new Map();
 const results = [];
@@ -49,6 +55,7 @@ import type { components } from './schema';
 
 type schemas = components['schemas'];
 export const commandType = Symbol('commandType');
+export const commandBasePath = ${quote(base)};
 export const commandPath = ${quote(route)};
 export type retryPolicy = ${quote(retry)};
 

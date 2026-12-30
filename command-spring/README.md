@@ -237,7 +237,7 @@ class WebCommands {
 }
 ```
 
-The only route is `POST /api/commands`. Override `commandkit.web.path` to change it.
+The default route is `POST /commands` relative to the application context. Override `commandkit.web.path` to change it.
 Include an optional `CommandExecutionStore` bean to accept a UUID `idempotencyId`.
 Set `commandkit.idempotency.policy` to `disabled`, `optional` or `required` to
 override the default. Only keyed submissions compute an input fingerprint.
@@ -387,7 +387,7 @@ checks execution order. Run `mvn -pl command-spring -am test` from the root.
   replace `commandkit.web.mode` and the per-mode paths with `commandkit.web.enabled=true`
   and `commandkit.web.path`. Set `commandkit.idempotency.policy=required` if the old
   endpoint required a key. Add `command-spring-web` for HTTP.
-- Change clients from `PUT /command` to `POST /api/commands`. Read the business
+- Change clients from `PUT /command` to `POST /commands`. Read the business
   result on 200 and expect an empty body on 204. Read `Command-Id` and
   `Idempotency-Replayed` from headers instead of parsing a 202 receipt.
 - Replace `IdempotentCommandGateway.submit` with `CommandGateway.execute`.

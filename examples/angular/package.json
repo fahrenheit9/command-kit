@@ -5,6 +5,7 @@
   "scripts": {
     "generate": "node generate.mjs",
     "check": "tsc",
+    "test:live": "npm run check && esbuild live.ts --bundle --packages=external --minify --platform=node --format=esm --outfile=generated/live.mjs && node generated/live.mjs",
     "test": "npm run check && esbuild check.ts --bundle --packages=external --minify --platform=node --format=esm --outfile=generated/check.mjs && node generated/check.mjs"
   },
   "dependencies": {

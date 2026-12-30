@@ -109,7 +109,7 @@ class CommandSecurityTest {
             var mvc = MockMvcBuilders.standaloneSetup(application.getBean(CommandController.class))
                     .setControllerAdvice(application.getBean(CommandHttpAdvice.class)).build();
             var store = application.getBean(Store.class);
-            var request = post("/api/commands").contentType(MediaType.APPLICATION_JSON).content("""
+            var request = post("/commands").contentType(MediaType.APPLICATION_JSON).content("""
                     {"type":"read","data":{"tenant":"north"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}
                     """);
 

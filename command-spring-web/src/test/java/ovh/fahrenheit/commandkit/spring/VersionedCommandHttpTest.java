@@ -139,7 +139,7 @@ class VersionedCommandHttpTest {
     ////////////////////
 
     private MockHttpServletRequestBuilder request(String type, String data, UUID retryKey) {
-        return post("/api/commands").contentType(MediaType.APPLICATION_JSON).content("""
+        return post("/commands").contentType(MediaType.APPLICATION_JSON).content("""
                 {"type":"%s","data":%s,"idempotencyId":"%s"}
                 """.formatted(type, data, retryKey));
     }

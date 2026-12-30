@@ -27,7 +27,7 @@ class DirectCommandHttpTest {
         var mvc = mvc();
 
         // Act & Assert
-        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"greet","data":{"name":"Ada"}}
                                 """))
@@ -41,7 +41,7 @@ class DirectCommandHttpTest {
         // Arrange
         var mvc = mvc();
 
-        var request = post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+        var request = post("/commands").contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {"type":"acknowledge","data":{}}
                         """);
@@ -56,7 +56,7 @@ class DirectCommandHttpTest {
         var mvc = mvc();
 
         // Act & Assert
-        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"record-visit","data":{}}
                                 """))
@@ -71,7 +71,7 @@ class DirectCommandHttpTest {
         var mvc = mvc();
 
         // Act & Assert
-        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"optional-greeting","data":{}}
                                 """))
@@ -100,7 +100,7 @@ class DirectCommandHttpTest {
         var mvc = mvc();
 
         // Act & Assert
-        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
     }
 
@@ -114,7 +114,7 @@ class DirectCommandHttpTest {
                 .setControllerAdvice(new CommandHttpAdvice()).build();
 
         // Act & Assert
-        mvc.perform(post("/api/commands").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"type":"greet","data":{"name":"Ada"}}
                                 """))

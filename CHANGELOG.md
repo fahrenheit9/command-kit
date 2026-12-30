@@ -2,6 +2,11 @@
 
 ## Unreleased — 0.7.0
 
+- Change the default POST route from `/api/commands` to `/commands`. The demos
+  set the servlet context to `/api`, moving user queries to `/api/users`.
+  Publish the deployment prefix in OpenAPI and support a runtime Angular base URL.
+  See [deployment paths](docs/guide/http.md#deployment-paths).
+
 - Align MVC and OpenAPI on declared result types. HTTP 200 null results now use JSON `null`.
   Deprecate `NoResult` for removal in 0.8.0 in favor of `Command<Void>`.
   Allow business fields named `idempotencyId` and check local handlers independently

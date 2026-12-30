@@ -163,9 +163,9 @@ class CommandSecurityHttpTest {
         SecurityFilterChain security(HttpSecurity http) throws Exception {
             // Let the command rule decide access on this shared test endpoint.
             return http.authorizeHttpRequests(requests -> requests
-                            .requestMatchers("/api/commands").permitAll()
+                            .requestMatchers("/commands").permitAll()
                             .anyRequest().denyAll())
-                    .csrf(csrf -> csrf.ignoringRequestMatchers("/api/commands"))
+                    .csrf(csrf -> csrf.ignoringRequestMatchers("/commands"))
                     .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                     .httpBasic(Customizer.withDefaults())
                     .build();
@@ -266,7 +266,7 @@ class CommandSecurityHttpTest {
     private HttpResponse<String> submit(String type, String user, UUID key) throws Exception {
         var retry = key == null ? "" : ",\"idempotencyId\":\"" + key + "\"";
         var body = "{\"type\":\"" + type + "\",\"data\":{}" + retry + "}";
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/commands"))
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/commands"))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
 

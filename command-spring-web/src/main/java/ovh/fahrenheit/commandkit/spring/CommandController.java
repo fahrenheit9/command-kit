@@ -40,7 +40,7 @@ public final class CommandController {
         this.gateway = gateway;
     }
 
-    @PostMapping("${commandkit.web.path:/api/commands}")
+    @PostMapping("${commandkit.web.path:/commands}")
     public ResponseEntity<?> submit(@Valid @RequestBody CommandEnvelope envelope,
                                     @RequestHeader HttpHeaders headers) {
         var correlation = correlationId(headers);
