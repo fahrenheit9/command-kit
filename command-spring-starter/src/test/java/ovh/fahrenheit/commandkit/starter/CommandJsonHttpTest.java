@@ -24,10 +24,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.CUSTOM_COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.CUSTOM_OPENAPI_PATH;
 
 @SpringBootTest(classes = CommandJsonHttpTest.Application.class, properties = {
         "commandkit.web.enabled=true",
-        "commandkit.web.path=/custom/commands",
+        "commandkit.web.path=" + CUSTOM_COMMANDS_PATH,
         "spring.jackson.deserialization.fail-on-unknown-properties=false",
         "spring.jackson.deserialization.accept-float-as-int=true",
         "spring.jackson.mapper.accept-case-insensitive-properties=true"
@@ -39,7 +41,7 @@ class CommandJsonHttpTest {
     @Test
     void webAloneDoesNotPublishTheContract() throws Exception {
         // Act & Assert
-        mvc.perform(get("/custom/commands/openapi.json")).andExpect(status().isNotFound());
+        mvc.perform(get(CUSTOM_OPENAPI_PATH)).andExpect(status().isNotFound());
     }
 
     @BeforeEach
@@ -56,7 +58,7 @@ class CommandJsonHttpTest {
                 """.formatted(amount);
 
         // Act & Assert
-        mvc.perform(post("/custom/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post(CUSTOM_COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andExpect(content().string(amount));
     }
@@ -75,7 +77,7 @@ class CommandJsonHttpTest {
     })
     void rejectsInvalidInputWithPermissiveHostSettings(String body) throws Exception {
         // Act & Assert
-        mvc.perform(post("/custom/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post(CUSTOM_COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON));
     }

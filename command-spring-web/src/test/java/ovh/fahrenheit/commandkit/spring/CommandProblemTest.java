@@ -35,6 +35,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.CORRELATION_ID_HEADER;
 
 @ExtendWith(OutputCaptureExtension.class)
 class CommandProblemTest {
@@ -55,7 +57,7 @@ class CommandProblemTest {
         when(gateway.execute(any())).thenThrow(new RuntimeException("private-wrapper", cause));
 
         // Act
-        var response = mvc.perform(post("/commands").header("Correlation-Id", correlation)
+        var response = mvc.perform(post(COMMANDS_PATH).header(CORRELATION_ID_HEADER, correlation)
                         .contentType(MediaType.APPLICATION_JSON).content(request()))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
@@ -78,7 +80,7 @@ class CommandProblemTest {
         // Act
         CommandContext.withMetadata(metadata, () -> {
             try {
-                return mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(request()))
+                return mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(request()))
                         .andExpect(status().isInternalServerError());
             } catch (Exception failure) {
                 throw new AssertionError(failure);
@@ -102,7 +104,7 @@ class CommandProblemTest {
         }
 
         // Act
-        var result = mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(request()));
+        var result = mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(request()));
 
         // Assert
         result.andExpect(status().isBadRequest());
@@ -126,7 +128,7 @@ class CommandProblemTest {
         when(gateway.execute(any())).thenThrow(new Closed(), new CommandValidationException("private-value"));
 
         // Act
-        var result = mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(request()));
+        var result = mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(request()));
 
         // Assert
         result.andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").doesNotExist());
@@ -138,7 +140,7 @@ class CommandProblemTest {
 
         // Act & Assert
         for (var body : List.of(request(), "{private-json")) {
-            var response = mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(body))
+            var response = mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").doesNotExist())
                     .andExpect(jsonPath("$.errors").doesNotExist()).andReturn().getResponse();
             assertThat(response.getContentAsString()).doesNotContain("private", "Exception");
@@ -155,7 +157,7 @@ class CommandProblemTest {
         when(gateway.execute(any())).thenThrow(new Closed());
 
         // Act & Assert
-        mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON).content(request()))
+        mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content(request()))
                 .andExpect(status().is(422)).andExpect(jsonPath("$.code").doesNotExist());
 
         // Assert

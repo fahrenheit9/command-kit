@@ -24,6 +24,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.COMMAND_ID_HEADER;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.CONTEXT_PATH;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.REPLAY_HEADER;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -48,30 +52,30 @@ class ScopedReplayTest {
         var alice = mvc.perform(request(key).principal(() -> "alice").header("Correlation-Id", correlation))
                 .andExpect(header().string("Correlation-Id", correlation))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Idempotency-Replayed", "false"))
+                .andExpect(header().string(REPLAY_HEADER, "false"))
                 .andReturn().getResponse();
 
         // Act & Assert
         mvc.perform(request(key).header("Principal-Id", "alice"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                .andExpect(header().doesNotExist("Command-Id"));
+                .andExpect(header().doesNotExist(COMMAND_ID_HEADER));
 
         // Act & Assert
         var bob = mvc.perform(request(key).principal(() -> "bob").header("Principal-Id", "alice"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Idempotency-Replayed", "false"))
+                .andExpect(header().string(REPLAY_HEADER, "false"))
                 .andReturn().getResponse();
 
         // Assert
         assertThat(bob.getContentAsString()).isNotEqualTo(alice.getContentAsString());
-        assertThat(bob.getHeader("Command-Id")).isNotEqualTo(alice.getHeader("Command-Id"));
+        assertThat(bob.getHeader(COMMAND_ID_HEADER)).isNotEqualTo(alice.getHeader(COMMAND_ID_HEADER));
 
         // Act & Assert
         mvc.perform(request(key).principal(() -> "alice"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Idempotency-Replayed", "true"))
-                .andExpect(header().string("Command-Id", alice.getHeader("Command-Id")))
+                .andExpect(header().string(REPLAY_HEADER, "true"))
+                .andExpect(header().string(COMMAND_ID_HEADER, alice.getHeader(COMMAND_ID_HEADER)))
                 .andExpect(content().json(alice.getContentAsString()));
 
         // Assert
@@ -109,7 +113,7 @@ class ScopedReplayTest {
     ////////////////////
 
     private MockHttpServletRequestBuilder request(UUID key) {
-        return post("/api/commands").contextPath("/api").contentType(MediaType.APPLICATION_JSON).content("""
+        return post(COMMANDS_PATH).contextPath(CONTEXT_PATH).contentType(MediaType.APPLICATION_JSON).content("""
                 {"type":"CreateUser","data":{"name":"Ada"},"idempotencyId":"%s"}
                 """.formatted(key));
     }

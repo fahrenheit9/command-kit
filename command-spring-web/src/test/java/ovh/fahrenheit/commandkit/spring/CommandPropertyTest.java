@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMANDS_PATH;
 
 class CommandPropertyTest {
 
@@ -275,7 +276,7 @@ class CommandPropertyTest {
     }
 
     private ResultActions submit(MockMvc mvc, String data) throws Exception {
-        return mvc.perform(post("/commands").contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"type\":\"register\",\"data\":" + data + "}"));
     }
 }

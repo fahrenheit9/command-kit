@@ -25,6 +25,8 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.example.HttpTestContract.CONTEXT_PATH;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -99,7 +101,7 @@ class RegisterUserTest {
         request.put("idempotencyId", key.toString());
         request.putObject("data").put("name", "Example").put("email", email);
 
-        return mvc.perform(post("/api/commands").contextPath("/api")
+        return mvc.perform(post(COMMANDS_PATH).contextPath(CONTEXT_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsBytes(request)));
     }

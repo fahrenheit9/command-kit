@@ -29,13 +29,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.COMMAND_ID_HEADER;
+import static ovh.fahrenheit.commandkit.spring.HttpTestContract.REPLAY_HEADER;
 
 class CommandSecurityTest {
+
+    private static final String USERNAME = "Alice";
+
+    private static final String ALLOWED_TENANT = "north";
+
+    private static final String READ_TYPE = "read";
+
+    private static final String FIRST_SECRET = "secret-1";
+
+    private static final String READER_ROLE = "ROLE_READER";
+
+    private static final String OTHER_ROLE = "OTHER";
 
     private final ApplicationContextRunner context = new ApplicationContextRunner()
             .withUserConfiguration(Web.class)
             .withBean(ObjectMapper.class, ObjectMapper::new)
-            .withBean(CommandTypeRegistry.class, () -> new CommandTypeRegistry(Map.of("read", Read.class)))
+            .withBean(CommandTypeRegistry.class, () -> new CommandTypeRegistry(Map.of(READ_TYPE, Read.class)))
             .withBean("permissions", Permissions.class)
             .withBean(Store.class)
             .withBean(IdempotencyScopeResolver.class, SpringSecurityIdempotencyScopeResolver::byPrincipal);
@@ -50,18 +65,18 @@ class CommandSecurityTest {
         // Arrange
         context.withBean(Service.class).withUserConfiguration(PrimaryDecorator.class).run(application -> {
             var gateway = application.getBean(CommandGateway.class);
-            var submission = new CommandSubmission<>(new Read("north"), "read",
-                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint("north"));
-            login("Alice", "ROLE_READER");
+            var submission = new CommandSubmission<>(new Read(ALLOWED_TENANT), READ_TYPE,
+                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint(ALLOWED_TENANT));
+            login(USERNAME, READER_ROLE);
 
             // Act
             var first = gateway.execute(submission);
 
             // Assert
-            assertThat(first.result()).isEqualTo("secret-1");
+            assertThat(first.result()).isEqualTo(FIRST_SECRET);
 
             // Arrange
-            login("Alice", "OTHER");
+            login(USERNAME, OTHER_ROLE);
 
             // Act & Assert
             assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandAccessDeniedException.class);
@@ -79,9 +94,9 @@ class CommandSecurityTest {
             var store = application.getBean(Store.class);
             var gateway = new CommandGateway(application.getBean(CommandBus.class), scanner::authorize,
                     store, Clock.systemUTC());
-            var submission = new CommandSubmission<>(new Read("north"), "read",
-                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint("north"));
-            login("Alice", "ROLE_READER");
+            var submission = new CommandSubmission<>(new Read(ALLOWED_TENANT), READ_TYPE,
+                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint(ALLOWED_TENANT));
+            login(USERNAME, READER_ROLE);
 
             // Act
             var first = gateway.execute(submission);
@@ -92,7 +107,7 @@ class CommandSecurityTest {
             assertThat(application.getBean(Permissions.class).checks).isEqualTo(2);
 
             // Arrange
-            login("Alice", "OTHER");
+            login(USERNAME, OTHER_ROLE);
 
             // Act & Assert
             assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandAccessDeniedException.class);
@@ -109,30 +124,30 @@ class CommandSecurityTest {
             var mvc = MockMvcBuilders.standaloneSetup(application.getBean(CommandController.class))
                     .setControllerAdvice(application.getBean(CommandHttpAdvice.class)).build();
             var store = application.getBean(Store.class);
-            var request = post("/commands").contentType(MediaType.APPLICATION_JSON).content("""
+            var request = post(COMMANDS_PATH).contentType(MediaType.APPLICATION_JSON).content("""
                     {"type":"read","data":{"tenant":"north"},"idempotencyId":"8b4de272-376f-4bbd-a6ce-5adb09de7c47"}
                     """);
 
             // Act & Assert
             mvc.perform(request).andExpect(status().isUnauthorized())
                     .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(header().doesNotExist("Command-Id"));
+                    .andExpect(header().doesNotExist(COMMAND_ID_HEADER));
 
             // Arrange
-            login("Alice", "ROLE_READER");
+            login(USERNAME, READER_ROLE);
 
             // Act & Assert
-            mvc.perform(request).andExpect(status().isOk()).andExpect(content().string("secret-1"));
-            mvc.perform(request).andExpect(status().isOk()).andExpect(content().string("secret-1"))
-                    .andExpect(header().string("Idempotency-Replayed", "true"));
+            mvc.perform(request).andExpect(status().isOk()).andExpect(content().string(FIRST_SECRET));
+            mvc.perform(request).andExpect(status().isOk()).andExpect(content().string(FIRST_SECRET))
+                    .andExpect(header().string(REPLAY_HEADER, "true"));
 
             // Arrange
-            login("Alice", "OTHER");
+            login(USERNAME, OTHER_ROLE);
 
             // Act & Assert
             mvc.perform(request).andExpect(status().isForbidden())
                     .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
-                    .andExpect(header().doesNotExist("Idempotency-Replayed"));
+                    .andExpect(header().doesNotExist(REPLAY_HEADER));
 
             // Assert
             assertThat(store.lookups).isEqualTo(2);
@@ -146,9 +161,9 @@ class CommandSecurityTest {
         context.withBean(Service.class).run(application -> {
             var gateway = application.getBean(CommandGateway.class);
             var key = new IdempotencyKey(UUID.randomUUID());
-            var submission = new CommandSubmission<>(new Read("north"), "read", key,
-                    CommandFingerprinter.SHA256.fingerprint("north"));
-            login("Alice", "ROLE_READER");
+            var submission = new CommandSubmission<>(new Read(ALLOWED_TENANT), READ_TYPE, key,
+                    CommandFingerprinter.SHA256.fingerprint(ALLOWED_TENANT));
+            login(USERNAME, READER_ROLE);
 
             // Act
             var first = gateway.execute(submission);
@@ -158,7 +173,7 @@ class CommandSecurityTest {
             assertThat(replay).isEqualTo(first.asReplay());
 
             // Arrange
-            login("Bob", "ROLE_READER");
+            login("Bob", READER_ROLE);
 
             // Act
             var other = gateway.execute(submission);
@@ -168,12 +183,12 @@ class CommandSecurityTest {
             assertThat(other.result()).isEqualTo("secret-2");
 
             // Act & Assert
-            assertThatThrownBy(() -> gateway.execute(new CommandSubmission<>(new Read("south"), "read", key,
+            assertThatThrownBy(() -> gateway.execute(new CommandSubmission<>(new Read("south"), READ_TYPE, key,
                     CommandFingerprinter.SHA256.fingerprint("south"))))
                     .isInstanceOf(CommandAccessDeniedException.class);
 
             // Arrange
-            login("Alice", "OTHER");
+            login(USERNAME, OTHER_ROLE);
 
             // Act & Assert
             assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandAccessDeniedException.class);
@@ -191,13 +206,13 @@ class CommandSecurityTest {
 
             // Act & Assert
             assertThat(bus.dispatch(new Public())).isEqualTo("public");
-            assertThatThrownBy(() -> bus.dispatch(new Read("north"))).isInstanceOf(CommandAccessDeniedException.class);
+            assertThatThrownBy(() -> bus.dispatch(new Read(ALLOWED_TENANT))).isInstanceOf(CommandAccessDeniedException.class);
 
             // Arrange
-            login("Alice", "ROLE_READER");
+            login(USERNAME, READER_ROLE);
 
             // Act & Assert
-            assertThat(bus.dispatch(new Read("north"))).isEqualTo("secret-1");
+            assertThat(bus.dispatch(new Read(ALLOWED_TENANT))).isEqualTo(FIRST_SECRET);
         });
     }
 
@@ -206,9 +221,9 @@ class CommandSecurityTest {
         // Arrange
         context.run(application -> {
             var gateway = application.getBean(CommandGateway.class);
-            var submission = new CommandSubmission<>(new Read("north"), "read",
-                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint("north"));
-            login("Alice", "ROLE_READER");
+            var submission = new CommandSubmission<>(new Read(ALLOWED_TENANT), READ_TYPE,
+                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint(ALLOWED_TENANT));
+            login(USERNAME, READER_ROLE);
 
             // Act & Assert
             assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandHandlerNotFoundException.class);
@@ -289,9 +304,9 @@ class CommandSecurityTest {
             var gateway = application.getBean(CommandGateway.class);
 
             var store = application.getBean(Store.class);
-            var submission = new CommandSubmission<>(new Read("north"), "read",
-                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint("north"));
-            login("Alice", "OTHER");
+            var submission = new CommandSubmission<>(new Read(ALLOWED_TENANT), READ_TYPE,
+                    new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint(ALLOWED_TENANT));
+            login(USERNAME, OTHER_ROLE);
 
             // Act & Assert
             assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(CommandAccessDeniedException.class);
@@ -300,13 +315,13 @@ class CommandSecurityTest {
             assertThat(store.lookups).isZero();
 
             // Arrange
-            login("Alice", "ROLE_READER");
+            login(USERNAME, READER_ROLE);
 
             // Act
             var execution = gateway.execute(submission);
 
             // Assert
-            assertThat(execution.result()).isEqualTo("secret-1");
+            assertThat(execution.result()).isEqualTo(FIRST_SECRET);
             assertThat(application.getBean(Permissions.class).checks).isOne();
             assertThat(store.lookups).isOne();
 
@@ -370,7 +385,7 @@ class CommandSecurityTest {
         public boolean allows(String tenant) {
             checks++;
 
-            return "north".equals(tenant);
+            return ALLOWED_TENANT.equals(tenant);
         }
     }
 
@@ -381,7 +396,7 @@ class CommandSecurityTest {
 
         @CommandHandler
         public String parent(Parent command) {
-            return bus.dispatch(new Read("north"));
+            return bus.dispatch(new Read(ALLOWED_TENANT));
         }
     }
 

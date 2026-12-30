@@ -7,6 +7,10 @@ import { validationMessage } from './validation';
 import { COMMAND_BASE_URL, CommandService } from './command.service';
 import { CreateUser, CreateUserV1, DeleteUser } from './generated/commands';
 
+const COMMANDS_PATH = '/commands';
+const DEMO_CONTEXT = '/api';
+const PROXY_BASE = 'https://example.org/shop';
+
 const requests: { path: string; body: unknown; options: { headers: Record<string, string> } }[] = [];
 const http = {
     post(path: string, body: { type: string }, options: unknown) {
@@ -24,7 +28,7 @@ cmd.name = 'Toto';
 
 const result: { value?: string } | null = await firstValueFrom(service.execute(cmd));
 assert.equal(result?.value, 'user-id');
-assert.equal(requests[0].path, '/api/commands');
+assert.equal(requests[0].path, DEMO_CONTEXT + COMMANDS_PATH);
 assert.deepEqual(requests[0].body, { type: 'CreateUser', data: { name: 'Toto' } });
 
 const alias = new CreateUserV1();
@@ -44,11 +48,11 @@ const deleted: null = await firstValueFrom(service.execute(remove));
 assert.equal(deleted, null);
 
 const proxy = Injector.create({ parent: injector, providers: [
-    { provide: COMMAND_BASE_URL, useValue: 'https://example.org/shop/' }
+    { provide: COMMAND_BASE_URL, useValue: PROXY_BASE + '/' }
 ] });
 const overridden = runInInjectionContext(proxy, () => new CommandService());
 await firstValueFrom(overridden.execute(cmd));
-assert.equal(requests[3].path, 'https://example.org/shop/commands');
+assert.equal(requests[3].path, PROXY_BASE + COMMANDS_PATH);
 
 const invalid = new HttpErrorResponse({
     status: 400,

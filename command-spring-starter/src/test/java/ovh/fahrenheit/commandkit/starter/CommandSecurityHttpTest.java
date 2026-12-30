@@ -42,6 +42,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.COMMANDS_PATH;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.COMMAND_ID_HEADER;
+import static ovh.fahrenheit.commandkit.starter.HttpTestContract.REPLAY_HEADER;
 
 @SpringBootTest(classes = CommandSecurityHttpTest.Application.class,
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -114,12 +117,12 @@ class CommandSecurityHttpTest {
         // Assert
         assertThat(first.statusCode()).isEqualTo(200);
         assertThat(first.body()).isEqualTo("report-alice");
-        assertThat(first.headers().firstValue("Idempotency-Replayed")).contains("false");
-        assertThat(first.headers().firstValue("Command-Id")).isPresent();
+        assertThat(first.headers().firstValue(REPLAY_HEADER)).contains("false");
+        assertThat(first.headers().firstValue(COMMAND_ID_HEADER)).isPresent();
         assertThat(replay.statusCode()).isEqualTo(200);
         assertThat(replay.body()).isEqualTo(first.body());
-        assertThat(replay.headers().firstValue("Command-Id")).isEqualTo(first.headers().firstValue("Command-Id"));
-        assertThat(replay.headers().firstValue("Idempotency-Replayed")).contains("true");
+        assertThat(replay.headers().firstValue(COMMAND_ID_HEADER)).isEqualTo(first.headers().firstValue(COMMAND_ID_HEADER));
+        assertThat(replay.headers().firstValue(REPLAY_HEADER)).contains("true");
         assertThat(store.lookups(key)).isEqualTo(2);
         assertThat(reports.calls.get()).isEqualTo(calls + 1);
 
@@ -151,8 +154,8 @@ class CommandSecurityHttpTest {
         assertThat(first.body()).isEqualTo("report-bob");
         assertThat(second.statusCode()).isEqualTo(200);
         assertThat(second.body()).isEqualTo("report-carol");
-        assertThat(second.headers().firstValue("Idempotency-Replayed")).contains("false");
-        assertThat(second.headers().firstValue("Command-Id")).isNotEqualTo(first.headers().firstValue("Command-Id"));
+        assertThat(second.headers().firstValue(REPLAY_HEADER)).contains("false");
+        assertThat(second.headers().firstValue(COMMAND_ID_HEADER)).isNotEqualTo(first.headers().firstValue(COMMAND_ID_HEADER));
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -163,9 +166,9 @@ class CommandSecurityHttpTest {
         SecurityFilterChain security(HttpSecurity http) throws Exception {
             // Let the command rule decide access on this shared test endpoint.
             return http.authorizeHttpRequests(requests -> requests
-                            .requestMatchers("/commands").permitAll()
+                            .requestMatchers(COMMANDS_PATH).permitAll()
                             .anyRequest().denyAll())
-                    .csrf(csrf -> csrf.ignoringRequestMatchers("/commands"))
+                    .csrf(csrf -> csrf.ignoringRequestMatchers(COMMANDS_PATH))
                     .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                     .httpBasic(Customizer.withDefaults())
                     .build();
@@ -266,7 +269,7 @@ class CommandSecurityHttpTest {
     private HttpResponse<String> submit(String type, String user, UUID key) throws Exception {
         var retry = key == null ? "" : ",\"idempotencyId\":\"" + key + "\"";
         var body = "{\"type\":\"" + type + "\",\"data\":{}" + retry + "}";
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/commands"))
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + COMMANDS_PATH))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body));
 
@@ -282,7 +285,7 @@ class CommandSecurityHttpTest {
         assertThat(response.statusCode()).isEqualTo(status);
         assertThat(response.headers().firstValue("Content-Type")).contains("application/problem+json");
         assertThat(response.body()).contains("\"status\":" + status).doesNotContain("Exception", "ovh.fahrenheit");
-        assertThat(response.headers().firstValue("Command-Id")).isEmpty();
-        assertThat(response.headers().firstValue("Idempotency-Replayed")).isEmpty();
+        assertThat(response.headers().firstValue(COMMAND_ID_HEADER)).isEmpty();
+        assertThat(response.headers().firstValue(REPLAY_HEADER)).isEmpty();
     }
 }

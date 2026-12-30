@@ -23,6 +23,14 @@ directly on concrete service methods. Keep interfaces and inherited declarations
 Build/test the Maven reactor from the root. Keep examples excluded from Central publication.
 Never commit credentials, private signing keys, generated artifacts, or fabricated publication badges.
 
+## Test constants
+
+Extract repeated values with the same meaning into named constants, including
+paths, headers, identifiers and fixture values. Use `private static final` in
+Java tests and share package-private `static final` constants across test
+classes in the same module when appropriate. Keep expected wire values
+independent of production constants and keep sample JSON readable.
+
 ## Test structure — Arrange, Act, Assert (AAA)
 
 Separate phases in each Java test with a blank line. Put each phase label on
