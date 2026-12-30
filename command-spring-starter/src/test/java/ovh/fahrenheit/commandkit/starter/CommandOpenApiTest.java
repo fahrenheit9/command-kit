@@ -1,5 +1,6 @@
 package ovh.fahrenheit.commandkit.starter;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
@@ -70,9 +71,10 @@ class CommandOpenApiTest {
                 .isTrue();
         var schema = operation.at("/requestBody/content/application~1json/schema");
         var mapping = schema.at("/discriminator/mapping");
-        assertThat(mapping.propertyNames()).containsExactlyInAnyOrder("add", "add.v1", "add.v2", "ack");
+        assertThat(mapping.propertyNames()).containsExactlyInAnyOrder("add", "add.v1", "add.v2", "ack",
+                "empty", "clear", "optional", "broad", "payment");
         assertThat(mapping.required("add")).isEqualTo(mapping.required("add.v1"));
-        assertThat(schema.required("oneOf").size()).isEqualTo(3);
+        assertThat(schema.required("oneOf").size()).isEqualTo(8);
         assertThat(response).contains("first_name", "public_label", "item_count", "idempotencyId");
 
         // Act & Assert
@@ -80,14 +82,50 @@ class CommandOpenApiTest {
         sample(mvc, samples, "add", "{\"first_name\":\"Ada\"}", key, 200);
         sample(mvc, samples, "add.v1", "{\"first_name\":\"Ada\"}", key, 200);
         sample(mvc, samples, "add.v2", "{\"item_count\":3}", UUID.randomUUID(), 200);
-        sample(mvc, samples, "ack", "{}", UUID.randomUUID(), 204);
+        replay(mvc, samples, "ack", 204, "");
+        replay(mvc, samples, "empty", 204, "");
+        replay(mvc, samples, "clear", 204, "");
+        replay(mvc, samples, "optional", 200, "null");
+        replay(mvc, samples, "broad", 200, "\"INSTANCE\"");
         sample(mvc, samples, "add", "{}", UUID.randomUUID(), 400);
         assertThat(samples.get(samples.size() - 1).at("/body/errors/0/field").asString()).isEqualTo("first_name");
         sample(mvc, samples, "add.v3", "{}", UUID.randomUUID(), 400);
         sample(mvc, samples, "add", "{\"first_name\":\"Bob\"}", key, 409);
 
+        // Arrange
+        var paymentKey = UUID.randomUUID();
+        var payment = """
+                {"idempotencyId":"external","details":{"idempotencyId":"nested"}}
+                """;
+        var paymentSchema = document.at(mapping.required("payment").asString().substring(1));
+
+        // Act & Assert
+        assertThat(paymentSchema.at("/properties/data/properties/idempotencyId/type").asString()).isEqualTo("string");
+        assertThat(paymentSchema.at("/properties/idempotencyId/format").asString()).isEqualTo("uuid");
+        sample(mvc, samples, "payment", payment, paymentKey, 200);
+        assertThat(samples.get(samples.size() - 1).at("/body").asString()).isEqualTo("external:nested");
+        sample(mvc, samples, "payment", payment.replace("external", "different"), paymentKey, 409);
+
         // Export only synthetic test data for the independent CI validator.
         mapper.writeValue(Path.of("target", "openapi-fixture.json").toFile(), fixture);
+    }
+
+    @Test
+    void businessKeyAndAliasesWorkWithoutAnEnvelopeKey(@Autowired WebApplicationContext context) throws Exception {
+        // Arrange
+        var mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        var body = """
+                {"type":"payment","data":{"idempotencyId":"external","details":{"idempotencyId":"nested"}}}
+                """;
+
+        // Act & Assert
+        for (var input : List.of(body, body.replaceFirst("idempotencyId", "reference"))) {
+            mvc.perform(post(PATH).contentType(MediaType.APPLICATION_JSON).accept(MediaType.APPLICATION_JSON)
+                            .content(input))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Idempotency-Replayed", "false"))
+                    .andExpect(content().string("\"external:nested\""));
+        }
     }
 
     @Configuration(proxyBeanMethods = false)
@@ -100,6 +138,11 @@ class CommandOpenApiTest {
                     .versioned("add", 1, CreateAccount.class, "add")
                     .versioned("add", 2, Count.class)
                     .register("ack", Acknowledge.class)
+                    .register("empty", EmptyAck.class)
+                    .register("clear", Clear.class)
+                    .register("optional", OptionalValue.class)
+                    .register("broad", Broad.class)
+                    .register("payment", Payment.class)
                     .build();
         }
 
@@ -129,6 +172,25 @@ class CommandOpenApiTest {
     record Acknowledge() implements Command<NoResult> {
     }
 
+    record EmptyAck() implements Command<NoResult> {
+    }
+
+    record Clear() implements Command<Void> {
+    }
+
+    record OptionalValue() implements Command<String> {
+    }
+
+    record Broad() implements Command<Object> {
+    }
+
+    record Payment(@JsonProperty("idempotencyId") @JsonAlias("reference") String referenceId,
+                   Details details) implements Command<String> {
+    }
+
+    record Details(@JsonProperty("idempotencyId") String idempotencyId) {
+    }
+
     record InternalOnly(String secret) implements Command<Void> {
     }
 
@@ -150,6 +212,30 @@ class CommandOpenApiTest {
         }
 
         @CommandHandler
+        public NoResult empty(EmptyAck command) {
+            return null;
+        }
+
+        @CommandHandler
+        public void clear(Clear command) {
+        }
+
+        @CommandHandler
+        public String optional(OptionalValue command) {
+            return null;
+        }
+
+        @CommandHandler
+        public Object broad(Broad command) {
+            return NoResult.INSTANCE;
+        }
+
+        @CommandHandler
+        public String payment(Payment command) {
+            return command.referenceId() + ":" + command.details().idempotencyId();
+        }
+
+        @CommandHandler
         public Void internal(InternalOnly command) {
             return null;
         }
@@ -158,6 +244,23 @@ class CommandOpenApiTest {
     ////////////////////
     // HELPER METHODS
     ////////////////////
+
+    private void replay(MockMvc mvc, ArrayNode samples, String type, int status, String body) throws Exception {
+        var key = UUID.randomUUID();
+        sample(mvc, samples, type, "{}", key, status);
+        var first = samples.get(samples.size() - 1);
+        sample(mvc, samples, type, "{}", key, status);
+        var replay = samples.get(samples.size() - 1);
+
+        assertThat(first.at("/headers/Idempotency-Replayed").asString()).isEqualTo("false");
+        assertThat(replay.at("/headers/Idempotency-Replayed").asString()).isEqualTo("true");
+        assertThat(replay.at("/headers/Command-Id")).isEqualTo(first.at("/headers/Command-Id"));
+        assertThat(replay.at("/headers/Correlation-Id")).isNotEqualTo(first.at("/headers/Correlation-Id"));
+        if (status == 200) {
+            assertThat(first.required("body").toString()).isEqualTo(body);
+            assertThat(replay.required("body")).isEqualTo(first.required("body"));
+        }
+    }
 
     private void sample(MockMvc mvc, ArrayNode samples, String type, String data, UUID key, int status) throws Exception {
         var request = mapper.createObjectNode().put("type", type).put("idempotencyId", key.toString());

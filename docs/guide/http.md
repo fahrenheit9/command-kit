@@ -131,14 +131,66 @@ On replay, `Command-Id` identifies the original execution, `Idempotency-Replayed
 | Status | Meaning |
 | --- | --- |
 | 200 | The business result, including a null result for a regular result type. |
-| 204 | Empty body for `Command<Void>` or `NoResult.INSTANCE`. Success headers still apply. |
+| 204 | Empty body for `Command<Void>` or the deprecated `Command<NoResult>`. Success headers still apply. |
 | 400 | Unknown type, failed command validation, invalid data, unexpected payload field, invalid or repeated correlation ID, malformed or null key, or key policy violation. |
 | 401 | Authentication required by a handler rule or the principal scope resolver. |
 | 403 | The authenticated caller failed a handler rule. |
 | 409 | A key already identifies different input in this scope. |
 | 500 | Missing handler, invalid host scope or unexpected execution failure. |
 
-The default scanner warns once per exposed class missing a handler, even with multiple aliases. It only checks registered public types. Internal command classes are not scanned for missing handlers.
+## Local handler checks
+
+Boot and `@EnableCommandKitWeb` check public command classes against the local
+`CommandHandlerScanner` by default, including when you replace the gateway.
+Each missing class produces one startup warning across all aliases. Internal
+commands are outside this check. An external bus without a local scanner skips it.
+
+If a custom gateway deliberately routes elsewhere while a scanner is present,
+set `commandkit.web.check-handlers=false`. Set it to `true` to restore the
+diagnostic. The setting does not change routing or authorization.
+
+## Migrating to 0.7.0
+
+### Envelope and payload names
+
+Only the outer `idempotencyId` is a retry key. The host can use the same name in
+`data`, including through a Jackson rename or alias. For example, a payment
+provider may assign its own business reference.
+
+```json
+{
+  "type": "CreatePayment",
+  "idempotencyId": "550e8400-e29b-41d4-a716-446655440000",
+  "data": { "amount": 100, "idempotencyId": "external-payment-123" }
+}
+```
+
+Omitting the outer key makes the request unkeyed, subject to the configured policy.
+An undeclared payload property still fails strict decoding. Jackson ignores and
+aliases follow the host mapping. Use canonical JSON names in generated clients.
+A keyed request fingerprints the submitted data before binding. Changing a
+business reference or switching aliases on a retry can therefore cause HTTP 409.
+
+### Commands without results
+
+Replace `Command<NoResult>` with `Command<Void>`. In Spring, use a `void` handler
+and remove `return NoResult.INSTANCE`. With a Java bus, use
+`builder.registerVoid(DeleteUser.class, service::delete)`. Migrate persisted
+acknowledgements to null when decoding old receipts, or keep the old contract
+until outstanding keys expire. Removing a stored result must never repeat the write.
+
+The declared type determines the status on first execution and replay.
+
+- `Void` and the deprecated `NoResult` return 204 without a body, including a null
+  `NoResult`. The latter used to return 200. Removal is scheduled for 0.8.0.
+- Other types return 200. A null result now sends the JSON literal `null` instead
+  of an empty body. For `Command<Object>`, even `NoResult.INSTANCE` is an ordinary
+  serialized value (by default `"INSTANCE"`). Prefer a specific result type.
+- A non-null result incompatible with the declared raw type produces a generic
+  500. Check the handler and stored result decoder before retrying. The write may
+  already have committed.
+
+See [the OpenAPI contract](./openapi#reading-the-contract) and [Angular result types](./typescript).
 
 ## Migrating from 0.5.x
 

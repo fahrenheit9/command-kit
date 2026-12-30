@@ -96,7 +96,11 @@ produce HTTP 409. The client never generates a key silently.
 
 Both values are UUID strings. The generated policy makes the key optional,
 required or unavailable. The service returns the response body. An empty
-204 produces `null`. HTTP failures use Angular's error channel. See
+204 produces `null`. For HTTP 200 the generated result allows `null` alongside
+the declared value. Angular parses a JSON `null` as `null`. Regenerate the client
+after migrating to `Command<Void>`. A command property named `idempotencyId`
+stays inside `data`. Pass `options.idempotencyKey` separately to request replay.
+HTTP failures use Angular's error channel. See
 [problem responses](./http#migrating-from-0-5-x).
 
 ## Handle validation feedback

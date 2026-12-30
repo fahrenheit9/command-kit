@@ -18,6 +18,7 @@ are shared by default. See [gateway lifecycle and audit](../docs/guide/audit.md)
 | `commandkit.logging.enabled` | `false` | Register the execution logging interceptor |
 | `commandkit.web.enabled` | `false` | Expose the command endpoint in Spring MVC |
 | `commandkit.web.path` | `/api/commands` | Set the POST path starting with `/` |
+| `commandkit.web.check-handlers` | `true` | [Check public command mappings](../docs/guide/http.md#local-handler-checks) when a local scanner is available |
 | `commandkit.web.validation-details` | `false` | Include [public validation codes](../docs/guide/http.md#validation-feedback) on HTTP 400 |
 | `commandkit.web.openapi.enabled` | `false` | With `command-spring-openapi`, publish [OpenAPI 3.1](../docs/guide/openapi.md) at the command path plus `/openapi.json` |
 | `commandkit.idempotency.policy` | `optional` with a store, otherwise `disabled` | Accept, reject or require a retry key |

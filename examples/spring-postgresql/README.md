@@ -145,7 +145,9 @@ name and positive version independent of the HTTP command name. The host
 encodes a replay-safe snapshot and decodes only the expected type. Never
 resolve Java classes from stored data. SQL NULL represents a null result
 (including Void) and bypasses both functions. An empty byte array is distinct
-and can represent a non-null marker such as `NoResult.INSTANCE`.
+and can represent a legacy `NoResult.INSTANCE`. When migrating to `Command<Void>`,
+keep old receipts readable as null or wait for their retention window to expire.
+See the [migration guide](../../docs/guide/http.md#migrating-to-0-7-0).
 
 A different command type or fingerprint conflicts. A format mismatch or
 decoder failure stops replay without running the handler. Keep old readers

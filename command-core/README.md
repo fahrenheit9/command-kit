@@ -5,7 +5,8 @@ A framework-neutral Java command pipeline. Production code depends only on the J
 - `Command<R>`: typed business payload marker, with no transport or idempotency fields.
 - `CommandHandler`: runtime method metadata, with no Spring dependency.
 - `CommandBus` / `CommandDispatcher`: synchronous routing to one handler, returning the result type declared by the command.
-- `NoResult`: successful completion without an application result.
+- `Command<Void>` for commands without a result. Use `registerVoid` with a consumer.
+  `NoResult` is deprecated in 0.7.0 and scheduled for removal in 0.8.0.
 - `CommandGateway`: assigns a server `CommandId` and delegates durable replay handling to `CommandExecutionStore`.
 - `IdempotencyKey`: client retry identity, distinct from the server execution identity.
 - `CommandReceipt`: technical acceptance metadata, separate from the handler's business result.

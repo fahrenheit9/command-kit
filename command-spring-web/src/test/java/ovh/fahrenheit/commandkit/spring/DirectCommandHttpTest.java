@@ -76,7 +76,8 @@ class DirectCommandHttpTest {
                                 {"type":"optional-greeting","data":{}}
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(content().string(""));
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().string("null"));
     }
 
     @ParameterizedTest

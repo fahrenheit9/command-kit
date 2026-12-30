@@ -43,7 +43,7 @@ class CommandOpenApiSchemaTest {
         var reference = fields.at("/children/items/$ref").asString();
         assertThat(reference).startsWith("#/components/schemas/Shape");
         assertThat(document.at(reference.substring(1)).required("properties")).isEqualTo(fields);
-        assertThat(document.at("/components/schemas/Result1/items/type").asString()).isEqualTo("integer");
+        assertThat(document.at("/components/schemas/Result1/anyOf/0/items/type").asString()).isEqualTo("integer");
         assertThat(document.toString()).doesNotContain("Save", "Mode", "java.util", "ovh.fahrenheit");
     }
 

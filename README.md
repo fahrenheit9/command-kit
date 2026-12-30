@@ -286,8 +286,11 @@ Idempotency-Replayed: false
 {"value":"7ff212b6-dd4a-45b4-bdf7-a4624b44f662"}
 ```
 
-`Command<Void>` and `NoResult.INSTANCE` produce HTTP 204 with the same headers
-and an empty body. A null result of another declared type remains HTTP 200.
+Use `Command<Void>` for HTTP 204 with the same headers and an empty body.
+From 0.7.0, `Command<NoResult>` is deprecated and retains HTTP 204 until removal
+in 0.8.0. Other result types use HTTP 200, including the JSON literal `null`.
+Only the envelope's `idempotencyId` controls retries. A field with that name in
+`data` belongs to the application. See the [0.7.0 migration guide](docs/guide/http.md#migrating-to-0-7-0).
 
 Send an optional `Correlation-Id` header with one canonical UUID. The server
 generates one when omitted. Invalid or repeated values return HTTP 400.
