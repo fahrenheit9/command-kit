@@ -89,13 +89,17 @@ expression root, including `isAuthenticated()`, `hasAuthority`, `hasRole`
 (default prefix `ROLE_`), `authentication` and `principal`. Use `#command`
 regardless of the parameter name. Only trusted application code defines rules.
 The annotation requires an authenticated, non-anonymous caller even for
-a constant true expression. Leave a public handler unannotated.
+a constant true expression. By default, an unannotated handler adds no scanner
+restriction. Set `commandkit.security.require-authentication=true` in the Spring
+environment to require authentication for those handlers too. This also applies
+to internal commands. See [authentication defaults](../docs/guide/security.md#authentication-default).
 
 Direct bus dispatch, nested commands and gateway retries enforce the rule.
 Direct service calls bypass the scanner. Method security settings and
 `@PreAuthorize` remain separate. A replay skips method advice.
-The default gateway also accepts a `CommandAuthorizer` bean for additional
-gateway-only checks. Throw `CommandAccessDeniedException` with
+From 0.7.0, a [`CommandAuthorizer` bean](../docs/guide/security.md#programmatic-authorization)
+also applies to direct and nested Spring dispatch. The scanner calls it before
+handler rules, even without Spring Security. Throw `CommandAccessDeniedException` with
 `authenticationRequired` set to true for 401 or false for 403. The MVC
 adapter sends a problem response without execution headers. Host filters may
 reject requests earlier. Keep independent read checks in your store.
@@ -163,14 +167,14 @@ that check. Keep sensitive operations behind the scanner and use a
 `CommandInterceptor` for work that requires prior authorization.
 
 If you replace the gateway, supply the handler policy explicitly. For example,
-with the Spring scanner and no additional host restrictions, use
+with the Spring scanner, use
 
 ```java
 var gateway = CommandGateway.builder(bus).authorizer(scanner::authorize).executionStore(store).build();
 ```
 
-If you also have a host policy, call it first and then `scanner.authorize(command)`
-in the supplied authorizer. The scanner reuses its decision only within the
+The scanner already includes the host `CommandAuthorizer` bean. When upgrading,
+remove duplicate calls to that bean in a custom gateway. The scanner reuses its decision only within the
 same attempt for the same command object. A new submission checks current
 permissions again. A custom gateway owns these checks even if a Spring
 `CommandAuthorizer` bean exists.

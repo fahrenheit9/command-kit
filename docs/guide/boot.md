@@ -7,6 +7,7 @@ Add `command-spring-starter` and register a [service with a handler](./spring). 
 | Property | Default | Effect |
 | --- | --- | --- |
 | `commandkit.enabled` | true | Enable auto-configuration. |
+| `commandkit.security.require-authentication` | false | [Require authentication](./security#authentication-default) for handlers without an explicit rule. |
 | `commandkit.observation.enabled` | false | Enable [Micrometer observations](./observability) with the host registry. |
 | `commandkit.logging.enabled` | false | Log command type and outcome at DEBUG and failures at WARN. |
 | `commandkit.web.enabled` | false | Expose the servlet MVC endpoint. |

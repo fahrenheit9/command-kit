@@ -15,6 +15,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Lazy;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandAuditExtractor;
+import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
 import ovh.fahrenheit.commandkit.core.CommandFailureClassifier;
@@ -27,6 +28,7 @@ import ovh.fahrenheit.commandkit.core.IdempotencyPolicy;
 import ovh.fahrenheit.commandkit.core.IdempotencyScope;
 import ovh.fahrenheit.commandkit.core.IdempotencyScopeResolver;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
+import ovh.fahrenheit.commandkit.spring.CommandAccessDeniedException;
 import ovh.fahrenheit.commandkit.spring.CommandAuthorize;
 import ovh.fahrenheit.commandkit.spring.CommandController;
 import ovh.fahrenheit.commandkit.spring.CommandHttpAdvice;
@@ -44,6 +46,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 class CommandKitAutoConfigurationTest {
+
+    private static final String AUTHENTICATION_PROPERTY = "commandkit.security.require-authentication";
+
+    private static final String REQUIRE_AUTHENTICATION = AUTHENTICATION_PROPERTY + "=true";
+
+    private static final String SECURITY_PACKAGE = "org.springframework.security";
 
     private final AutoConfigurations configurations = AutoConfigurations.of(
             CommandKitAutoConfiguration.class, CommandKitWebAutoConfiguration.class);
@@ -257,9 +265,106 @@ class CommandKitAutoConfigurationTest {
     }
 
     @Test
+    void rejectsAuthenticationDefaultWhenTheHostReplacesTheScanner() {
+        // Arrange
+        var context = local.withPropertyValues(REQUIRE_AUTHENTICATION)
+                .withBean(CommandBus.class, () -> CommandBus.builder().build());
+
+        // Act
+        context.run(application -> {
+            // Assert
+            assertThat(application).hasFailed();
+            assertThat(application.getStartupFailure())
+                    .hasStackTraceContaining(AUTHENTICATION_PROPERTY + " requires the Command Kit scanner");
+        });
+    }
+
+    @Test
+    void authenticationDefaultRequiresSecurityEvenWithoutAnnotatedHandlers() {
+        // Arrange
+        var context = local.withBean(LocalService.class).withPropertyValues(REQUIRE_AUTHENTICATION)
+                .withClassLoader(new FilteredClassLoader(SECURITY_PACKAGE));
+
+        // Act
+        context.run(application -> {
+            // Assert
+            assertThat(application).hasFailed();
+            assertThat(application.getStartupFailure())
+                    .hasStackTraceContaining(AUTHENTICATION_PROPERTY + " requires spring-security-core");
+        });
+    }
+
+    @Test
+    void programmaticPolicyCoversDirectAndGatewayCallsWithoutSpringSecurity() {
+        // Arrange
+        var checked = new ArrayList<Command<?>>();
+        var denied = new CommandAccessDeniedException(true);
+        var command = new Greet();
+        var submission = new CommandSubmission<>(command, "greet");
+        CommandAuthorizer host = candidate -> {
+            checked.add(candidate);
+            if (checked.size() > 2) {
+                throw denied;
+            }
+        };
+        var context = local.withClassLoader(new FilteredClassLoader(SECURITY_PACKAGE))
+                .withBean(LocalService.class).withBean(CommandAuthorizer.class, () -> host);
+
+        context.run(application -> {
+            var bus = application.getBean(CommandBus.class);
+            var gateway = application.getBean(CommandGateway.class);
+
+            // Act & Assert
+            assertThat(bus.dispatch(command)).isEqualTo("Hello");
+            assertThat(gateway.execute(submission).result()).isEqualTo("Hello");
+            assertThatThrownBy(() -> bus.dispatch(command)).isSameAs(denied);
+            assertThatThrownBy(() -> gateway.execute(submission)).isSameAs(denied);
+
+            // Assert
+            assertThat(checked).containsExactly(command, command, command, command);
+        });
+    }
+
+    @Test
+    void externalBusStillUsesHostPolicyAtTheDefaultGateway() {
+        // Arrange
+        var denied = new CommandAccessDeniedException(false);
+        var bus = CommandBus.builder().register(Greet.class, command -> "external").build();
+        var context = local.withBean(CommandBus.class, () -> bus)
+                .withBean(CommandAuthorizer.class, () -> command -> {
+                    throw denied;
+                });
+
+        context.run(application -> {
+            var submission = new CommandSubmission<>(new Greet(), "greet");
+            var gateway = application.getBean(CommandGateway.class);
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(submission)).isSameAs(denied);
+        });
+    }
+
+    @Test
+    void requiresAuthenticationOnTheBootBusAndGateway() {
+        // Arrange
+        var context = local.withBean(LocalService.class).withPropertyValues(REQUIRE_AUTHENTICATION);
+
+        context.run(application -> {
+            var command = new Greet();
+            var bus = application.getBean(CommandBus.class);
+            var gateway = application.getBean(CommandGateway.class);
+
+            // Act & Assert
+            assertThatThrownBy(() -> bus.dispatch(command)).isInstanceOf(CommandAccessDeniedException.class);
+            assertThatThrownBy(() -> gateway.execute(new CommandSubmission<>(command, "greet")))
+                    .isInstanceOf(CommandAccessDeniedException.class);
+        });
+    }
+
+    @Test
     void missingSecurityDependencyOnlyBlocksProtectedHandlers() {
         // Arrange
-        var context = local.withClassLoader(new FilteredClassLoader("org.springframework.security"));
+        var context = local.withClassLoader(new FilteredClassLoader(SECURITY_PACKAGE));
 
         // Act & Assert
         context.run(application -> assertThat(application).hasNotFailed());
@@ -461,7 +566,7 @@ class CommandKitAutoConfigurationTest {
             assertThat(properties).containsExactlyInAnyOrder("commandkit.enabled", "commandkit.logging.enabled",
                     "commandkit.observation.enabled", "commandkit.web.enabled", "commandkit.web.path",
                     "commandkit.web.openapi.enabled", "commandkit.web.validation-details",
-                    "commandkit.web.check-handlers", "commandkit.idempotency.policy");
+                    "commandkit.web.check-handlers", "commandkit.idempotency.policy", AUTHENTICATION_PROPERTY);
             assertThat(metadata.required("hints").required(0).required("values").valueStream()
                     .map(entry -> entry.required("value").asString()).toList())
                     .containsExactlyInAnyOrder("disabled", "optional", "required");

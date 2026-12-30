@@ -56,6 +56,10 @@ final class SpringCommandSecurity {
         };
     }
 
+    static CommandAuthorizer authenticated() {
+        return command -> currentAuthentication();
+    }
+
     static Authentication currentAuthentication() {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
 

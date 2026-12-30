@@ -14,7 +14,7 @@ public String handle(Greet command) {
 }
 ```
 
-Declare both annotations directly on the concrete service method. The default scanner parses expressions at startup. A protected handler requires an authenticated, non-anonymous caller even for a constant `true` rule. Leave public handlers unannotated. Host policies still apply.
+Declare both annotations directly on the concrete service method. The default scanner parses expressions at startup. A protected handler requires an authenticated, non-anonymous caller even for a constant `true` rule. By default, an unannotated handler adds no scanner restriction. Host policies still apply.
 
 Use `isAuthenticated()` for any signed-in user, `hasAuthority('GREET')` for an exact authority or `@access.canGreet(authentication, #command)` to call a host bean. The variable `#command` always names the payload, regardless of the Java parameter name. Keep expressions in trusted application code.
 
@@ -29,6 +29,94 @@ Use `isAuthenticated()` for any signed-in user, `hasAuthority('GREET')` for an e
 | Gateway retries | Recheck the rule before lookup | Recheck the rule with the same host settings as direct dispatch |
 
 Review existing security beans when upgrading. The scanner resolves them at startup for protected handlers. If multiple beans of one type are available, select one with `@Primary`. Ambiguous beans, missing Spring Security support or invalid expression syntax fail startup. A custom Boot bus replaces the scanner and cannot use these annotations.
+
+## Programmatic authorization
+
+Use a `CommandAuthorizer` bean to apply application rules without annotations or
+Spring Security. The host authenticates the caller. In this example, `CurrentUser`
+is an application service that reads the current identity on each call.
+Keep `commandkit.security.require-authentication` at its default `false` when
+using only this mechanism.
+
+```java
+@Bean
+CommandAuthorizer commandAuthorizer(CurrentUser user) {
+    return command -> {
+        if (!user.isAuthenticated()) {
+            throw new CommandAccessDeniedException(true);
+        }
+
+        if (command instanceof DeleteUser delete && !user.canDelete(delete.id())) {
+            throw new CommandAccessDeniedException(false);
+        }
+    };
+}
+```
+
+The first denial maps to HTTP 401 and the second to 403. The original exception
+propagates on Java calls. A successful host check still leaves any handler rule
+or authentication requirement in force.
+
+| Entry point | Where the host bean runs |
+| --- | --- |
+| Direct Spring dispatch | Before the handler rule, interceptors and validators |
+| Nested Spring dispatch | Once for each child command |
+| Default gateway, including MVC | Before the handler rule and any store lookup. Dispatch of the same command in this attempt reuses the decision. |
+| Retry or alias | A fresh check, even for an existing result |
+| Custom bus without the scanner | The default gateway applies the bean. The custom bus owns direct dispatch. |
+
+**Upgrading to 0.7.0** — The host bean previously ran only at the default gateway.
+Review scheduled jobs and internal commands that call the Spring bus directly.
+For a custom gateway, use `scanner::authorize` to include the host bean and
+handler rules before replay. Remove any separate call to the same host bean
+from that gateway. Keep a policy intended only for the gateway private to
+your gateway configuration. A direct Java call to a service method bypasses
+the scanner.
+
+## Require authentication by default {#authentication-default}
+
+From 0.7.0, use this option when every Spring handler should require a signed-in
+caller, including handlers added later. Set it in Boot's `application.properties`
+or in the Spring `Environment` before initializing `@EnableCommandKit` or
+`@EnableCommandKitWeb`.
+
+```properties
+commandkit.security.require-authentication=true
+```
+
+For example, consider an unannotated `ViewProfile` handler and a `DeleteUser`
+handler marked with `@CommandAuthorize("hasRole('ADMIN')")`.
+
+| Caller | ViewProfile | DeleteUser |
+| --- | --- | --- |
+| Missing or anonymous | 401 | 401 |
+| Signed in without the admin role | Allowed | 403 |
+| Signed in with the admin role | Allowed | Allowed |
+
+The table shows the default MVC mapping when the host permits the request to
+reach the gateway. The option leaves the filter chain and HTTP allowlist
+unchanged. Aliases share the rule of their registered command class.
+
+- **Direct and nested dispatch** through the scanner checks authentication even
+  for internal commands. Denial raises `CommandAccessDeniedException`. Review
+  scheduled jobs and background tasks before enabling this option.
+- **Default gateway** invokes the scanner's combined host and handler policy
+  before looking up any retry key. Both checks run again on every replay.
+  Authentication alone does not isolate cached results. [Scope private retries](#security-scope).
+- **Custom gateway** implementations own pre-replay authorization. Include
+  `scanner::authorize` alongside host checks when building your gateway.
+  Direct service calls and standalone Java buses bypass the scanner.
+
+The default is `false`. Leave it disabled for a mix of anonymous and protected
+handlers and annotate the protected methods explicitly. With the option enabled,
+even a constant `true` expression requires authentication.
+
+Only `true` and `false` are accepted, ignoring case and surrounding whitespace.
+Invalid values fail startup. Enabling the option requires `spring-security-core`.
+Boot also rejects the option when a custom bus replaces the scanner. In that case
+leave it disabled and enforce the policy in your own bus and gateway. Spring
+Security remains optional when the option is disabled and no handler declares
+`@CommandAuthorize`.
 
 ## Role hierarchy {#security-roles}
 
@@ -168,14 +256,14 @@ The MVC adapter returns an RFC 9457 problem without execution headers. It return
 
 ## Authorize each attempt
 
-Register a `CommandAuthorizer` bean for additional gateway checks. In plain Java, pass your own policy to the gateway. Here `permissions` is an application service that throws on denial.
+In plain Java, pass your own policy to the gateway. Here `permissions` is an application service that throws on denial.
 
 ```java
 CommandAuthorizer policy = command -> permissions.requireAccess(command);
 var gateway = CommandGateway.builder(bus).authorizer(policy).executionStore(store).build();
 ```
 
-The gateway binds metadata, then checks the supplied policy before retry policy, scope resolution or storage. Spring wires the host and scanner checks independently of bus decorators. When building a gateway manually, include `scanner::authorize` for Spring handlers. Use `PERMIT_ALL` only for unrestricted results. A new submission rechecks current rights. Direct bus calls bypass gateway-only policies. If a stored result needs a separate read permission, enforce it in your store.
+The gateway binds metadata, then checks the supplied policy before retry policy, scope resolution or storage. Spring wires the combined scanner policy independently of bus decorators. When building a gateway manually, include `scanner::authorize` for Spring handlers. Use `PERMIT_ALL` only for unrestricted results. A new submission rechecks current rights. In plain Java, a policy supplied only to the gateway does not cover direct bus calls. If a stored result needs a separate read permission, enforce it in your store.
 
 ## Isolate retries by user {#security-scope}
 

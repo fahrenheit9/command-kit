@@ -14,6 +14,7 @@ are shared by default. See [gateway lifecycle and audit](../docs/guide/audit.md)
 | Property | Default | Effect |
 | --- | --- | --- |
 | `commandkit.enabled` | `true` | Enable the starter's auto-configuration |
+| `commandkit.security.require-authentication` | `false` | [Require authentication](../docs/guide/security.md#authentication-default) for unannotated Spring handlers |
 | `commandkit.observation.enabled` | `false` | Use the host `ObservationRegistry` for [metrics and traces](../docs/guide/observability.md) |
 | `commandkit.logging.enabled` | `false` | Register the execution logging interceptor |
 | `commandkit.web.enabled` | `false` | Expose the command endpoint in Spring MVC |
@@ -27,9 +28,12 @@ The starter supplies
 configuration metadata for IDE completion. Use the starter or the explicit
 [Spring annotations](../command-spring/README.md) for a given integration.
 
+- A [`CommandAuthorizer` bean](../docs/guide/security.md#programmatic-authorization)
+  applies to direct and nested scanner dispatch and default gateway attempts,
+  including replays. With an external bus the default gateway still enforces it.
 - A host `CommandBus` replaces the default scanner. The host then owns discovery,
   validation and interception. The starter rejects annotated `@CommandAuthorize`
-  methods when the default scanner is absent.
+  methods and `commandkit.security.require-authentication=true` when the scanner is absent.
 - The starter provides a `CommandGateway` even without HTTP. Supply a
   `CommandExecutionStore` bean for replay protection. A custom `CommandGateway`
   replaces the default UTC gateway and owns its policy.

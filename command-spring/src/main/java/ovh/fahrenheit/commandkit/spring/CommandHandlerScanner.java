@@ -12,6 +12,7 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.core.ResolvableType;
+import org.springframework.core.env.Environment;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.ReflectionUtils;
 import ovh.fahrenheit.commandkit.core.Command;
@@ -27,6 +28,7 @@ import ovh.fahrenheit.commandkit.core.CommandValidator;
 import ovh.fahrenheit.commandkit.core.ContextualCommandBus;
 import ovh.fahrenheit.commandkit.core.internal.CommandDispatcher;
 import ovh.fahrenheit.commandkit.spring.internal.CommandMethods;
+import ovh.fahrenheit.commandkit.spring.internal.CommandSecuritySettings;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -105,6 +107,7 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
 
         var builder = CommandDispatcher.builder();
         var rules = new HashMap<Class<?>, CommandAuthorizer>();
+        var fallback = unannotatedHandlerPolicy();
         SpringCommandSecurity security = null;
 
         // Resolve the final beans here so invocation always goes through their Spring proxies.
@@ -124,7 +127,7 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
 
             var annotation = handler.method().getDeclaredAnnotation(CommandAuthorize.class);
             if (annotation == null) {
-                rules.put(handler.commandClass(), CommandAuthorizer.PERMIT_ALL);
+                rules.put(handler.commandClass(), fallback);
                 continue;
             }
 
@@ -168,7 +171,10 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
         discoveredHandlers.clear();
     }
 
-    /** Shared entry point for direct dispatch and gateway authorization before replay. */
+    /**
+     * Check the host authorizer and then the handler rule. The default gateway calls this
+     * before replay lookup. Forwarding the same attempt to this scanner reuses both checks.
+     */
     public void authorize(Command<?> command) {
         if (dispatcher == null) {
             throw new IllegalStateException("Command handlers are not initialized yet");
@@ -196,6 +202,19 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
     ////////////////////
     // HELPER METHODS
     ////////////////////
+
+    private CommandAuthorizer unannotatedHandlerPolicy() {
+        if (!CommandSecuritySettings.requiresAuthentication(beanFactory.getBean(Environment.class))) {
+            return CommandAuthorizer.PERMIT_ALL;
+        }
+
+        if (!securityAvailable(beanFactory.getBeanClassLoader())) {
+            throw new BeanCreationException(CommandSecuritySettings.REQUIRE_AUTHENTICATION
+                    + " requires spring-security-core");
+        }
+
+        return SpringCommandSecurity.authenticated();
+    }
 
     private void rejectUndiscoveredLazyHandlers() {
         for (var name : beanFactory.getBeanDefinitionNames()) {
@@ -225,7 +244,12 @@ public class CommandHandlerScanner extends ContextualCommandBus implements BeanP
     }
 
     private CommandAuthorizer accessPolicy(Map<Class<?>, CommandAuthorizer> rules) {
+        var host = beanFactory.getBeanProvider(CommandAuthorizer.class)
+                .getIfAvailable(() -> CommandAuthorizer.PERMIT_ALL);
+
         return command -> {
+            host.authorize(command);
+
             var rule = rules.get(command.getClass());
 
             if (rule == null) {
