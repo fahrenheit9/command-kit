@@ -31,10 +31,12 @@ import org.slf4j.MDC;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import ovh.fahrenheit.commandkit.core.BusinessFailure;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandAuditExtractor;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandContext;
+import ovh.fahrenheit.commandkit.core.CommandFailureClassifier;
 import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
@@ -48,6 +50,7 @@ import ovh.fahrenheit.commandkit.spring.CommandTelemetry;
 import ovh.fahrenheit.commandkit.test.InMemoryCommandExecutionStore;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -126,6 +129,29 @@ class CommandTelemetryTest {
     }
 
     @Test
+    void businessAndInfrastructureSubmissionsHaveDistinctBoundedOutcomes() {
+        // Arrange
+        enabled().run(context -> {
+            var gateway = context.getBean(CommandGateway.class);
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(request("reject"))).isInstanceOf(Rejected.class);
+            assertThatThrownBy(() -> gateway.execute(request("fail"))).isInstanceOf(IllegalStateException.class);
+
+            // Assert
+            timer("submission", "business", 1);
+            timer("submission", "infrastructure", 1);
+            timer("execution", "failure", 2);
+            assertThat(observations.getCurrentObservation()).isNull();
+            assertThat(spans.getFinishedSpanItems()).hasSize(4).allSatisfy(span ->
+                    assertThat(span.toString()).doesNotContain("private failure", "Rejected"));
+            assertThat(meters.getMeters()).allSatisfy(meter ->
+                    assertThat(meter.getId().getTags()).allSatisfy(tag ->
+                            assertThat(tag.getValue()).doesNotContain("private failure", "Rejected")));
+        });
+    }
+
+    @Test
     void standaloneDispatchAndValidationErrorsHaveBoundedOutcomes() {
         // Arrange
         enabled().run(context -> {
@@ -152,6 +178,35 @@ class CommandTelemetryTest {
             assertThat(meters.getMeters()).allSatisfy(meter ->
                     assertThat(meter.getId().getTags()).allSatisfy(tag ->
                             assertThat(tag.getKey()).isIn("error", "outcome")));
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void unavailableHostClassificationKeepsJakartaValidation(boolean throwsException) {
+        // Arrange
+        var invalid = new ConstraintViolationException(Set.of());
+        var bus = CommandBus.builder().register(Write.class, command -> {
+            throw invalid;
+        }).build();
+        var contextRunner = enabled().withBean(CommandBus.class, () -> bus)
+                .withBean(CommandFailureClassifier.class, () -> (cause, fallback) -> {
+                    if (throwsException) {
+                        throw new IllegalStateException("Classifier unavailable");
+                    }
+
+                    return null;
+                });
+
+        contextRunner.run(context -> {
+            var gateway = context.getBean(CommandGateway.class);
+
+            // Act & Assert
+            assertThatThrownBy(() -> gateway.execute(request("invalid"))).isSameAs(invalid);
+
+            // Assert
+            timer("submission", "validation", 1);
+            assertThat(observations.getCurrentObservation()).isNull();
         });
     }
 
@@ -318,6 +373,13 @@ class CommandTelemetryTest {
     record Write(@NotBlank String value) implements Command<String> {
     }
 
+    static final class Rejected extends RuntimeException implements BusinessFailure {
+
+        Rejected() {
+            super("private failure");
+        }
+    }
+
     static class Service {
 
         private String correlation;
@@ -331,6 +393,7 @@ class CommandTelemetryTest {
 
             return switch (command.value()) {
                 case "invalid" -> throw new CommandValidationException("secret message");
+                case "reject" -> throw new Rejected();
                 case "fail" -> throw new IllegalStateException("private failure");
                 case "fatal" -> throw new AssertionError("private failure");
                 default -> command.value();

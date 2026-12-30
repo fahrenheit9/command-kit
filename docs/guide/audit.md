@@ -102,32 +102,69 @@ refer to the original execution without exposing the retry key.
 
 ## Classify failures
 
-FAILED carries a category. Spring gateways also classify Jakarta constraint violations as VALIDATION. A JVM error during routing signals INFRASTRUCTURE to observers and propagates to the caller. The caller receives the original runtime exception with
-its cause intact. HTTP response mapping stays in the transport adapter.
+An observed gateway emits one terminal `FAILED` event when a submission fails.
+The caller receives the original exception. Classification affects observers and
+the [submission outcome](./observability), leaving HTTP responses, rollback and
+retry behavior to the transport and store.
 
-| Failure | Default category |
+### Mark a domain rejection
+
+From 0.7.0, a runtime exception can implement `BusinessFailure`. This works in
+plain Java and Spring without a classifier bean.
+
+```java
+public final class OrderClosedException extends RuntimeException implements BusinessFailure {
+}
+```
+
+The gateway examines the exception that escaped the operation. It does not search
+nested causes. A persistence exception wrapping a domain failure can signal a
+failed write or commit, even after the handler has returned.
+
+| Failure | Proposed category |
 | --- | --- |
-| Command validation or idempotency policy | VALIDATION |
-| Missing handler | MISSING_HANDLER |
-| SecurityException or other unrecognized exception during authorization | AUTHORIZATION |
-| Retry key conflict | CONFLICT |
-| Other runtime exception | INFRASTRUCTURE |
+| `SecurityException`, a marked exception during authorization or an unrecognized failure during authorization | `AUTHORIZATION` |
+| `BusinessFailure` after authorization, including a marked `CommandValidationException` | `BUSINESS` |
+| Other command validation or idempotency policy violation | `VALIDATION` |
+| Jakarta constraint violation in a Spring gateway | `VALIDATION` |
+| Missing handler | `MISSING_HANDLER` |
+| Retry key conflict | `CONFLICT` |
+| Other runtime exception after authorization, including storage failures | `INFRASTRUCTURE` |
 
-Identify domain rejections explicitly. Here `OrderClosedException` belongs to the application.
+A JVM `Error` bypasses the classifier. The gateway reports `INFRASTRUCTURE`
+to close observers and rethrows the error.
+
+### Supply a host classifier
+
+Use a classifier when you cannot modify an exception or want to override a
+proposed category. For example, suppose an existing application throws
+`CreditLimitExceededException` and the host wants to count a closed order as
+a conflict. In Spring Boot or explicit Spring MVC, register one bean.
 
 ```java
 @Bean
 CommandFailureClassifier failureClassifier() {
-    return (cause, fallback) -> cause instanceof OrderClosedException
-            ? CommandObservation.Failure.BUSINESS
-            : fallback;
+    return (cause, fallback) -> switch (cause) {
+        case CreditLimitExceededException rejected -> CommandObservation.Failure.BUSINESS;
+        case OrderClosedException closed -> CommandObservation.Failure.CONFLICT;
+        default -> fallback;
+    };
 }
 ```
 
-In plain Java, add `.failureClassifier(classifier)` to the gateway builder.
-The classifier receives the exception for inspection. Avoid logging its message or
-retaining it. A classifier that throws a runtime exception or returns null leaves
-the default category in place.
+In plain Java, omit `@Bean` and pass the same function to the builder.
+
+```java
+var gateway = CommandGateway.builder(bus)
+        .observer(observer)
+        .failureClassifier(failureClassifier())
+        .build();
+```
+
+Return `fallback` for unknown failures. The gateway keeps the proposed category
+if the classifier returns `null` or throws a runtime exception. Avoid retaining
+exceptions or logging their messages. The classifier runs only when observers
+are registered.
 
 ## Audit committed effects
 

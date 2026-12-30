@@ -2,6 +2,10 @@
 
 ## Unreleased — 0.7.0
 
+- Mark expected domain rejections with `BusinessFailure` and override submission
+  categories with a host classifier. Preserve Jakarta validation when a classifier
+  fails or returns null. See the [dashboard impact](docs/guide/observability.md#dashboard-impact-in-0-7-0).
+
 - Log bounded code locations and correlation IDs for unexpected MVC failures.
   Add [opt-in validation feedback](docs/guide/http.md#validation-feedback) and describe it in OpenAPI.
 

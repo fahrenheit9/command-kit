@@ -19,6 +19,12 @@ the user ID with HTTP 200. Rename and delete return HTTP 204. Use `GET /users` t
 | RenameUser | `{"id":{"value":"<user UUID>"},"name":"Grace"}` | `void` |
 | DeleteUser | `{"id":{"value":"<user UUID>"}}` | `void` |
 
+The demo marks `EmailAlreadyUsedException` and `UserNotFoundException` with
+`BusinessFailure`. Both produce the `business` submission outcome when observed.
+The existing MVC advice still returns HTTP 409 for a duplicate email and HTTP 404
+for a missing user. The PostgreSQL demo shares these exceptions.
+See [classification and overrides](../../docs/guide/audit.md#classify-failures).
+
 The anonymous demo uses a global namespace. The same store supports isolated
 keys when the host configures a resolver. [ScopedReplayTest](src/test/java/ovh/fahrenheit/commandkit/example/ScopedReplayTest.java)
 shows how a host metadata provider reads the current server principal.

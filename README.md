@@ -234,7 +234,11 @@ Command fields stay private by default. A host `CommandAuditExtractor` can
 [allow specific fields](docs/guide/audit.md#allow-specific-command-fields) after authorization.
 Each submission has a fresh attempt ID, including retries served from storage.
 A returned result can still roll back. Record committed effects in the host transaction.
-See [gateway events, failure categories and audit examples](docs/guide/audit.md).
+After authorization, an unrecognized runtime failure defaults to `INFRASTRUCTURE`.
+From 0.7.0, mark expected domain exceptions with `BusinessFailure` or map them
+with a `CommandFailureClassifier`. The classifier has the final say for observers
+and the `commandkit.submission` outcome. HTTP mappings stay independent.
+See [failure classification and examples](docs/guide/audit.md#classify-failures).
 
 ## Observability (0.5.0+)
 

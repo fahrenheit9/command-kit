@@ -21,7 +21,10 @@ The library deliberately contains no message model, outbox schema, JDBC code, or
 The host application owns persistence and the atomic persistence of `R`.
 
 Use `CommandGateway.builder(bus).observer(observer).build()` for synchronous attempt
-notifications. Add `.failureClassifier(classifier)` to classify domain failures.
+notifications. Mark expected domain exceptions with `BusinessFailure` or use
+`.failureClassifier(classifier)` to map exceptions you cannot change.
+Unrecognized failures after authorization default to `INFRASTRUCTURE`.
+See [classification precedence](../docs/guide/audit.md#classify-failures).
 Only an explicit `.auditExtractor(extractor)`
 shares selected command fields with observers. See [gateway lifecycle and audit](../docs/guide/audit.md) for
 event order, failure isolation and host transaction responsibilities.
