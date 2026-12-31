@@ -45,6 +45,9 @@ keeps JDBC and infrastructure out of the application layer. Domain classes use J
 and other domain types. The only permitted framework annotation is Modulith's
 `@NamedInterface`, used on `UserId` and `OrderId` individually. ArchUnit checks the exact
 list of exposed domain types and rejects package-wide domain exports.
+This narrow exception lets another module refer to an identity without exposing
+`Order` or `OrderService`. The annotation supplies module metadata. Creating an
+order requires no Spring context.
 
 ## Enforce module boundaries
 
@@ -96,7 +99,22 @@ user query interface in the infrastructure layer.
 
 <<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/order/infrastructure/OrderConfiguration.java
 
-The application defines the repository interface. The JDBC adapter keeps both writes together.
+The [isolated domain tests](https://github.com/fahrenheit9/command-kit/blob/main/examples/spring-modulith/src/test/java/ovh/fahrenheit/commandkit/modular/OrderServiceTest.java)
+pass a predicate that recognizes one user. Two orders for that user have distinct
+IDs. For a missing user, the service returns an empty `Optional` before persistence.
+Run the tests without starting Spring or H2.
+
+```sh
+mvn -pl examples/spring-modulith -am test -Dtest=OrderServiceTest -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+The application owns the persistence port, `OrderRepository`. Its single operation
+`saveWithOutbox` tells the adapter to save both the order and a record of what
+happened. The handler never needs to know the table names or issue SQL.
+
+<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/order/application/OrderRepository.java
+
+The JDBC adapter implements the port inside the handler's transaction.
 
 <<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/order/infrastructure/JdbcOrderRepository.java
 
@@ -110,7 +128,11 @@ The user lookup checks existence at read time. If you add concurrent user deleti
 choose a policy for orders that reference a deleted user. Module verification cannot
 enforce database invariants or detect SQL that reaches into another module's tables.
 
-The outbox stores an event ID, order ID and event type. This demo stops at local
+The command `CreateOrderCommand` requests a change. The outbox records the
+past-tense event type `OrderCreated` because the change has taken place when the
+transaction commits. Its name is a stored contract independent of Java class names.
+The event ID identifies the occurrence and the order ID identifies the order.
+The order table remains the source of state. This demo stops at local
 persistence and discards H2 data on exit. For durable delivery, use persistent storage,
 publish committed rows through a relay and deduplicate by event ID at the consumer.
 A relay can crash between publication and acknowledgement. See the
