@@ -12,7 +12,7 @@
 
     <artifactId>command-spring</artifactId>
     <name>command-spring</name>
-    <description>Spring handler discovery, validation, authorization and local command dispatch.</description>
+    <description>Spring Framework integration for the Command Kit CQRS command bus with handler discovery, validation and authorization.</description>
 
     <dependencyManagement>
         <dependencies>

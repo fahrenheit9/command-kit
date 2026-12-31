@@ -7,10 +7,38 @@
 [![API compatibility](https://img.shields.io/endpoint?url=https%3A%2F%2Ffahrenheit9.github.io%2Fcommand-kit%2Fcompatibility%2Fbadge.json&style=flat)](https://fahrenheit9.github.io/command-kit/compatibility/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat)](LICENSE)
 
-**A synchronous, type-safe command bus for Java 21+.** Inject a local bus with Spring Boot,
-configure Spring explicitly or register handlers with the JDK alone. HTTP is opt-in.
+**A synchronous, type-safe Java command bus for the write side of CQRS.**
+Use Command Kit with Java 21+, Spring Framework or Spring Boot. HTTP is opt-in.
 
 [Documentation](https://fahrenheit9.github.io/command-kit/) · [Javadoc](https://fahrenheit9.github.io/command-kit/javadoc/) · [API compatibility](https://fahrenheit9.github.io/command-kit/compatibility/) · [Quick start](#quick-start) · [Spring Security](#spring-security) · [Command flow](#command-flow) · [Examples](#try-it-locally) · [Boot settings](command-spring-starter/README.md) · [Releases](https://github.com/fahrenheit9/command-kit/releases) · [Changelog](CHANGELOG.md)
+
+## CQRS without prescribing your read side
+
+Command Kit handles writes in Command Query Responsibility Segregation (CQRS).
+Configure **validation** on the command bus.
+For **idempotency**, add a command gateway and supply an execution store.
+The gateway checks **authorization** before looking up a previous result by key.
+
+Keep your existing query services. Reads and writes can run locally or use any transport.
+Distinct models can share a data source or use separate ones. You don't need a query bus or event sourcing.
+
+<!-- cqrs -->
+```mermaid
+flowchart TD
+    caller([Caller]) -->|Command| bus["Command Kit<br/>Command bus + optional gateway<br/>Authorization · Validation · Idempotency"]
+    caller -->|Query| queries[Query services]
+    bus --> handlers[Command handlers]
+    handlers --> domain[Domain model]
+    queries --> model[Read model]
+    domain --> db[("Data source(s)")]
+    model --> db
+    style bus fill:#1d4ed8,stroke:#1e40af,color:#ffffff
+```
+
+In the [Spring Modulith example](examples/spring-modulith),
+`bus.dispatch(new CreateUserCommand("Ada"))` returns the new user ID.
+The application then calls `users.findById(id)` directly on its query service.
+Both paths share one database.
 
 ## Choose your integration
 

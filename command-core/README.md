@@ -1,6 +1,6 @@
 # Command core
 
-A framework-neutral Java command pipeline. Production code depends only on the JDK.
+A framework-neutral Java command bus for the write side of CQRS. Production code depends only on the JDK.
 
 - `Command<R>`: typed business payload marker, with no transport or idempotency fields.
 - `CommandHandler`: runtime method metadata, with no Spring dependency.
@@ -174,6 +174,66 @@ and implement `dispatchInContext`. Use `forward(delegate, command)` to continue
 the same attempt and public `dispatch` to start a child. Forward the original
 command instance so the delegate can recognize the handoff through a proxy.
 Once the handler starts, dispatching even the same instance creates a child.
+
+### How synchronous handoff works
+
+`OPERATION` holds optional host metadata for the duration of `withMetadata`.
+`CURRENT` holds the active attempt and takes precedence in `currentMetadata()`.
+A standalone dispatch starts at the same root step as a gateway call.
+
+```mermaid
+sequenceDiagram
+    participant H as Host
+    participant G as Gateway
+    participant P as Retrying proxy
+    participant B as Contextual bus
+    participant C as Nested bus
+    H->>G: Execute command x
+    Note over G: Root A, no parent. Use host correlation ID or generate one.<br/>Merge host attributes with fresh provider attributes. Reject duplicates.
+    G->>P: Forward x with identity marker on A
+    P->>B: Dispatch original x
+    Note over B: Reuse A and hide marker during handling
+    B->>C: Handler dispatches the same x
+    Note over C: Child B gets a fresh ID, parent A and A's metadata
+    C-->>B: Throw and restore A
+    B-->>P: Propagate failure and restore marker on A
+    alt Advice retries
+        P->>B: Dispatch original x again
+        Note over B: Reuse A and hide marker again
+        B-->>P: Return and restore marker
+        P-->>G: Return result
+    else Failure escapes
+        P-->>G: Throw
+    end
+    Note over G: Restore previous marker, then clear root attempt
+    G-->>H: Return or throw with host scope restored
+```
+
+The marker matches by reference (`==`). An equal copy starts a child.
+Each forwarding layer saves and restores its previous marker in `finally`.
+A nested gateway execution always creates a child. Only roots consult the
+provider. When the host callback exits, even exceptionally, its metadata
+is removed before the thread can run another operation.
+
+### Diagnosing duplicate attributes
+
+If a root fails with `Duplicate command metadata attribute`, compare the
+host and provider key sets in memory using the snapshots from that call.
+Record only the collision count and fixed source labels by default. Keep
+values and untrusted key names out of logs, traces and metric labels.
+For more detail, map known keys to allowlisted diagnostic labels and group
+unknown keys together. Assign each conflicting attribute to one source.
+Even identical values conflict.
+
+### Revisiting ScopedValue
+
+Keep the two thread-local scopes while Java 21 is the minimum. Reconsider
+`ScopedValue` when the minimum JDK offers it without preview flags and
+lexical bindings simplify restoration. A prototype should pass the same
+nested dispatch, proxy retry, failure and worker reuse tests, preserve
+attempt-local marker and authorization state, and keep asynchronous
+propagation explicit. Check inheritance across task boundaries before
+adopting it.
 
 ## Use the gateway
 

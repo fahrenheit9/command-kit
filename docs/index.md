@@ -1,7 +1,7 @@
 ---
 layout: page
 sidebar: false
-title: Java and Spring documentation
+title: CQRS command bus for Java and Spring Boot
 ---
 
 <div class="landing vp-doc">
@@ -10,9 +10,9 @@ title: Java and Spring documentation
 
 <p class="platform">Java 21+ <span>·</span> Spring Boot 4.2 <span>·</span> MIT</p>
 
-# Business commands, clearly handled.
+# The write side of CQRS
 
-A synchronous, type-safe command bus for Java. Let Spring Boot discover your handlers and inject a ready-to-use bus. You can also register handlers in plain Java.
+Command Kit is a synchronous, type-safe command bus for Java. Register handlers in plain Java or let Spring Boot discover them. Keep reads in your own [query services](./guide/modulith#separate-writes-and-reads).
 
 <div class="actions">
 
@@ -66,6 +66,28 @@ Register a handler and dispatch a typed command with no framework dependencies.
 
 Choose public commands and replay stored results through your own execution store.
 
+</div>
+
+<div class="install">
+<div>
+
+## CQRS without prescribing your read side
+
+Use Command Kit for writes. Configure **validation** on the command bus.
+For **idempotency**, add a command gateway and supply an execution store.
+The gateway checks **authorization** before looking up a previous result by key.
+
+Keep your existing query services. Reads and writes can run locally or use any transport.
+Distinct models can share a data source or use separate ones. You don't need a query bus or event sourcing.
+
+[See how the Spring Modulith example separates writes and reads →](./guide/modulith#separate-writes-and-reads)
+
+</div>
+<div>
+
+![The application sends commands through Command Kit to handlers and calls its own query services directly.](__CQRS_DIAGRAM__)
+
+</div>
 </div>
 
 <div class="install">
