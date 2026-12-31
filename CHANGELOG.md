@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased — 0.8.0
+
 ## 0.7.0
 
 - We plan to release 0.8.0 under the name **Writ**. Version 0.7.0 keeps
