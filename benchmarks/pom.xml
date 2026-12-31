@@ -41,6 +41,12 @@
 
         <dependency>
             <groupId>ovh.fahrenheit.commandkit</groupId>
+            <artifactId>command-spring-openapi</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>ovh.fahrenheit.commandkit</groupId>
             <artifactId>command-spring</artifactId>
             <version>${project.version}</version>
         </dependency>

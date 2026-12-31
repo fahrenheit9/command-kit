@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.7.0
 
+- Group OpenAPI aliases by canonical command during generation and avoid a
+  redundant UTF-8 copy when fingerprinting strings. See the [JMH comparison](docs/guide/benchmarks.md#openapi-and-fingerprint-comparison).
+
 - Add an [optional concurrent rollback check](command-store-testkit/README.md#optional-concurrent-rollback)
   for execution stores. The PostgreSQL example also tests lock timeouts and
   retries after connection loss or a missing commit acknowledgement.

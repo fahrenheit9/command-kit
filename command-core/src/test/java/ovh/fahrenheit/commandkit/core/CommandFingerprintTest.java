@@ -7,18 +7,55 @@ import org.junit.jupiter.params.provider.ValueSource;
 import javax.crypto.spec.SecretKeySpec;
 import java.util.Arrays;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CommandFingerprintTest {
+
+    private static final String HMAC_ALGORITHM = "HmacSHA256";
+
+    private static final int KEY_BYTES = 32;
+
+    private static final String KEY_ID = "test";
+
+    @Test
+    void concurrentTextFingerprintsMatchOnlyTheEncodedBytes() throws Exception {
+        // Arrange
+        var key = new SecretKeySpec(new byte[KEY_BYTES], HMAC_ALGORITHM);
+        var policies = new CommandFingerprinter[] {
+                CommandFingerprinter.SHA256, CommandFingerprinter.hmacSha256(KEY_ID, key)
+        };
+        var inputs = IntStream.range(0, 64)
+                .mapToObj(index -> "Café 😀".repeat(index) + "x".repeat(index * 31))
+                .toList();
+
+        try (var pool = Executors.newFixedThreadPool(8)) {
+            for (var policy : policies) {
+                // Arrange
+                var expected = inputs.stream().map(input -> policy.fingerprint(input.getBytes(UTF_8))).toList();
+
+                // Act
+                var actual = inputs.stream().map(input -> pool.submit(() -> policy.fingerprint(input))).toList();
+
+                // Assert
+                for (int index = 0; index < inputs.size(); index++) {
+                    assertThat(actual.get(index).get(5, TimeUnit.SECONDS)).isEqualTo(expected.get(index));
+                }
+            }
+        }
+    }
 
     @Test
     void matchesRfc4231TestCaseOneAndRoundTripsTheVersionedValue() {
         // Arrange
         var bytes = new byte[20];
         Arrays.fill(bytes, (byte) 0x0b);
-        var key = new SecretKeySpec(bytes, "HmacSHA256");
+        var key = new SecretKeySpec(bytes, HMAC_ALGORITHM);
         var policy = CommandFingerprinter.hmacSha256("test-1", key);
 
         // Act
@@ -44,8 +81,8 @@ class CommandFingerprintTest {
     @Test
     void rejectsUnpairedSurrogatesBeforeHashingOrSigning() {
         // Arrange
-        var key = new SecretKeySpec(new byte[32], "HmacSHA256");
-        var hmac = CommandFingerprinter.hmacSha256("test", key);
+        var key = new SecretKeySpec(new byte[KEY_BYTES], HMAC_ALGORITHM);
+        var hmac = CommandFingerprinter.hmacSha256(KEY_ID, key);
 
         // Act & Assert
         for (var policy : new CommandFingerprinter[] {CommandFingerprinter.SHA256, hmac}) {

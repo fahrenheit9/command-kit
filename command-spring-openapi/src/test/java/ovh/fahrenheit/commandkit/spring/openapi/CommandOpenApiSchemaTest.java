@@ -20,7 +20,54 @@ class CommandOpenApiSchemaTest {
 
     private static final String COMMANDS_PATH = "/commands";
 
+    private static final String REQUEST_SCHEMA = "/post/requestBody/content/application~1json/schema";
+
+    private static final String FIRST = "create";
+
+    private static final String SECOND = "update";
+
+    private static final String EARLY_ALIAS = "a/b";
+
+    private static final String LATE_ALIAS = "z~v1";
+
+    private static final String FIRST_REF = "#/components/schemas/Command1";
+
+    private static final String SECOND_REF = "#/components/schemas/Command2";
+
     private final JsonMapper mapper = JsonMapper.builder().build();
+
+    @Test
+    void canonicalAndAliasOrderIsStableWhenRegistrationsShareAClass() {
+        // Arrange
+        var forward = CommandTypeRegistry.builder()
+                .register(FIRST, Save.class, LATE_ALIAS)
+                .register(SECOND, Save.class, EARLY_ALIAS)
+                .build();
+        var reverse = CommandTypeRegistry.builder()
+                .register(SECOND, Save.class, EARLY_ALIAS)
+                .register(FIRST, Save.class, LATE_ALIAS)
+                .build();
+        var generator = new CommandOpenApi(mapper, IdempotencyPolicy.OPTIONAL);
+
+        // Act
+        var document = generator.generate(forward, COMMANDS_PATH);
+        var reordered = generator.generate(reverse, COMMANDS_PATH);
+        var schema = document.required("paths").required(COMMANDS_PATH).at(REQUEST_SCHEMA);
+        var mapping = schema.at("/discriminator/mapping");
+
+        // Assert
+        assertThat(document.toString()).isEqualTo(reordered.toString());
+        assertThat(schema.required("oneOf").size()).isEqualTo(2);
+        assertThat(mapping.propertyNames()).containsExactly(FIRST, LATE_ALIAS, EARLY_ALIAS, SECOND);
+        assertThat(mapping.required(FIRST).asString()).isEqualTo(FIRST_REF);
+        assertThat(mapping.required(LATE_ALIAS).asString()).isEqualTo(FIRST_REF);
+        assertThat(mapping.required(SECOND).asString()).isEqualTo(SECOND_REF);
+        assertThat(mapping.required(EARLY_ALIAS).asString()).isEqualTo(SECOND_REF);
+        assertThat(document.at("/components/schemas/Command1/properties/type/enum"))
+                .extracting(node -> node.asString()).containsExactly(FIRST, LATE_ALIAS);
+        assertThat(document.at("/components/schemas/Command2/properties/type/enum"))
+                .extracting(node -> node.asString()).containsExactly(EARLY_ALIAS, SECOND);
+    }
 
     @Test
     void requiredKeysAndNestedShapesAreDescribedWithoutClassNames() {

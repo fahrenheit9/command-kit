@@ -6,9 +6,50 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import ovh.fahrenheit.commandkit.core.CommandContext;
 
+import java.security.NoSuchAlgorithmException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class BenchmarkTest {
+
+    private static final String REQUEST_SCHEMA =
+            "/paths/~1commands/post/requestBody/content/application~1json/schema";
+
+    @Test
+    void generatedAndCachedDocumentsExposeTheSameNames() {
+        // Arrange
+        var trial = new OpenApiBenchmark();
+        trial.commands = 10;
+        trial.aliases = 5;
+        trial.setup();
+
+        // Act
+        var generated = trial.generate().document();
+        var served = trial.serve();
+        var schema = served.at(REQUEST_SCHEMA);
+
+        // Assert
+        assertThat(served).isEqualTo(generated).isNotSameAs(generated);
+        assertThat(schema.required("oneOf").size()).isEqualTo(trial.commands);
+        assertThat(schema.at("/discriminator/mapping").size()).isEqualTo(trial.commands * (trial.aliases + 1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SHA256", "HMAC"})
+    void benchmarkInputsProduceIdenticalFingerprints(String algorithm) throws NoSuchAlgorithmException {
+        // Arrange
+        var trial = new FingerprintBenchmark();
+        trial.bytes = 128;
+        trial.algorithm = algorithm;
+        trial.setup();
+
+        // Act
+        var text = trial.fromString();
+        var bytes = trial.fromBytes();
+
+        // Assert
+        assertThat(text).isEqualTo(bytes);
+    }
 
     @ParameterizedTest
     @ValueSource(ints = {1, 5, 10})
