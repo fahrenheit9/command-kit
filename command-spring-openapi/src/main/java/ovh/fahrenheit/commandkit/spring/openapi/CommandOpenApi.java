@@ -8,6 +8,7 @@ import ovh.fahrenheit.commandkit.spring.internal.CommandHttpResult;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
 
@@ -48,13 +49,15 @@ final class CommandOpenApi {
         var mapping = request.putObject("discriminator").put("propertyName", "type").putObject("mapping");
         var responses = post.putObject("responses");
         var results = mapper.createArrayNode();
-        var names = new TreeMap<>(registry.registrations());
+        var registrations = registry.registrations();
+        var namesByCommand = new TreeMap<String, List<String>>();
+        registrations.forEach((name, registration) -> namesByCommand
+                .computeIfAbsent(registration.canonicalName(), ignored -> new ArrayList<>()).add(name));
 
-        for (var entry : names.entrySet()) {
-            var registration = entry.getValue();
-            if (!entry.getKey().equals(registration.canonicalName())) {
-                continue;
-            }
+        for (var entry : namesByCommand.entrySet()) {
+            var registration = registrations.get(entry.getKey());
+            var names = entry.getValue();
+            names.sort(String::compareTo);
 
             // Public names may contain JSON pointer delimiters. Never derive identifiers from Java classes.
             var id = choices.size() + 1;
@@ -64,12 +67,10 @@ final class CommandOpenApi {
             var envelope = components.putObject("Command" + id);
             var properties = envelopeProperties(envelope);
             var types = properties.putObject("type").put("type", "string").putArray("enum");
-            names.forEach((name, target) -> {
-                if (target.equals(registration)) {
-                    types.add(name);
-                    mapping.put(name, ref);
-                }
-            });
+            for (var name : names) {
+                types.add(name);
+                mapping.put(name, ref);
+            }
             properties.set("data", schemas.input(command));
 
             var result = command.findSuperType(Command.class).containedTypeOrUnknown(0);

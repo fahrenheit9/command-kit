@@ -40,6 +40,10 @@ public final class CommandFingerprinter {
     public CommandFingerprint fingerprint(String input) {
         try {
             var encoded = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(input));
+            if (encoded.hasArray()) {
+                return fingerprint(encoded.array(), encoded.arrayOffset() + encoded.position(), encoded.remaining());
+            }
+
             var bytes = new byte[encoded.remaining()];
             encoded.get(bytes);
 
@@ -52,18 +56,31 @@ public final class CommandFingerprinter {
     public CommandFingerprint fingerprint(byte[] input) {
         Objects.requireNonNull(input, "Fingerprint input is required");
 
+        return fingerprint(input, 0, input.length);
+    }
+
+    ////////////////////
+    // HELPER METHODS
+    ////////////////////
+
+    private CommandFingerprint fingerprint(byte[] input, int offset, int length) {
         try {
-            var digest = key == null ? MessageDigest.getInstance("SHA-256").digest(input) : newMac().doFinal(input);
+            byte[] digest;
+            if (key == null) {
+                var sha = MessageDigest.getInstance("SHA-256");
+                sha.update(input, offset, length);
+                digest = sha.digest();
+            } else {
+                var mac = newMac();
+                mac.update(input, offset, length);
+                digest = mac.doFinal();
+            }
 
             return new CommandFingerprint(prefix + HexFormat.of().formatHex(digest));
         } catch (GeneralSecurityException exception) {
             throw new IllegalStateException("SHA-256 is unavailable", exception);
         }
     }
-
-    ////////////////////
-    // HELPER METHODS
-    ////////////////////
 
     private Mac newMac() {
         try {

@@ -131,6 +131,177 @@ a reservation attempt, a locked read and decoding. The handler itself only
 returns a string, so this experiment does not establish a speed advantage
 for either path. Replay protects against repeated business effects.
 
+## OpenAPI and fingerprint comparison
+
+Measured on 31 December 2026 with 0.7.0-SNAPSHOT on the Steam Deck described
+above. The reference used production code from
+[77ddf71](https://github.com/fahrenheit9/command-kit/commit/77ddf71) with
+the new benchmark fixtures. Both runs used the same JDK, heap, GC profiler
+and power profile. Each scenario ran in two JVM forks, each with four
+one-second warmups and five one-second measurements. Times below are means
+per operation with 99.9% confidence interval half-widths. B/op measures
+allocation, including short-lived objects, rather than retained heap.
+
+Run the following after building the benchmark profile. Save the JSON
+outside the build directory before changing implementations.
+
+```sh
+benchmarks/run.sh openapi
+python3 benchmarks/report.py openapi
+for threads in 1 4 8; do
+    benchmarks/run.sh fingerprint "$threads"
+    python3 benchmarks/report.py "fingerprint-$threads"
+done
+```
+
+### OpenAPI generation and cached access
+
+The registry reuses one command class to isolate the effect of increasing
+the number of canonical names and aliases per name. The generator now groups
+wire names by canonical name once and sorts each group. Previously it scanned
+all wire names for every canonical name. At 1,000 names with five aliases each,
+this reduces six million registration comparisons to grouping 6,000 entries
+and sorting the groups. Generation fell from 123.25 to 56.84 ms (54%).
+With no aliases it fell from 68.40 to 51.91 ms, with a small allocation
+increase from 54.68 to 54.99 MB. Small registries show no consistent gain.
+
+Generation measures controller construction with a warmed mapper. It runs once
+per controller in the application. Cached access measures `document()`, including
+the defensive tree copy and server URL, excluding HTTP and serialization.
+Its implementation stayed unchanged. At 1,000 names and five aliases, both
+runs allocated 3.61 MB per copy. Treat changes in cached timings as run-to-run
+variation. All twelve serialized documents matched byte for byte.
+
+<details>
+<summary>OpenAPI measurements with one caller</summary>
+
+| Method | Names | Aliases | Before (ms) | After (ms) | Before B/op | After B/op |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| generate | 10 | 0 | 0.563 ± 0.065 | 0.560 ± 0.075 | 576,732 | 577,464 |
+| generate | 100 | 0 | 5.265 ± 0.311 | 5.445 ± 0.264 | 5,535,703 | 5,568,065 |
+| generate | 500 | 0 | 30.596 ± 1.887 | 26.423 ± 1.503 | 27,430,013 | 27,580,292 |
+| generate | 1000 | 0 | 68.404 ± 3.339 | 51.910 ± 2.575 | 54,679,960 | 54,985,606 |
+| generate | 10 | 1 | 0.669 ± 0.196 | 0.549 ± 0.027 | 576,692 | 578,434 |
+| generate | 100 | 1 | 5.649 ± 0.441 | 5.528 ± 0.288 | 5,553,639 | 5,557,615 |
+| generate | 500 | 1 | 31.407 ± 1.741 | 29.656 ± 2.884 | 27,523,132 | 27,558,062 |
+| generate | 1000 | 1 | 75.547 ± 7.164 | 64.311 ± 11.350 | 54,977,061 | 55,089,551 |
+| generate | 10 | 5 | 0.594 ± 0.032 | 0.722 ± 0.362 | 583,310 | 581,055 |
+| generate | 100 | 5 | 6.564 ± 0.417 | 5.982 ± 0.386 | 5,595,627 | 5,583,429 |
+| generate | 500 | 5 | 43.927 ± 3.451 | 28.066 ± 1.371 | 27,772,970 | 27,688,871 |
+| generate | 1000 | 5 | 123.254 ± 3.809 | 56.839 ± 1.779 | 55,475,195 | 55,274,782 |
+| serve | 10 | 0 | 0.012 ± 0.001 | 0.012 ± 0.000 | 46,496 | 46,656 |
+| serve | 100 | 0 | 0.138 ± 0.054 | 0.107 ± 0.005 | 347,635 | 347,522 |
+| serve | 500 | 0 | 0.935 ± 0.187 | 0.833 ± 0.063 | 1,678,061 | 1,678,011 |
+| serve | 1000 | 0 | 2.945 ± 0.594 | 2.249 ± 0.065 | 3,342,925 | 3,342,920 |
+| serve | 10 | 1 | 0.014 ± 0.001 | 0.012 ± 0.000 | 47,040 | 47,120 |
+| serve | 100 | 1 | 0.110 ± 0.004 | 0.107 ± 0.004 | 353,575 | 353,700 |
+| serve | 500 | 1 | 0.841 ± 0.093 | 0.836 ± 0.170 | 1,706,256 | 1,706,232 |
+| serve | 1000 | 1 | 2.539 ± 0.240 | 2.496 ± 0.194 | 3,399,322 | 3,399,322 |
+| serve | 10 | 5 | 0.016 ± 0.002 | 0.014 ± 0.001 | 49,600 | 49,680 |
+| serve | 100 | 5 | 0.136 ± 0.008 | 0.131 ± 0.009 | 375,204 | 375,225 |
+| serve | 500 | 5 | 1.092 ± 0.157 | 0.897 ± 0.058 | 1,810,711 | 1,810,613 |
+| serve | 1000 | 5 | 2.878 ± 0.124 | 2.787 ± 0.170 | 3,608,108 | 3,608,108 |
+
+</details>
+
+### Fingerprint creation
+
+Workers shared one configured fingerprinter and the same read-only JSON input.
+Payloads included a non-ASCII title and notes padded to the listed UTF-8 size.
+The byte-array path starts with encoded JSON, as used by the MVC decoder.
+The string path includes strict UTF-8 encoding. Neither includes JSON
+serialization or key generation. Multi-thread results measure average time
+per operation per caller, not aggregate throughput.
+
+For string input, passing the encoder's exact byte range to the JDK digest
+or MAC avoids copying the payload when the buffer exposes its array. At
+100 KiB, allocation fell by about 47% for both algorithms at all three thread
+counts. With one caller, SHA-256 went from 216,003 to 113,587 B/op while
+mean time remained near 459 µs. This is an allocation saving. The MVC
+decoder already passes bytes and does not benefit from this change.
+
+Each call still creates its own digest or MAC. These end-to-end measurements
+do not isolate provider initialization or justify mutable shared state.
+Eighty comparisons covering empty, ASCII, accented, three-byte and
+supplementary Unicode inputs produced identical fingerprints on both versions.
+
+For SHA-256 on 128 pre-encoded bytes with eight callers, the first comparison
+showed a higher mean after the change. A second pair of runs measured
+1.375 ± 0.145 µs before and 1.434 ± 0.135 µs after. The intervals overlap
+in both comparisons. A small slowdown remains possible.
+
+<details>
+<summary>Fingerprint measurements with one JMH worker</summary>
+
+| Input | Algorithm | Bytes | Before (µs) | After (µs) | Before B/op | After B/op |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Bytes | SHA256 | 128 | 0.807 ± 0.021 | 0.791 ± 0.018 | 696 | 696 |
+| Bytes | SHA256 | 1,024 | 1.309 ± 0.021 | 1.344 ± 0.074 | 696 | 696 |
+| Bytes | SHA256 | 10,240 | 6.731 ± 0.100 | 6.754 ± 0.103 | 697 | 696 |
+| Bytes | SHA256 | 102,400 | 60.367 ± 0.336 | 60.756 ± 0.464 | 732 | 704 |
+| Bytes | HMAC | 128 | 1.367 ± 0.035 | 1.305 ± 0.019 | 1,256 | 1,256 |
+| Bytes | HMAC | 1,024 | 1.831 ± 0.016 | 1.838 ± 0.039 | 1,256 | 1,256 |
+| Bytes | HMAC | 10,240 | 7.214 ± 0.058 | 7.319 ± 0.104 | 1,256 | 1,256 |
+| Bytes | HMAC | 102,400 | 61.576 ± 0.326 | 62.839 ± 1.361 | 1,224 | 1,280 |
+| String | SHA256 | 128 | 1.657 ± 0.019 | 1.649 ± 0.014 | 1,208 | 1,064 |
+| String | SHA256 | 1,024 | 3.470 ± 0.052 | 3.493 ± 0.076 | 3,056 | 2,060 |
+| String | SHA256 | 10,240 | 46.514 ± 0.498 | 46.131 ± 0.955 | 22,464 | 12,192 |
+| String | SHA256 | 102,400 | 459.479 ± 3.211 | 459.380 ± 11.702 | 216,003 | 113,587 |
+| String | HMAC | 128 | 2.192 ± 0.025 | 2.156 ± 0.013 | 1,768 | 1,624 |
+| String | HMAC | 1,024 | 4.001 ± 0.052 | 4.043 ± 0.145 | 3,648 | 2,608 |
+| String | HMAC | 10,240 | 46.975 ± 0.324 | 46.653 ± 0.582 | 23,012 | 12,768 |
+| String | HMAC | 102,400 | 459.973 ± 2.463 | 456.089 ± 8.622 | 216,563 | 114,091 |
+
+</details>
+
+<details>
+<summary>Fingerprint measurements with 4 JMH workers</summary>
+
+| Input | Algorithm | Bytes | Before (µs) | After (µs) | Before B/op | After B/op |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Bytes | SHA256 | 128 | 0.776 ± 0.046 | 0.826 ± 0.078 | 664 | 688 |
+| Bytes | SHA256 | 1,024 | 1.448 ± 0.206 | 1.346 ± 0.039 | 688 | 664 |
+| Bytes | SHA256 | 10,240 | 6.667 ± 0.060 | 6.679 ± 0.060 | 664 | 688 |
+| Bytes | SHA256 | 102,400 | 60.806 ± 0.901 | 60.809 ± 0.512 | 710 | 713 |
+| Bytes | HMAC | 128 | 1.473 ± 0.067 | 1.506 ± 0.047 | 1,256 | 1,256 |
+| Bytes | HMAC | 1,024 | 2.012 ± 0.049 | 2.002 ± 0.087 | 1,256 | 1,200 |
+| Bytes | HMAC | 10,240 | 7.313 ± 0.059 | 7.488 ± 0.128 | 1,200 | 1,256 |
+| Bytes | HMAC | 102,400 | 61.127 ± 0.688 | 61.298 ± 0.753 | 1,200 | 1,256 |
+| String | SHA256 | 128 | 1.714 ± 0.063 | 1.669 ± 0.053 | 1,188 | 1,032 |
+| String | SHA256 | 1,024 | 3.937 ± 0.136 | 3.889 ± 0.207 | 3,084 | 2,016 |
+| String | SHA256 | 10,240 | 49.055 ± 1.526 | 50.129 ± 2.987 | 22,440 | 12,168 |
+| String | SHA256 | 102,400 | 490.631 ± 16.988 | 468.997 ± 54.119 | 215,970 | 113,569 |
+| String | HMAC | 128 | 2.346 ± 0.027 | 2.511 ± 0.187 | 1,768 | 1,624 |
+| String | HMAC | 1,024 | 4.587 ± 0.091 | 5.068 ± 0.656 | 3,648 | 2,608 |
+| String | HMAC | 10,240 | 49.466 ± 0.651 | 51.685 ± 6.258 | 23,000 | 12,744 |
+| String | HMAC | 102,400 | 478.536 ± 6.370 | 499.914 ± 47.772 | 216,505 | 114,089 |
+
+</details>
+
+<details>
+<summary>Fingerprint measurements with 8 JMH workers</summary>
+
+| Input | Algorithm | Bytes | Before (µs) | After (µs) | Before B/op | After B/op |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Bytes | SHA256 | 128 | 1.376 ± 0.056 | 1.562 ± 0.144 | 688 | 704 |
+| Bytes | SHA256 | 1,024 | 2.117 ± 0.128 | 2.269 ± 0.117 | 664 | 664 |
+| Bytes | SHA256 | 10,240 | 8.535 ± 0.249 | 8.936 ± 0.543 | 680 | 664 |
+| Bytes | SHA256 | 102,400 | 77.117 ± 0.429 | 78.163 ± 2.416 | 704 | 720 |
+| Bytes | HMAC | 128 | 2.535 ± 0.154 | 2.499 ± 0.085 | 1,256 | 1,256 |
+| Bytes | HMAC | 1,024 | 3.074 ± 0.058 | 3.131 ± 0.080 | 1,256 | 1,256 |
+| Bytes | HMAC | 10,240 | 9.783 ± 0.329 | 9.886 ± 0.233 | 1,268 | 1,256 |
+| Bytes | HMAC | 102,400 | 78.191 ± 0.725 | 79.182 ± 1.173 | 1,256 | 1,200 |
+| String | SHA256 | 128 | 2.432 ± 0.062 | 2.489 ± 0.055 | 1,188 | 1,060 |
+| String | SHA256 | 1,024 | 6.900 ± 0.182 | 6.882 ± 0.292 | 3,100 | 2,056 |
+| String | SHA256 | 10,240 | 84.284 ± 1.427 | 82.578 ± 1.824 | 22,408 | 12,164 |
+| String | SHA256 | 102,400 | 737.022 ± 2.859 | 713.030 ± 5.865 | 216,001 | 113,553 |
+| String | HMAC | 128 | 3.730 ± 0.275 | 3.618 ± 0.048 | 1,768 | 1,624 |
+| String | HMAC | 1,024 | 7.830 ± 0.141 | 7.633 ± 0.199 | 3,648 | 2,608 |
+| String | HMAC | 10,240 | 85.577 ± 2.247 | 84.388 ± 1.781 | 23,000 | 12,700 |
+| String | HMAC | 102,400 | 788.522 ± 75.543 | 781.553 ± 88.260 | 216,561 | 114,133 |
+
+</details>
+
 ## Check for regressions
 
 Keep the JSON files from `benchmarks/target/` outside the build directory before
