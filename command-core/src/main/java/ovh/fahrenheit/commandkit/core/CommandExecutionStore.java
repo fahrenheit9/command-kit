@@ -31,11 +31,14 @@ public interface CommandExecutionStore {
     /**
      * Executes a new submission or resolves an existing execution by its retry key.
      *
+     * All arguments are required. A null supplier result is a completed outcome
+     * and must be persisted and replayed just like a non-null value.
+     *
      * @param <R> the business result type for this submission
      * @param submission the business command, non-null retry key and fingerprint
      * @param candidate the receipt to persist if this submission is new
      * @param handler the business operation, invoked only for a new submission
-     * @return the stored result and receipt, marked with {@link CommandExecution#asReplay()} on retries
+     * @return a non-null execution, marked with {@link CommandExecution#asReplay()} on retries
      * @throws IdempotencyConflictException if the key already identifies different input
      */
     <R> CommandExecution<R> execute(CommandSubmission<R> submission, CommandReceipt candidate, Supplier<R> handler);

@@ -9,10 +9,10 @@ import java.util.Objects;
  * <p>Identical retries return the original receipt, including its execution ID
  * and acceptance time.
  *
- * @param commandId the server-generated execution identity
+ * @param commandId non-null server-generated execution identity
  * @param idempotencyKey the client-supplied retry key, or null for unkeyed execution
- * @param type the external command type name
- * @param acceptedAt the time the execution was accepted
+ * @param type non-null external command type name
+ * @param acceptedAt non-null time the execution was accepted
  */
 public record CommandReceipt(CommandId commandId, IdempotencyKey idempotencyKey,
                              String type, Instant acceptedAt) {

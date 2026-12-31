@@ -6,6 +6,11 @@ public interface CommandInterceptor {
     /**
      * Call {@link CommandChain#proceed()} once to continue, or short-circuit with a compatible
      * result or exception. A normal return may be stored for replay. Use finally for cleanup.
+     *
+     * @param <R> declared business result type
+     * @param command non-null command being dispatched
+     * @param chain non-null continuation
+     * @return the business result, possibly null even when the chain was short-circuited
      */
     <R> R intercept(Command<R> command, CommandChain<R> chain);
 

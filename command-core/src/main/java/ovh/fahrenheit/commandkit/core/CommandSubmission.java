@@ -6,14 +6,20 @@ import java.util.Objects;
  * Combines a business command with the metadata needed for idempotent execution.
  *
  * @param <R> result type of the submitted command
- * @param command the decoded business command
- * @param type the external command type name used for replay comparison
- * @param idempotencyKey the optional client-supplied retry key
- * @param fingerprint the versioned input fingerprint, required for keyed submissions
+ * @param command non-null decoded business command
+ * @param type non-null external command type name used for replay comparison
+ * @param idempotencyKey client retry key, or null for an unkeyed submission
+ * @param fingerprint versioned input fingerprint, null exactly when the key is null
  */
 public record CommandSubmission<R>(Command<R> command, String type, IdempotencyKey idempotencyKey,
                                    CommandFingerprint fingerprint) {
 
+    /**
+     * Creates a submission with either both retry fields or neither.
+     *
+     * @throws NullPointerException if command or type is null, or a key lacks a fingerprint
+     * @throws IllegalArgumentException if a fingerprint is supplied without a key
+     */
     public CommandSubmission {
         Objects.requireNonNull(command, "Command is required");
         Objects.requireNonNull(type, "Command type is required");

@@ -54,7 +54,8 @@ public class CommandGateway {
     }
 
     /**
-     * Configures the key policy and optional scope.
+     * Configures the key policy and optional scope. A null resolver selects global scope.
+     * A null store is allowed only with disabled idempotency and no resolver.
      *
      * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
      *             Set authorizer, executionStore, clock and idempotencyPolicy. Set scopeResolver when present.
@@ -66,7 +67,9 @@ public class CommandGateway {
     }
 
     /**
-     * An explicit metadata provider takes precedence over the bus provider.
+     * A null metadata provider falls back to the bus provider, if present.
+     * A null resolver selects global scope. A null store requires disabled
+     * idempotency and no resolver.
      *
      * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
      *             Set the execution options and use metadataProvider to override bus metadata.
@@ -132,8 +135,9 @@ public class CommandGateway {
      * Authorization, store and dispatch failures propagate to the caller.
      *
      * @param <R> business result type
-     * @param submission command and transport identity, including comparison data for keyed calls
-     * @return the original receipt and result on replay, otherwise the new execution
+     * @param submission non-null command submission, including comparison data for keyed calls
+     * @return a non-null execution with a possibly null result. Replays preserve both
+     *         the original receipt and the result.
      * @throws IdempotencyPolicyException if a required key is absent or keys are disabled and one is supplied
      * @throws IdempotencyConflictException if the reserved key identifies different input
      * @throws IllegalStateException if the configured resolver cannot supply a valid non-global scope
@@ -146,7 +150,10 @@ public class CommandGateway {
         return CommandContext.execute(provider, context -> executeInContext(submission, context));
     }
 
-    /** Builds immutable gateways. Each build snapshots observers in registration order. */
+    /**
+     * Builds immutable gateways and snapshots observers in registration order.
+     * Omit optional settings. All setters reject null.
+     */
     public static final class Builder {
 
         private final CommandBus commands;
