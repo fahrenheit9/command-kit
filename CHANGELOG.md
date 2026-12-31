@@ -2,6 +2,10 @@
 
 ## Unreleased — 0.7.0
 
+- Add an [optional concurrent rollback check](command-store-testkit/README.md#optional-concurrent-rollback)
+  for execution stores. The PostgreSQL example also tests lock timeouts and
+  retries after connection loss or a missing commit acknowledgement.
+
 - Apply the Spring `CommandAuthorizer` bean to direct and nested dispatch as well
   as gateway attempts. Review [internal callers and custom gateways](docs/guide/security.md#programmatic-authorization)
   before upgrading.

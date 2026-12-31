@@ -12,7 +12,9 @@ import ovh.fahrenheit.commandkit.store.testkit.ScopedExecutionStoreContract;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Simulates an isolated transaction per caller for testing the contract itself. */
 class StoreContractTest extends ScopedExecutionStoreContract {
@@ -49,6 +51,36 @@ class StoreContractTest extends ScopedExecutionStoreContract {
     @Override
     protected void writeEffect(String text) {
         pending.set(pending.get() + 1);
+    }
+
+    @Test
+    void contenderTakesOverAfterRollback() throws Exception {
+        // Act & Assert
+        verifyConcurrentRollback(() -> { });
+    }
+
+    @Test
+    void rejectsEffectsThatEscapeRollback() {
+        // Arrange
+        var leaked = new AtomicInteger();
+        var broken = new StoreContractTest() {
+            @Override
+            protected int committedEffects() {
+                return leaked.get();
+            }
+
+            @Override
+            protected void writeEffect(String text) {
+                leaked.incrementAndGet();
+            }
+        };
+
+        // Act
+        var failure = assertThrows(AssertionError.class, () -> broken.verifyConcurrentRollback(() -> { }));
+
+        // Assert
+        assertEquals(2, leaked.get());
+        assertTrue(failure.getMessage().contains("Only the contender may commit an effect"));
     }
 
     @Test

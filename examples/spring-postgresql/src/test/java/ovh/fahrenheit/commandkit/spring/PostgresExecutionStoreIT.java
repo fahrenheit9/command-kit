@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionSystemException;
+import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -69,6 +70,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
+
+    private static final String FIRST = "first";
+
+    private static final String SECOND = "second";
+
+    private static final String COMMITTED = "committed";
+
+    private static final String EFFECTS_SQL = "SELECT message FROM effects";
+
+    private static final String LOCK_NOT_AVAILABLE = "55P03";
 
     private static final String CONTEXT_PATH = "/api";
 
@@ -266,12 +277,12 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
     @Test
     void commitFailureReleasesTheReservationAndRollsBackBusinessWrites() {
         // Arrange
-        var request = submission("first");
+        var request = submission(FIRST);
 
         // Act & Assert
         assertThatThrownBy(() -> store.execute(request, receipt(), () -> {
-            writeEffect("first");
-            writeEffect("first");
+            writeEffect(FIRST);
+            writeEffect(FIRST);
 
             return "duplicate";
         })).isInstanceOf(DataIntegrityViolationException.class).hasRootCauseInstanceOf(SQLException.class);
@@ -279,7 +290,7 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
 
         // Act
         var retry = store.execute(request, receipt(), () -> {
-            writeEffect("first");
+            writeEffect(FIRST);
 
             return "ok";
         });
@@ -290,15 +301,93 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
     }
 
     @Test
+    void blockedContenderAcquiresTheKeyAfterRollback() throws Exception {
+        // Act
+        verifyConcurrentRollback(this::awaitBlockedReservation);
+
+        // Assert
+        assertThat(jdbc.queryForList(EFFECTS_SQL, String.class)).containsExactly(FIRST);
+    }
+
+    @Test
+    void lockTimeoutSkipsDispatchAndRetryReplaysTheOwner() {
+        // Arrange
+        var request = submission(FIRST);
+        var independent = new TransactionTemplate(manager);
+        independent.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        var contender = new PostgresExecutionStore(sql, manager, TEXT);
+
+        // Act
+        var winner = new TransactionTemplate(manager).execute(status -> {
+            var pending = store.execute(request, receipt(), () -> {
+                writeEffect(FIRST);
+
+                return COMMITTED;
+            });
+
+            // Act & Assert
+            assertThatThrownBy(() -> independent.executeWithoutResult(other -> {
+                jdbc.execute("SET LOCAL lock_timeout = '250ms'");
+                jdbc.execute("SET LOCAL statement_timeout = '3s'");
+                contender.execute(request, receipt(), this::unexpected);
+            })).rootCause().isInstanceOfSatisfying(SQLException.class,
+                    error -> assertThat(error.getSQLState()).isEqualTo(LOCK_NOT_AVAILABLE));
+
+            return pending;
+        });
+
+        // Act
+        var retry = contender.execute(request, receipt(), this::unexpected);
+
+        // Assert
+        assertThat(winner.replayed()).isFalse();
+        assertThat(retry).isEqualTo(winner.asReplay());
+        assertThat(committedEffects()).isOne();
+    }
+
+    @Test
+    void lostCommitAcknowledgementReplaysTheDurableResult() {
+        // Arrange
+        var request = submission(FIRST);
+        var original = receipt();
+        var lostReply = new TransactionSystemException("Commit acknowledgement lost");
+        var unreliable = new DataSourceTransactionManager(source) {
+            @Override
+            protected void doCommit(DefaultTransactionStatus status) {
+                super.doCommit(status);
+                throw lostReply;
+            }
+        };
+        var writer = new PostgresExecutionStore(sql, unreliable, TEXT);
+
+        // Act & Assert
+        assertThatThrownBy(() -> writer.execute(request, original, () -> {
+            writeEffect(FIRST);
+
+            return COMMITTED;
+        })).isSameAs(lostReply);
+
+        // Act
+        var recovered = store.execute(request, receipt(), this::unexpected);
+
+        // Assert
+        assertThat(recovered.replayed()).isTrue();
+        assertThat(recovered.receipt()).isEqualTo(original);
+        assertThat(recovered.result()).isEqualTo(COMMITTED);
+        assertThat(jdbc.queryForList(EFFECTS_SQL, String.class)).containsExactly(FIRST);
+    }
+
+    @Test
     void disconnectedTransactionCanBeRetriedFromAnotherInstance() {
         // Arrange
-        var request = submission("first");
+        var request = submission(FIRST);
+        var abandoned = receipt();
         var restarted = new PostgresExecutionStore(sql, new DataSourceTransactionManager(source), TEXT);
 
         // Act & Assert
         assertThatThrownBy(() -> new TransactionTemplate(manager).executeWithoutResult(status -> {
-            store.execute(request, receipt(), () -> {
-                writeEffect("first");
+            store.execute(request, abandoned, () -> {
+                writeEffect(FIRST);
 
                 return "uncommitted";
             });
@@ -310,23 +399,30 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
             }
         })).isInstanceOf(TransactionSystemException.class);
 
+        // Assert
+        assertThat(committedEffects()).isZero();
+
         // Act
         var recovered = restarted.execute(request, receipt(), () -> {
-            writeEffect("second");
+            writeEffect(SECOND);
 
-            return "committed";
+            return COMMITTED;
         });
 
         // Assert
         assertThat(recovered.replayed()).isFalse();
-        assertThat(jdbc.queryForList("SELECT message FROM effects", String.class)).containsExactly("second");
+        assertThat(recovered.receipt().commandId()).isNotEqualTo(abandoned.commandId());
+        assertThat(recovered.result()).isEqualTo(COMMITTED);
+        assertThat(jdbc.queryForList(EFFECTS_SQL, String.class)).containsExactly(SECOND);
+
+        // Act & Assert
         assertThat(store.execute(request, receipt(), this::unexpected)).isEqualTo(recovered.asReplay());
     }
 
     @Test
     void cleanupBoundsEachBatch() {
         // Arrange
-        var request = submission("first");
+        var request = submission(FIRST);
         store.execute(request, receipt(), () -> "one");
         store.executeScoped(IdempotencyScope.of("another"), request, receipt(), () -> "two");
         var cutoff = Instant.parse("2030-01-01T00:00:00Z");
@@ -345,11 +441,11 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
         var broken = new PostgresExecutionStore(sql, manager, new ResultFormat<>(Write.class, "text", 1, value -> {
             throw new IllegalArgumentException("Invalid result");
         }, TEXT.decode()));
-        var request = submission("first");
+        var request = submission(FIRST);
 
         // Act & Assert
         assertThatThrownBy(() -> broken.execute(request, receipt(), () -> {
-            writeEffect("first");
+            writeEffect(FIRST);
 
             return "invalid";
         })).hasMessage("Invalid result");
@@ -360,14 +456,14 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
     @Test
     void outerRollbackAndRecursiveClaimsLeaveNoCommittedResult() {
         // Arrange
-        var request = submission("first");
+        var request = submission(FIRST);
 
         // Act
         new TransactionTemplate(manager).executeWithoutResult(status -> {
             store.execute(request, receipt(), () -> {
-                writeEffect("first");
+                writeEffect(FIRST);
 
-                return "first";
+                return FIRST;
             });
             status.setRollbackOnly();
         });
@@ -452,7 +548,7 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
     void cleanupSkipsActiveAndLockedRowsAndAllowsReuseOnlyAfterDeletion() throws Exception {
         // Arrange
         var clock = Clock.fixed(Instant.parse("2030-01-01T00:00:00Z"), ZoneOffset.UTC);
-        var request = submission("first");
+        var request = submission(FIRST);
         var cutoff = clock.instant();
         var tenant = IdempotencyScope.of("tenant");
 
@@ -493,6 +589,23 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
     ////////////////////
     // HELPER METHODS
     ////////////////////
+
+    private void awaitBlockedReservation() {
+        var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+        do {
+            var blocked = jdbc.queryForObject("""
+                    SELECT EXISTS (
+                        SELECT 1 FROM pg_stat_activity
+                        WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))
+                    )
+                    """, Boolean.class);
+            if (Boolean.TRUE.equals(blocked)) {
+                return;
+            }
+        } while (System.nanoTime() < deadline);
+
+        throw new AssertionError("The contender never waited for the owner");
+    }
 
     private ResultActions submit(String type, String data, UUID retryKey) throws Exception {
         return mvc.perform(post(COMMANDS_PATH).contextPath(CONTEXT_PATH).contentType(MediaType.APPLICATION_JSON).content("""

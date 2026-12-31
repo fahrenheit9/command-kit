@@ -196,3 +196,23 @@ uses `@ServiceConnection` to configure the test database and applies the same
 migrations as the application. An isolated schema exercises the V1 to V2 upgrade. The [shared JUnit contract](../../command-store-testkit/README.md) checks replay,
 concurrent reservations, conflicts, rollback, scoped keys and cleanup. Adapter tests
 cover transactions, connection loss, migration, scope isolation and cleanup.
+
+### Concurrent rollback and uncertain commits
+
+The owner checks `pg_blocking_pids` on its transaction connection before it
+rolls back. The contender then acquires the key. A separate test suspends
+the owner's transaction and starts another with a local 250 ms lock timeout
+and a three-second statement timeout. Only SQLSTATE `55P03` passes the check.
+The timed-out attempt must never dispatch.
+
+Each retry uses the same global scope, key and payload in a fresh transaction.
+
+| Failure | Expected recovery |
+| --- | --- |
+| Lock timeout followed by owner commit | Replay the owner's receipt and result. |
+| JDBC connection closed before commit | Execute once with a new receipt and replay it on the next retry. |
+| Transaction manager throws just after a real commit | Replay the original receipt and result without dispatch. |
+
+These tests control which side of commit fails at the JDBC or Spring boundary.
+They do not simulate packet loss, a server crash or failover. A production
+caller cannot infer the commit outcome from a connection error alone.

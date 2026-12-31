@@ -5,6 +5,8 @@ import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
+import ovh.fahrenheit.commandkit.core.CommandId;
+import ovh.fahrenheit.commandkit.core.CommandReceipt;
 import ovh.fahrenheit.commandkit.core.CommandFingerprinter;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
 import ovh.fahrenheit.commandkit.core.CommandSubmission;
@@ -32,6 +34,18 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 public abstract class ExecutionStoreContract {
 
+    private static final String TYPE = "write";
+
+    private static final String FIRST = "first";
+
+    private static final String DIFFERENT = "different";
+
+    private static final String SAVED_FIRST = "saved:first";
+
+    private static final int WAIT_SECONDS = 5;
+
+    private static final int COMPLETION_SECONDS = 10;
+
     /** Test command for hosts that register result formats by command class. */
     public record Write(String text) implements Command<String> {
     }
@@ -54,7 +68,7 @@ public abstract class ExecutionStoreContract {
     }
 
     protected final CommandSubmission<String> submission(String text) {
-        return new CommandSubmission<>(new Write(text), "write", key, CommandFingerprinter.SHA256.fingerprint(text));
+        return new CommandSubmission<>(new Write(text), TYPE, key, CommandFingerprinter.SHA256.fingerprint(text));
     }
 
     protected final CommandGateway gateway(CommandBus bus) {
@@ -69,7 +83,7 @@ public abstract class ExecutionStoreContract {
     protected final void replaysOriginalReceiptAndResultAcrossStores() {
         // Arrange
         var bus = writingBus();
-        var request = submission("first");
+        var request = submission(FIRST);
 
         // Act
         var first = gateway(bus).execute(request);
@@ -77,9 +91,9 @@ public abstract class ExecutionStoreContract {
 
         // Assert
         assertFalse(first.replayed());
-        assertEquals("saved:first", first.result());
+        assertEquals(SAVED_FIRST, first.result());
         assertEquals(key, first.receipt().idempotencyKey());
-        assertEquals("write", first.receipt().type());
+        assertEquals(TYPE, first.receipt().type());
         assertEquals(first.asReplay(), retry);
         assertEquals(1, committedEffects());
     }
@@ -93,8 +107,8 @@ public abstract class ExecutionStoreContract {
         }).build();
 
         // Act
-        var first = gateway(bus).execute(submission("first"));
-        var retry = gateway(writingBus()).execute(submission("first"));
+        var first = gateway(bus).execute(submission(FIRST));
+        var retry = gateway(writingBus()).execute(submission(FIRST));
 
         // Assert
         assertNull(first.result());
@@ -106,12 +120,12 @@ public abstract class ExecutionStoreContract {
     protected final void rejectsChangedFingerprintOrTypeWithoutReplacingTheWinner() {
         // Arrange
         var bus = writingBus();
-        var request = submission("first");
+        var request = submission(FIRST);
         var first = gateway(bus).execute(request);
         var differentType = new CommandSubmission<>(request.command(), "write.v2", key, request.fingerprint());
 
         // Act & Assert
-        assertThrows(IdempotencyConflictException.class, () -> gateway(bus).execute(submission("different")));
+        assertThrows(IdempotencyConflictException.class, () -> gateway(bus).execute(submission(DIFFERENT)));
         assertThrows(IdempotencyConflictException.class, () -> gateway(bus).execute(differentType));
         assertEquals(first.asReplay(), gateway(bus).execute(request));
 
@@ -127,7 +141,7 @@ public abstract class ExecutionStoreContract {
             writeEffect(command.text());
             throw failure;
         }).build();
-        var request = submission("first");
+        var request = submission(FIRST);
 
         // Act & Assert
         assertSame(failure, assertThrows(IllegalStateException.class, () -> gateway(failing).execute(request)));
@@ -140,20 +154,82 @@ public abstract class ExecutionStoreContract {
 
         // Assert
         assertFalse(retry.replayed());
-        assertEquals("saved:first", retry.result());
+        assertEquals(SAVED_FIRST, retry.result());
         assertEquals(1, committedEffects());
     }
 
     @Test
     protected final void competingIdenticalSubmissionReplaysTheWinner() throws Exception {
         // Act & Assert
-        compete("first");
+        compete(FIRST);
     }
 
     @Test
     protected final void competingChangedSubmissionConflictsWithTheWinner() throws Exception {
         // Act & Assert
-        compete("different");
+        compete(DIFFERENT);
+    }
+
+    /**
+     * Optional contract for adapters that wait for an active owner to roll back.
+     * The owner runs the bounded probe after the contender reaches its reservation hook.
+     * Use a no-op probe when the adapter cannot expose lock state.
+     */
+    protected final void verifyConcurrentRollback(Runnable awaitBlockedContender) throws Exception {
+        // Arrange
+        var entered = new CountDownLatch(1);
+        var competing = new CountDownLatch(1);
+        var owner = newStore(() -> { });
+        var contender = newStore(competing::countDown);
+        var request = submission(FIRST);
+        var abandoned = candidate();
+        var winner = candidate();
+        var failure = new IllegalStateException("Abort the owner");
+        var calls = new AtomicInteger();
+        var pool = Executors.newFixedThreadPool(2, Thread.ofPlatform().daemon().factory());
+
+        try {
+            // Act
+            var original = pool.submit(() -> owner.execute(request, abandoned, () -> {
+                writeEffect("abandoned");
+                entered.countDown();
+                await(competing);
+                awaitBlockedContender.run();
+                throw failure;
+            }));
+            await(entered);
+            var waiting = pool.submit(() -> contender.execute(request, winner, () -> {
+                calls.incrementAndGet();
+                writeEffect(FIRST);
+
+                return SAVED_FIRST;
+            }));
+
+            // Act & Assert
+            var aborted = assertThrows(ExecutionException.class,
+                    () -> original.get(COMPLETION_SECONDS, TimeUnit.SECONDS));
+            assertSame(failure, aborted.getCause());
+
+            // Act
+            var committed = waiting.get(COMPLETION_SECONDS, TimeUnit.SECONDS);
+
+            // Assert
+            assertFalse(committed.replayed());
+            assertEquals(winner, committed.receipt());
+            assertEquals(SAVED_FIRST, committed.result());
+            assertEquals(1, calls.get());
+
+            // Act
+            var fresh = newStore(() -> { });
+            var retry = pool.submit(() -> fresh.execute(request, candidate(), () -> fail("Unexpected dispatch")))
+                    .get(COMPLETION_SECONDS, TimeUnit.SECONDS);
+
+            // Assert
+            assertEquals(committed.asReplay(), retry);
+            assertEquals(1, committedEffects(), "Only the contender may commit an effect");
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     /**
@@ -163,7 +239,7 @@ public abstract class ExecutionStoreContract {
     protected final void verifyExpiry(Supplier<Instant> completedAt, Consumer<Instant> deleteBefore) {
         // Arrange
         var bus = writingBus();
-        var request = submission("first");
+        var request = submission(FIRST);
         var original = gateway(bus).execute(request);
         var completion = completedAt.get();
 
@@ -175,7 +251,7 @@ public abstract class ExecutionStoreContract {
 
         // Act
         deleteBefore.accept(completion.plusSeconds(1));
-        var fresh = gateway(bus).execute(submission("different"));
+        var fresh = gateway(bus).execute(submission(DIFFERENT));
 
         // Assert
         assertFalse(fresh.replayed());
@@ -187,6 +263,10 @@ public abstract class ExecutionStoreContract {
     ////////////////////
     // HELPER METHODS
     ////////////////////
+
+    private CommandReceipt candidate() {
+        return new CommandReceipt(CommandId.random(), key, TYPE, clock().instant());
+    }
 
     private CommandBus writingBus() {
         return CommandBus.builder().register(Write.class, command -> {
@@ -218,17 +298,17 @@ public abstract class ExecutionStoreContract {
 
         try {
             // Act
-            var winner = pool.submit(() -> first.execute(submission("first")));
+            var winner = pool.submit(() -> first.execute(submission(FIRST)));
             await(entered);
             var contender = pool.submit(() -> second.execute(submission(input)));
-            var original = winner.get(10, TimeUnit.SECONDS);
+            var original = winner.get(COMPLETION_SECONDS, TimeUnit.SECONDS);
 
             // Assert
             assertFalse(original.replayed());
-            if (input.equals("first")) {
-                assertEquals(original.asReplay(), contender.get(10, TimeUnit.SECONDS));
+            if (input.equals(FIRST)) {
+                assertEquals(original.asReplay(), contender.get(COMPLETION_SECONDS, TimeUnit.SECONDS));
             } else {
-                var failure = assertThrows(ExecutionException.class, () -> contender.get(10, TimeUnit.SECONDS));
+                var failure = assertThrows(ExecutionException.class, () -> contender.get(COMPLETION_SECONDS, TimeUnit.SECONDS));
                 assertInstanceOf(IdempotencyConflictException.class, failure.getCause());
             }
 
@@ -241,7 +321,7 @@ public abstract class ExecutionStoreContract {
 
     private static void await(CountDownLatch latch) {
         try {
-            assertTrue(latch.await(5, TimeUnit.SECONDS), "Timed out waiting for the competing transaction");
+            assertTrue(latch.await(WAIT_SECONDS, TimeUnit.SECONDS), "Timed out waiting for the competing transaction");
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new AssertionError(interrupted);

@@ -60,6 +60,32 @@ rollback followed by retry, and two competing submissions with equal or
 different inputs. The scoped contract also checks global isolation, component
 order, case and ambiguous delimiters.
 
+## Optional concurrent rollback
+
+For adapters that wait for an active reservation, add a test like this one.
+
+```java
+@Test
+void contenderTakesOverAfterRollback() throws Exception {
+    // Act & Assert
+    verifyConcurrentRollback(this::awaitBlockedReservation);
+}
+```
+
+The owner writes an effect and waits for the second store to invoke
+`beforeReservation` on its own connection. The owner then runs your bounded
+probe inside its transaction before throwing to force rollback. The probe
+can check database lock state. Pass `() -> { }` if lock state is unavailable.
+That checks overlapping calls but cannot prove a database wait.
+
+The contender must commit once and a third store must replay its receipt
+and result without dispatch. Signals have a five-second limit and each
+future has a ten-second limit. Bound database waits independently because
+interrupting a Java worker may leave a database call running. If your store
+times out instead of waiting, test that path separately with a short lock
+timeout, no dispatch and a fresh retry after the owner resolves. Existing
+adapters need no new overrides.
+
 ## Optional expiration
 
 For stores with explicit cleanup, add a separate test. Supply the actual
