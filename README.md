@@ -12,6 +12,10 @@ Dispatch a command and get its typed result with Spring Boot, explicit Spring wi
 
 [Quick start](#quick-start) · [Modules](#choose-your-integration) · [Try a retry](#http-contract) · [Documentation](https://fahrenheit9.github.io/command-kit/) · [Javadoc](https://fahrenheit9.github.io/command-kit/javadoc/) · [Releases](https://github.com/fahrenheit9/command-kit/releases)
 
+> **Planned rename in 0.8.0.** We plan to rename Command Kit to **Writ**.
+> Keep your current Maven coordinates and Java imports for 0.7.0.
+> See [ADR 0016](docs/adr/0016-rename-to-writ.md) for the proposed migration.
+
 ## CQRS without prescribing your read side
 
 Command Query Responsibility Segregation (CQRS) separates writes from reads.

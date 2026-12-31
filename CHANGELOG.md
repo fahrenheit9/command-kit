@@ -2,6 +2,11 @@
 
 ## Unreleased — 0.7.0
 
+- We plan to release 0.8.0 under the name **Writ**. Version 0.7.0 keeps
+  the current Maven coordinates and Java packages. The proposed migration
+  requires updating both dependencies and imports, even with Maven relocation.
+  See [ADR 0016](docs/adr/0016-rename-to-writ.md) for the proposed mappings.
+
 - Group OpenAPI aliases by canonical command during generation and avoid a
   redundant UTF-8 copy when fingerprinting strings. See the [JMH comparison](docs/guide/benchmarks.md#openapi-and-fingerprint-comparison).
 

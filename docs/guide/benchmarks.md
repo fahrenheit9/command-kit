@@ -133,9 +133,9 @@ for either path. Replay protects against repeated business effects.
 
 ## OpenAPI and fingerprint comparison
 
-Measured on 31 December 2026 with 0.7.0-SNAPSHOT on the Steam Deck described
+Measured on 31 December 2026 during development of 0.7.0 on the Steam Deck described
 above. The reference used production code from
-[77ddf71](https://github.com/fahrenheit9/command-kit/commit/77ddf71) with
+[8994a3e](https://github.com/fahrenheit9/command-kit/commit/8994a3e2a586dcbd668221fd0061414052a44847) with
 the new benchmark fixtures. Both runs used the same JDK, heap, GC profiler
 and power profile. Each scenario ran in two JVM forks, each with four
 one-second warmups and five one-second measurements. Times below are means
