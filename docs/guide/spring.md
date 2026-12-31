@@ -34,6 +34,36 @@ class Commands {
 - Expose handler methods on the interface for JDK proxies. Keep methods overridable for class proxies. Declare `@CommandHandler` and any `@CommandAuthorize` directly on the concrete service method. Annotations on interfaces or inherited methods fail startup. The bus calls the final Spring proxy so transactional advice applies.
 - Call `bus.dispatch(new Greet("Ada"))` after singleton initialization. Invalid signatures and duplicate handlers fail startup. A missing handler throws `CommandHandlerNotFoundException` at dispatch.
 
+## Handlers behind a proxy
+
+In an application with Spring transaction management enabled, replace the
+greeting service above with this implementation. The JDK proxy exposes the
+method declared on `Greetings`. The scanner finds the handler on the concrete
+service and calls it through the proxy, so Spring opens the transaction.
+
+```java
+public interface Greetings {
+
+    String handle(Greet command);
+}
+
+@Service
+public class GreetingApplicationService implements Greetings {
+
+    @Override
+    @CommandHandler
+    @Transactional
+    public String handle(Greet command) {
+        return "Hello, " + command.name() + "!";
+    }
+}
+```
+
+With a JDK proxy, omitting `handle` from the interface makes the handler
+unreachable through the proxy. With a CGLIB class proxy the interface is
+optional, but the service and method must be non-final. In both cases,
+keep `@CommandHandler` and any `@CommandAuthorize` on the implementation.
+
 ## Handler initialization
 
 The scanner freezes the handler registry at startup. Since 0.4.0, startup fails if a
