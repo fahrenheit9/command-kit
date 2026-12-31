@@ -63,5 +63,5 @@ with TemporaryDirectory() as directory:
 """)
     run([*maven, "-DfailIfNoTests=true", "test"], cwd=project, check=True)
     report = ET.parse(project / "target/surefire-reports/TEST-consumer.StoreContractTest.xml")
-    if len(report.findall("testcase")) < 8 or report.findall("testcase/skipped"):
+    if len(report.findall("testcase")) < 10 or report.findall("testcase/skipped"):
         raise SystemExit("The consumer did not run the full store contract")
