@@ -49,6 +49,8 @@ import static org.mockito.Mockito.when;
 
 class CommandProxyTest {
 
+    private static final String INSPECT_NAME = "inspect";
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void dispatchPreservesSecurityAndTransactions(boolean classProxy) {
@@ -133,7 +135,7 @@ class CommandProxyTest {
         var gateway = new CommandGateway((CommandBus) factory.getProxy());
 
         // Act
-        var execution = gateway.execute(new CommandSubmission<>(new Inspect(), "inspect"));
+        var execution = gateway.execute(new CommandSubmission<>(new Inspect(), INSPECT_NAME));
 
         // Assert
         assertThat(calls).hasValue(1);
@@ -144,14 +146,19 @@ class CommandProxyTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void retryingDispatchThroughTheProxyKeepsTheGatewayAttempt(boolean classProxy) {
+    void proxyRetryRestoresTheGatewayAttemptAfterSameInstanceChildFailure(boolean classProxy) {
         // Arrange
         var attempts = new ArrayList<CommandContext>();
+        var child = CommandBus.builder().register(Inspect.class, command -> {
+            attempts.add(CommandContext.current().orElseThrow());
+
+            throw new IllegalStateException("Transient failure");
+        }).build();
         var delegate = CommandBus.builder().register(Inspect.class, command -> {
             var context = CommandContext.current().orElseThrow();
             attempts.add(context);
             if (attempts.size() == 1) {
-                throw new IllegalStateException("Transient failure");
+                return child.dispatch(command);
             }
 
             return context;
@@ -170,10 +177,17 @@ class CommandProxyTest {
         var gateway = new CommandGateway((CommandBus) factory.getProxy());
 
         // Act
-        var execution = gateway.execute(new CommandSubmission<>(new Inspect(), "inspect"));
+        var execution = gateway.execute(new CommandSubmission<>(new Inspect(), INSPECT_NAME));
 
         // Assert
-        assertThat(attempts).containsExactly(execution.result(), execution.result());
+        assertThat(attempts).hasSize(3);
+        var parent = attempts.getFirst();
+        var failedChild = attempts.get(1);
+        assertThat(failedChild.commandId()).isNotEqualTo(parent.commandId());
+        assertThat(failedChild.causationId()).isEqualTo(parent.commandId());
+        assertThat(failedChild.metadata()).isSameAs(parent.metadata());
+        assertThat(attempts.getLast()).isSameAs(parent);
+        assertThat(execution.result()).isSameAs(parent);
         assertThat(execution.result().commandId()).isEqualTo(execution.receipt().commandId());
         assertThat(execution.result().causationId()).isNull();
         assertThat(CommandContext.current()).isEmpty();
@@ -198,7 +212,7 @@ class CommandProxyTest {
                     var key = new IdempotencyKey(UUID.randomUUID());
 
                     // Act
-                    var execution = gateway.execute(new CommandSubmission<>(new Inspect(), "inspect", key,
+                    var execution = gateway.execute(new CommandSubmission<>(new Inspect(), INSPECT_NAME, key,
                             CommandFingerprinter.SHA256.fingerprint("{}")));
 
                     // Assert

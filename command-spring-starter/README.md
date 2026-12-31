@@ -1,7 +1,8 @@
 # Spring Boot starter
 
 Add `ovh.fahrenheit.commandkit:command-spring-starter` to a Java 21+ Spring Boot 4.2
-application. Start with the [local example](../examples/spring-bus). No annotation
+application to auto-configure a command bus for the write side of CQRS.
+Start with the [local example](../examples/spring-bus). No annotation
 or HTTP dependency is needed. The starter includes Jakarta validation support.
 
 The default gateway discovers ordered `CommandObserver` beans and an optional

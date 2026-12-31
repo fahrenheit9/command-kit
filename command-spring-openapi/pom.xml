@@ -12,7 +12,7 @@
 
     <artifactId>command-spring-openapi</artifactId>
     <name>command-spring-openapi</name>
-    <description>Optional OpenAPI 3.1 contracts for explicitly exposed Spring MVC commands.</description>
+    <description>OpenAPI 3.1 contracts for CQRS commands exposed through the Command Kit Spring MVC endpoint.</description>
 
     <dependencyManagement>
         <dependencies>

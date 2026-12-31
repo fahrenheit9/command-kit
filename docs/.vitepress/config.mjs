@@ -1,8 +1,17 @@
+import { renderMermaidSVG } from 'beautiful-mermaid'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 
 const repository = 'https://github.com/fahrenheit9/command-kit'
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
+const diagram = readme.match(/<!-- cqrs -->\s*```mermaid\s+([\s\S]*?)```/)
+if (!diagram) {
+  throw new Error('Expected a CQRS Mermaid diagram in README.md')
+}
+
+const svg = renderMermaidSVG(diagram[1], { padding: 16, layerSpacing: 28, font: 'system-ui' })
+const cqrsImage = 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')
+
 const [published, snapshot] = Array.from(readme.matchAll(/<version>(.*?)<\/version>/g), match => match[1])
 
 const base = process.env.DOCS_BASE || '/command-kit/'
@@ -16,7 +25,7 @@ if (!stable || !snapshot?.endsWith('-SNAPSHOT')) {
 export default defineConfig({
   base,
   title: 'Command Kit',
-  description: 'A synchronous, type-safe command bus for Java 21 and Spring.',
+  description: 'A synchronous, type-safe command bus for the write side of CQRS in Java 21+, Spring Framework and Spring Boot.',
   srcExclude: ['adr/**'],
   head: [['link', { rel: 'icon', href: base + 'mark.svg' }]],
   markdown: {
@@ -40,6 +49,7 @@ export default defineConfig({
             .replaceAll(repository + '/blob/main/', repository + '/blob/v' + release + '/')
         }
         state.src = state.src.replaceAll('__STABLE__', stable).replaceAll('__SNAPSHOT__', snapshot)
+          .replaceAll('__CQRS_DIAGRAM__', cqrsImage)
       })
     }
   },

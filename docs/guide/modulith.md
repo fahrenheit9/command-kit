@@ -1,6 +1,6 @@
 # Spring Modulith and simple CQRS
 
-Use a typed command for a change and a regular Java interface for a read.
+This example uses Command Query Responsibility Segregation (CQRS). Command Kit handles the write side through typed commands. The application exposes reads through a regular Java interface.
 The [runnable application](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-modulith)
 creates a user, looks up the user and places an order. Both paths use the same H2 database.
 

@@ -12,7 +12,7 @@
 
     <artifactId>command-spring-starter</artifactId>
     <name>command-spring-starter</name>
-    <description>Spring Boot auto-configuration for local dispatch, validation, the command gateway and optional MVC endpoints.</description>
+    <description>Spring Boot starter for the write side of CQRS with a local command bus, validation, a command gateway and optional MVC endpoints.</description>
 
     <dependencyManagement>
         <dependencies>

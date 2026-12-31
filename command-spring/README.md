@@ -1,7 +1,7 @@
 # Explicit Spring integration
 
-Use `ovh.fahrenheit.commandkit:command-spring` for Spring Framework applications
-or explicit configuration. Local dispatch requires neither Spring MVC nor Jackson.
+Use `ovh.fahrenheit.commandkit:command-spring` to configure a CQRS command bus
+explicitly in Spring Framework applications. Local dispatch requires neither Spring MVC nor Jackson.
 For HTTP, add [command-spring-web](../command-spring-web/README.md). The
 [Boot starter](../command-spring-starter/README.md) configures the same bus automatically.
 

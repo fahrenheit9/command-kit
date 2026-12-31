@@ -12,7 +12,7 @@
 
     <artifactId>command-spring-web</artifactId>
     <name>command-spring-web</name>
-    <description>Spring MVC command endpoint, Jackson decoding and explicit HTTP configuration.</description>
+    <description>Spring MVC endpoint and Jackson decoding for CQRS commands explicitly exposed over HTTP with Command Kit.</description>
 
     <dependencyManagement>
         <dependencies>

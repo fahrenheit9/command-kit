@@ -9,7 +9,7 @@
     <packaging>pom</packaging>
 
     <name>Command Kit</name>
-    <description>Typed Java command handling with Spring integration and host-owned idempotency.</description>
+    <description>A type-safe Java command bus for the write side of CQRS with optional Spring integration and host-managed idempotency.</description>
     <url>https://github.com/${github.owner}/${github.repository}</url>
 
     <licenses>

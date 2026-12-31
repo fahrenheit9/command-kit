@@ -12,7 +12,7 @@
 
     <artifactId>command-test</artifactId>
     <name>command-test</name>
-    <description>Standalone test doubles for Command Kit.</description>
+    <description>Standalone test doubles for recording CQRS commands and testing gateway retries with Command Kit.</description>
 
     <dependencies>
         <dependency>
