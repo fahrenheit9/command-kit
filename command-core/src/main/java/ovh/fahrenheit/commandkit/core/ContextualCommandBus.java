@@ -3,7 +3,7 @@ package ovh.fahrenheit.commandkit.core;
 /**
  * Base for synchronous buses that participate in the gateway's command context.
  * Public dispatch starts a new attempt. A routing layer can forward the same
- * command to its delegate without creating an artificial child.
+ * command to its delegate without creating an artificial child. Forwarding preserves null results.
  */
 public abstract class ContextualCommandBus implements CommandBus {
 
@@ -12,7 +12,7 @@ public abstract class ContextualCommandBus implements CommandBus {
         return CommandContext.dispatch(command, metadataProvider(), () -> dispatchInContext(command));
     }
 
-    /** Optional host provider used when this bus starts a root command. */
+    /** Returns the root metadata provider, or null to use no provider. */
     protected CommandMetadataProvider metadataProvider() {
         return null;
     }
@@ -21,7 +21,7 @@ public abstract class ContextualCommandBus implements CommandBus {
         return bus instanceof ContextualCommandBus contextual ? contextual.metadataProvider() : null;
     }
 
-    /** Invoked with the attempt already bound to the calling thread. */
+    /** Runs inside the bound attempt and may return a null business result. */
     protected abstract <R> R dispatchInContext(Command<R> command);
 
     /** Continues the current attempt through a delegate bus. */

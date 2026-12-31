@@ -7,6 +7,8 @@ import java.util.List;
  * An ordered, case-sensitive namespace for client retry keys. Components remain
  * separate so embedded delimiters cannot make two different scopes equal.
  * The empty list is reserved for legacy global storage.
+ *
+ * @param components non-null list of non-null scope components
  */
 public record IdempotencyScope(List<String> components) {
 

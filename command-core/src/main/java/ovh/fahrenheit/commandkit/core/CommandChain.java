@@ -10,6 +10,8 @@ public interface CommandChain<R> {
 
     /**
      * Runs the remaining pipeline synchronously. Repeated calls can repeat business side effects.
+     *
+     * @return the downstream result, possibly null
      */
     R proceed();
 }

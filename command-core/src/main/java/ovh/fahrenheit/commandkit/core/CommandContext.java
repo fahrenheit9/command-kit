@@ -14,9 +14,9 @@ import java.util.function.Supplier;
  * Returning or throwing restores the previous context. Thread-local state does not
  * follow executor tasks. Pass approved metadata explicitly across thread boundaries.
  *
- * @param commandId server-generated ID of this attempt
+ * @param commandId non-null server-generated ID of this attempt
  * @param causationId immediate parent command ID, or null at the root
- * @param metadata immutable operation metadata shared by nested calls
+ * @param metadata non-null immutable operation metadata shared by nested calls
  */
 public record CommandContext(CommandId commandId, CommandId causationId, CommandMetadata metadata) {
 
@@ -50,6 +50,11 @@ public record CommandContext(CommandId commandId, CommandId causationId, Command
     /**
      * Supplies host metadata for root commands in the callback. Nested commands
      * inherit the current operation and cannot replace its metadata.
+     *
+     * @param <T> callback result type
+     * @param metadata non-null host metadata
+     * @param action non-null synchronous callback
+     * @return the callback result, including null
      */
     public static <T> T withMetadata(CommandMetadata metadata, Supplier<T> action) {
         Objects.requireNonNull(metadata, "Command metadata is required");

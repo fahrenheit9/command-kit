@@ -4,6 +4,6 @@ package ovh.fahrenheit.commandkit.core;
 @FunctionalInterface
 public interface IdempotencyScopeResolver {
 
-    /** Resolve a non-global scope from trusted host data or throw before lookup. */
+    /** Return a non-null, non-global scope. The gateway rejects null before store access. */
     IdempotencyScope resolve();
 }

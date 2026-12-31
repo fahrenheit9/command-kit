@@ -20,7 +20,10 @@ public interface CommandValidator<C extends Command<?>> {
      */
     void validate(C command);
 
-    /** Spring infers the target type when no explicit binding is supplied. */
+    /**
+     * Returns the bound type or null for an unbound validator. Spring can infer the type.
+     * The core pipeline requires a binding, for example via {@link #forType}.
+     */
     default Class<C> commandType() {
         return null;
     }

@@ -2,6 +2,8 @@
 
 A framework-neutral Java command bus for the write side of CQRS. Production code depends only on the JDK.
 
+See the [nullability inventory](NULLABILITY.md) for constructor inputs, results and extension callbacks.
+
 - `Command<R>`: typed business payload marker, with no transport or idempotency fields.
 - `CommandHandler`: runtime method metadata, with no Spring dependency.
 - `CommandBus` / `CommandDispatcher`: synchronous routing to one handler, returning the result type declared by the command.

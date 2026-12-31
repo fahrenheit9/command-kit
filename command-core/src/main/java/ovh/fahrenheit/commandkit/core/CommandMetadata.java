@@ -8,8 +8,8 @@ import java.util.UUID;
 /**
  * Immutable operation data supplied by the host.
  *
- * @param correlationId tracing ID, generated if absent
- * @param attributes host-defined attributes shared by nested commands
+ * @param correlationId tracing ID, generated when null so the accessor always returns a UUID
+ * @param attributes non-null host attributes with non-null keys and values
  */
 public record CommandMetadata(UUID correlationId, Map<String, String> attributes) {
 

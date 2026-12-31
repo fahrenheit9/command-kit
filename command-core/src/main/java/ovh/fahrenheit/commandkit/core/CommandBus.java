@@ -16,8 +16,9 @@ public interface CommandBus {
      * Validator and handler failures propagate to the caller.
      *
      * @param <R> declared business result type
-     * @param command command payload
-     * @return the handler result, or null for a void command
+     * @param command non-null command payload
+     * @return the business result, possibly null even for a non-void command
+     * @see CommandExecution
      * @throws CommandHandlerNotFoundException if dispatch reaches an unregistered type
      * @throws CommandValidationException if a business validator rejects the input
      */
