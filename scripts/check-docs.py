@@ -12,6 +12,7 @@ class Document(HTMLParser):
 
     def __init__(self, path):
         super().__init__()
+        self.cqrs_image = None
         self.ids = set()
         self.links = []
         self.text = []
@@ -22,6 +23,8 @@ class Document(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         values = dict(attrs)
+        if tag == "img" and "cqrs-diagram" in values.get("class", "").split():
+            self.cqrs_image = values.get("src", "")
         if "id" in values:
             self.ids.add(values["id"])
         for name in ("href", "src"):
@@ -37,6 +40,10 @@ if not (root / "index.html").is_file():
     raise SystemExit("Missing site. Run npm --prefix docs run build first.")
 documents = {path: Document(path) for path in root.rglob("*.html")}
 errors = []
+
+diagram = documents[root / "index.html"].cqrs_image
+if not diagram or not diagram.startswith("data:image/svg+xml;base64,"):
+    errors.append("Missing rendered CQRS diagram on the home page")
 
 reference = root / "javadoc"
 packages = reference / "ovh/fahrenheit/commandkit"
