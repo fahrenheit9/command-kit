@@ -33,4 +33,4 @@ final class GreetValidator implements CommandValidator<Greet> {
 
 In plain Spring, provide a `jakarta.validation.Validator` bean for constraint checks. When Spring cannot infer the command type, use `CommandValidator.forType(Greet.class, validator)` or implement `commandType()`. Unresolved types fail startup. A validation failure skips the handler. Your application maps business errors to HTTP responses.
 
-Command Kit runs synchronously. A store replay skips this entire pipeline. Spring retry advice can invoke the handler more than once within a reservation. Make those attempts safe before enabling retries.
+Writ runs synchronously. A store replay skips this entire pipeline. Spring retry advice can invoke the handler more than once within a reservation. Make those attempts safe before enabling retries.

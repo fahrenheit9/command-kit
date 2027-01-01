@@ -4,8 +4,8 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>ovh.fahrenheit.commandkit</groupId>
-        <artifactId>command-kit-parent</artifactId>
+        <groupId>ovh.fahrenheit.writ</groupId>
+        <artifactId>writ-parent</artifactId>
         <version>0.8.0-SNAPSHOT</version>
         <relativePath>../../pom.xml</relativePath>
     </parent>
@@ -34,15 +34,15 @@
 
     <dependencies>
         <dependency>
-            <groupId>ovh.fahrenheit.commandkit</groupId>
-            <artifactId>command-test</artifactId>
+            <groupId>ovh.fahrenheit.writ</groupId>
+            <artifactId>writ-test</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
 
         <dependency>
-            <groupId>ovh.fahrenheit.commandkit</groupId>
-            <artifactId>command-store-testkit</artifactId>
+            <groupId>ovh.fahrenheit.writ</groupId>
+            <artifactId>writ-store-testkit</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
@@ -53,7 +53,7 @@
         </dependency>
 
         <dependency>
-            <groupId>ovh.fahrenheit.commandkit</groupId>
+            <groupId>ovh.fahrenheit.writ</groupId>
             <artifactId>spring-demo</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -140,7 +140,7 @@
                             </properties>
                         </database>
                         <target>
-                            <packageName>ovh.fahrenheit.commandkit.example.postgresql.generated</packageName>
+                            <packageName>ovh.fahrenheit.writ.example.postgresql.generated</packageName>
                             <directory>${project.build.directory}/generated-sources/jooq</directory>
                         </target>
                     </generator>

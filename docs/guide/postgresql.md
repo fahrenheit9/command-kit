@@ -1,6 +1,6 @@
 # Retry a command with PostgreSQL
 
-The [Spring Boot example](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-postgresql)
+The [Spring Boot example](https://github.com/fahrenheit9/writ/tree/main/examples/spring-postgresql)
 uses Flyway to create the tables and jOOQ to write users and receipts. The host owns the
 schema, transaction and result codecs. For a dashboard and traces, use the separate
 [observability stack](./postgresql-observability).
@@ -15,10 +15,10 @@ export SPRING_DATASOURCE_USERNAME=demo
 export SPRING_DATASOURCE_PASSWORD="$(openssl rand -hex 24)"
 export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:15432/demo
 export DEMO_HMAC_KEY="$(openssl rand -base64 32)"
-docker run --rm -d --name command-kit-demo -p 127.0.0.1:15432:5432 \
+docker run --rm -d --name writ-demo -p 127.0.0.1:15432:5432 \
   -e POSTGRES_USER=demo -e POSTGRES_PASSWORD="$SPRING_DATASOURCE_PASSWORD" postgres:17-alpine
 mvn -pl examples/spring-postgresql -am package
-docker exec command-kit-demo pg_isready -U demo
+docker exec writ-demo pg_isready -U demo
 java -jar examples/spring-postgresql/target/spring-postgresql-*.jar --server.address=127.0.0.1 --server.port=18056
 ```
 
@@ -26,7 +26,7 @@ The example uses port 18056 to coexist with the in-memory demo. PostgreSQL 17 ma
 the integration tests. jOOQ can log a dialect version warning on this version.
 
 Wait for PostgreSQL to accept connections before starting Java. All replicas need the
-same HMAC secret to compare [fingerprints](https://github.com/fahrenheit9/command-kit/blob/main/docs/adr/0013-command-fingerprints.md).
+same HMAC secret to compare [fingerprints](https://github.com/fahrenheit9/writ/blob/main/docs/adr/0013-command-fingerprints.md).
 Changing it during the retry window can turn a valid retry into a conflict.
 
 ## Replay and conflict
@@ -73,7 +73,7 @@ a different scope is independent. Authorization runs even on replay.
 
 ## Inject failures and verify rollback
 
-Run the [integration tests](https://github.com/fahrenheit9/command-kit/blob/main/examples/spring-postgresql/src/test/java/ovh/fahrenheit/commandkit/spring/PostgresExecutionStoreIT.java)
+Run the [integration tests](https://github.com/fahrenheit9/writ/blob/main/examples/spring-postgresql/src/test/java/ovh/fahrenheit/writ/spring/PostgresExecutionStoreIT.java)
 from the repository root. Testcontainers creates an isolated database, so the HTTP demo can stay stopped.
 
 ```bash
@@ -106,6 +106,6 @@ versions and restrict access to stored results and keys.
 A database rollback cannot retract an email or broker publication. Write an outbox
 record alongside the user and receipt, then let a relay deliver committed records.
 A crash after delivery can cause redelivery. Deduplicate by stable event ID at the consumer.
-See [execution guarantees](https://github.com/fahrenheit9/command-kit/blob/main/docs/adr/0014-execution-guarantees.md).
+See [execution guarantees](https://github.com/fahrenheit9/writ/blob/main/docs/adr/0014-execution-guarantees.md).
 
-Stop Java and run `docker stop command-kit-demo` to discard the disposable database.
+Stop Java and run `docker stop writ-demo` to discard the disposable database.

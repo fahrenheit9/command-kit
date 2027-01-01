@@ -13,8 +13,8 @@ check_route() (
     local expected="${context}${route}"
     java -jar examples/spring-demo/target/spring-demo-*-exec.jar \
         --server.address=127.0.0.1 --server.port="$port" \
-        --server.servlet.context-path="$context" --commandkit.web.path="$route" \
-        --commandkit.web.openapi.enabled=true &
+        --server.servlet.context-path="$context" --writ.web.path="$route" \
+        --writ.web.openapi.enabled=true &
     local server=$!
     trap 'kill "$server" 2>/dev/null || true; wait "$server" || true' EXIT
     local document="$origin$expected/openapi.json"

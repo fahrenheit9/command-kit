@@ -1,6 +1,6 @@
 # ADR 0016 — Rename the project to Writ
 
-**Status** · Proposed
+**Status** · Accepted
 
 ## Context
 
@@ -51,6 +51,10 @@ The starter follows the `<name>-spring-boot-starter` convention for third-party 
 | `CommandKitAutoConfiguration` | `WritAutoConfiguration` |
 | `CommandKitWebAutoConfiguration` | `WritWebAutoConfiguration` |
 | `CommandKitProperties` | `WritProperties` |
+
+The Spring Web adapter owns `ovh.fahrenheit.writ.spring.web` and its own
+`internal` package, as decided in [ADR 0019](0019-java-api-boundaries.md).
+The other Spring adapter keeps `ovh.fahrenheit.writ.spring`.
 
 ### Configuration and telemetry
 

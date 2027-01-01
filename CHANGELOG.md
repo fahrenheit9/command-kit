@@ -2,13 +2,22 @@
 
 ## Unreleased — 0.8.0
 
+- Rename Command Kit to Writ. [Migrate dependencies, imports, configuration
+  and telemetry](docs/guide/migration.md). Spring Web has its own Java package.
+  The HTTP contract and stored fingerprint format remain unchanged.
+
 - Remove the four-, six- and seven-argument `CommandGateway` constructors and
   all three `withObservers` overloads. [Move configuration to the builder](docs/guide/idempotency.md#migrate-existing-gateways).
 - Remove `NoResult`. [Migrate to `Command<Void>`](docs/guide/http.md#commands-without-results)
   and convert stored acknowledgements before retiring the legacy codec.
   Both removals break source and binary compatibility. Update callers and recompile.
 - Document the [supported Java API and classpath decision](docs/adr/0019-java-api-boundaries.md).
-  The API comparison now uses the seven published 0.7.1 libraries.
+  The final comparison before the rename used the seven published 0.7.1 libraries.
+  Writ starts a new compatibility baseline after 0.8.0 reaches Central.
+
+## 0.7.1
+
+- Restore the CQRS diagram on the documentation home page.
 
 ## 0.7.0
 
@@ -20,7 +29,7 @@
 - Group OpenAPI aliases by canonical command during generation and avoid a
   redundant UTF-8 copy when fingerprinting strings. See the [JMH comparison](docs/guide/benchmarks.md#openapi-and-fingerprint-comparison).
 
-- Add an [optional concurrent rollback check](command-store-testkit/README.md#optional-concurrent-rollback)
+- Add an [optional concurrent rollback check](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-store-testkit/README.md#optional-concurrent-rollback)
   for execution stores. The PostgreSQL example also tests lock timeouts and
   retries after connection loss or a missing commit acknowledgement.
 
@@ -61,7 +70,7 @@
 
 - Add a [non-blocking Java API comparison](CONTRIBUTING.md#public-api-advisory)
   against 0.5.0. Direct callers of removed `CommandController` exception handlers
-  need to [migrate to MVC advice](command-spring-web/README.md#migration-from-05x).
+  need to [migrate to MVC advice](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-spring-web/README.md#migration-from-05x).
 
 - Archive guides and Javadoc with each GitHub Release. Switch between stable,
   development and earlier guides while preserving the current page when available.
@@ -71,7 +80,7 @@
 - Publish aggregate Javadoc with the site and verify the Maven and Gradle quick starts.
   Add a PostgreSQL walkthrough for replay, concurrency and recovery.
 
-- Add [command-store-testkit](command-store-testkit/README.md) for reusable execution
+- Add [command-store-testkit](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-store-testkit/README.md) for reusable execution
   store checks covering replay, conflicts, concurrency, rollback, scoped keys
   and optional cleanup. The `command-test` helpers remain independent of JUnit.
 
@@ -90,7 +99,7 @@
   individual mappings. JSON string results are now quoted and escaped.
 - Reject null, global or invalid host scopes before store access with
   `IllegalStateException` (HTTP 500). Client key policy violations remain HTTP 400.
-  See [migration from 0.5.x](command-spring-web/README.md#migration-from-05x).
+  See [migration from 0.5.x](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-spring-web/README.md#migration-from-05x).
 
 ## 0.5.0
 
@@ -112,9 +121,9 @@
 - Fail at startup when a detectable lazy handler would be missing from the frozen Spring registry.
 - Split the documentation into searchable VitePress guides and preserve existing bookmarks.
 - Review existing Spring Security beans when upgrading. The default scanner now
-  applies [role hierarchies, role prefixes and permission evaluators](command-spring/README.md#customize-command-expressions)
+  applies [role hierarchies, role prefixes and permission evaluators](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-spring/README.md#customize-command-expressions)
   to `@CommandAuthorize` on direct dispatch and before replay lookup.
-- **HTTP dependency change** — Add [command-spring-web](command-spring-web/README.md)
+- **HTTP dependency change** — Add [command-spring-web](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-spring-web/README.md)
   for MVC and Jackson decoding. The Boot starter configures HTTP when the web
   module is present and the endpoint is enabled. Java imports and the HTTP
   contract remain unchanged. Local Spring and Boot users need no changes.
@@ -124,7 +133,7 @@
 
 ## 0.3.0
 
-- Add [command-test](command-test/README.md) with a recording bus and a scoped in-memory execution store for tests. Existing APIs are unchanged.
+- Add [command-test](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-test/README.md) with a recording bus and a scoped in-memory execution store for tests. Existing APIs are unchanged.
 - Add a [PostgreSQL example](examples/spring-postgresql/README.md) using Spring Boot, Flyway and generated jOOQ classes
   with scoped reservations, versioned result formats, application-owned migrations
   and bounded cleanup. The optional `postgresql` profile runs integration tests in containers.
@@ -135,21 +144,21 @@
 
 - Redact retry keys in diagnostic strings, including receipts. Execution
   diagnostics show only the command ID and replay flag. Use the typed
-  accessors for storage. See [safe logging](command-core/README.md#safe-logging).
+  accessors for storage. See [safe logging](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-core/README.md#safe-logging).
 - Replace `CommandSubmission.payload()` with a versioned `CommandFingerprint`.
   HTTP retries compare submitted data including write-only properties.
   Configure HMAC for sensitive inputs. [Migrate stores and old keys](docs/adr/0013-command-fingerprints.md#consequences-and-migration)
   before upgrading.
 - Delegate required HTTP command fields to validators. Review existing commands
   for missing constraints before upgrading. An empty payload object can now
-  reach the handler. See [property semantics](command-spring/README.md#required-and-optional-properties).
+  reach the handler. See [property semantics](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-spring/README.md#required-and-optional-properties).
 - Preserve decimal precision and scale in HTTP commands and replay fingerprints.
   Reject unknown envelope fields, duplicate keys and implicit conversion of
   strings or floating-point numbers to integers.
 - Keep dispatch-only bus decorators independent of authorization. Spring
   checks handler access before replay even through nested decorators.
   Manual gateways with storage now require an explicit `CommandAuthorizer`.
-  See the [migration guide](command-spring/README.md#decorating-a-protected-bus).
+  See the [migration guide](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-spring/README.md#decorating-a-protected-bus).
 - Allow interceptors to narrow type matches with an optional command context
   predicate. Existing type-only interceptors keep their selection and order.
 - Authorize gateway submissions before retry lookup and enforce optional

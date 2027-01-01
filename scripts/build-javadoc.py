@@ -7,7 +7,7 @@ from xml.etree import ElementTree
 
 root = Path(__file__).resolve().parents[1]
 modules = ElementTree.parse(root / "pom.xml").findall("{*}modules/{*}module")
-libraries = [module.text for module in modules if module.text.startswith("command-")]
+libraries = [module.text for module in modules if module.text.startswith("writ-")]
 output = root / "target/reports/apidocs"
 if output.exists():
     shutil.rmtree(output)

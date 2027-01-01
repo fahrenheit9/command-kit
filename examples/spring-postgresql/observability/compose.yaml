@@ -1,4 +1,4 @@
-name: command-kit-observability
+name: writ-observability
 
 services:
   postgres:
@@ -27,7 +27,7 @@ services:
       SPRING_DATASOURCE_USERNAME: demo
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       DEMO_HMAC_KEY: ${DEMO_HMAC_KEY:?Generate the local demo .env first}
-      COMMANDKIT_OBSERVATION_ENABLED: "true"
+      WRIT_OBSERVATION_ENABLED: "true"
       MANAGEMENT_SERVER_PORT: "8081"
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,prometheus
       MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"
@@ -70,8 +70,8 @@ services:
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
-      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/command-kit/dashboard.json
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/writ/dashboard.json
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./grafana/dashboards:/etc/command-kit:ro
+      - ./grafana/dashboards:/etc/writ:ro
     depends_on: [prometheus, tempo]

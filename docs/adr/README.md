@@ -1,6 +1,6 @@
 # Architecture decision records
 
-These records follow the development history of Command Kit. The early
+These records follow Command Kit and its successor Writ. The early
 decisions were documented retrospectively. Within the initial implementation,
 the records move from project scope to dispatch and persistence.
 
@@ -25,14 +25,9 @@ decision can precede its implementation.
 | [0013](0013-command-fingerprints.md) | Fingerprint submitted command data | Replay equivalence and migration |
 | [0014](0014-execution-guarantees.md) | Coordinate keyed execution in one host transaction | Execution and rollback guarantees |
 | [0015](0015-audit-field-allowlist.md) | Keep command fields private by default in gateway observations | Gateway audit |
+| [0016](0016-rename-to-writ.md) | Rename Command Kit to Writ | 0.8.0 |
 | [0017](0017-command-http-contract.md) | Separate envelope metadata from business input and declare HTTP outcomes | MVC and OpenAPI alignment |
 | [0018](0018-jdk-only-core-nullability.md) | Keep command-core JDK-only when documenting nullability | Core API and extension contracts |
 | [0019](0019-java-api-boundaries.md) | Keep a classpath API and check internal dependencies | Java compatibility and JPMS |
 
-ADRs 0001 through 0015, 0017, 0018 and 0019 are accepted.
-
-## Proposed decisions
-
-| ADR | Proposal | Target release |
-| --- | --- | --- |
-| [0016](0016-rename-to-writ.md) | Rename Command Kit to Writ | 0.8.0 |
+ADRs 0001 through 0019 are accepted.

@@ -57,7 +57,7 @@ If you previously chained several `withObservers` calls, migrate only the last l
 
 ## Choose a key policy {#policy}
 
-**commandkit.idempotency.policy**
+**writ.idempotency.policy**
 
 | Policy | Key omitted | Valid key supplied |
 | --- | --- | --- |

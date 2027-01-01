@@ -18,8 +18,9 @@ class DocumentationAssertions:
     def check_examples(self, root, stable, snapshot):
         source = (root / "README.md").read_text()
         self.assertEqual(re.findall(r"<version>(.*?)</version>", source), [stable, snapshot])
-        self.assertIn(f"/command-spring-starter/{stable}", source)
-        self.assertIn(f"/command-kit/tree/v{stable}", source)
+        starter = "command-spring-starter" if stable.startswith("0.7.") else "writ-spring-boot-starter"
+        self.assertIn(f"/{starter}/{stable}", source)
+        self.assertIn(f"/writ/tree/v{stable}", source)
 
 
 class DocumentationTest(DocumentationAssertions, unittest.TestCase):
@@ -44,7 +45,7 @@ class PublicationModelTest(unittest.TestCase):
         parent = ET.parse(self.root / "pom.xml")
         self.assertIsNone(parent.find("{*}parent"))
 
-        for module in (".", "command-core"):
+        for module in (".", "writ-core"):
             with self.subTest(module=module):
                 pom = ET.parse(self.root / module / "pom.xml")
                 for dependency in pom.findall("{*}dependencies/{*}dependency"):
@@ -66,6 +67,25 @@ class PublicationModelTest(unittest.TestCase):
         for module in [".", *modules]:
             pom = ET.parse(self.root / module / "pom.xml")
             self.assertNotIn("org.openjdk.jmh", [group.text for group in pom.findall(".//{*}groupId")])
+
+    def test_legacy_relocations_target_the_parent_and_all_seven_libraries(self):
+        root = ET.parse(self.root / "pom.xml")
+        version = root.findtext("{*}version")
+        modules = {m.text for m in root.findall("{*}modules/{*}module") if m.text.startswith("writ-")}
+        modules.add(root.findtext("{*}artifactId"))
+        legacy = [m.text for m in root.findall(".//{*}module") if m.text.startswith("relocations/")]
+        self.assertEqual(len(legacy), 8)
+        targets = set()
+        for directory in legacy:
+            pom = ET.parse(self.root / directory / "pom.xml")
+            self.assertEqual(pom.findtext("{*}packaging"), "pom")
+            self.assertEqual(pom.findtext("{*}groupId"), "ovh.fahrenheit.commandkit")
+            self.assertEqual(pom.findtext("{*}artifactId"), Path(directory).name)
+            self.assertEqual(pom.findtext("{*}parent/{*}version"), version)
+            relocation = pom.find("{*}distributionManagement/{*}relocation")
+            self.assertEqual(relocation.findtext("{*}groupId"), "ovh.fahrenheit.writ")
+            targets.add(relocation.findtext("{*}artifactId"))
+        self.assertEqual(targets, modules)
 
     def test_examples_are_excluded_from_snapshot_and_release_deployment(self):
         for module in ET.parse(self.root / "pom.xml").findall("{*}modules/{*}module"):
@@ -90,7 +110,7 @@ class ReleaseTest(unittest.TestCase):
         </project>""")
         (self.root / "pom.xml").write_text("""
         <project xmlns="http://maven.apache.org/POM/4.0.0">
-            <groupId>ovh.fahrenheit.commandkit</groupId>
+            <groupId>ovh.fahrenheit.writ</groupId>
             <version>1.2.3</version>
             <properties><github.owner>fahrenheit9</github.owner></properties>
             <modules><module>core</module></modules>

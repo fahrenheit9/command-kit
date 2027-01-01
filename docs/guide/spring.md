@@ -25,7 +25,7 @@ With the starter, register the [greeting service](./spring) and inject `CommandB
 
 ```java
 @Configuration(proxyBeanMethods = false)
-@EnableCommandKit
+@EnableWrit
 class Commands {
 }
 ```

@@ -1,20 +1,20 @@
 # OpenAPI for commands
 
-Since 0.6.0, Command Kit can publish a standalone OpenAPI 3.1 JSON document.
+Writ can publish a standalone OpenAPI 3.1 JSON document.
 It describes the command POST route and only the names in the application's
 `CommandTypeRegistry`. Internal handlers stay out of the contract.
 
 ## Install the optional module
 
-Use the same Command Kit version for all modules. The OpenAPI artifact includes
-the MVC transport and Swagger Core 3. Applications using only `command-spring-web`
+Use the same Writ version for all modules. The OpenAPI artifact includes
+the MVC transport and Swagger Core 3. Applications using only `writ-spring-web`
 keep their existing dependencies. The Boot starter treats both artifacts as optional.
 
 ```xml
 <dependency>
-    <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-spring-openapi</artifactId>
-    <version>${command-kit.version}</version>
+    <groupId>ovh.fahrenheit.writ</groupId>
+    <artifactId>writ-spring-openapi</artifactId>
+    <version>${writ.version}</version>
 </dependency>
 ```
 
@@ -24,9 +24,9 @@ Install the [MVC endpoint](./http#enable-the-endpoint) and enable both options.
 The document is disabled by default, even when the command route is active.
 
 ```properties
-commandkit.web.enabled=true
-commandkit.web.openapi.enabled=true
-commandkit.web.path=/commands
+writ.web.enabled=true
+writ.web.openapi.enabled=true
+writ.web.path=/commands
 ```
 
 ```bash
@@ -53,17 +53,17 @@ to the browser-visible prefix.
 
 ## Explicit Spring MVC
 
-With `@EnableCommandKitWeb`, register this additional bean only when the
+With `@EnableWritWeb`, register this additional bean only when the
 document should be available. Use the same Jackson 3 mapper as the MVC
 message converter and the command decoder.
 
 ```java
-import ovh.fahrenheit.commandkit.spring.openapi.CommandOpenApiController;
+import ovh.fahrenheit.writ.spring.openapi.CommandOpenApiController;
 
 @Bean
 CommandOpenApiController commandOpenApiController(
         ObjectMapper mapper, CommandTypeRegistry registry, CommandGateway gateway,
-        @Value("${commandkit.web.path:/commands}") String path) {
+        @Value("${writ.web.path:/commands}") String path) {
     return new CommandOpenApiController(mapper, registry, gateway, path);
 }
 ```
@@ -85,7 +85,7 @@ CommandOpenApiController commandOpenApiController(
   with a local JSON pointer. Follow the mapping to select a result for a
   known request. Component numbers can change across builds.
 - Default 400, 401, 403, 409 and 500 responses use RFC 9457.
-  With `commandkit.web.validation-details=true`, the 400 schema also describes
+  With `writ.web.validation-details=true`, the 400 schema also describes
   optional `errors` entries with `field` and `code`, plus an optional business `code`.
   For a manually registered `CommandOpenApiController`, pass `true` as the fifth
   constructor argument when [validation feedback](./http#validation-feedback) is enabled.
@@ -96,7 +96,7 @@ CommandOpenApiController commandOpenApiController(
 For generated classes and a typed Angular service, see [TypeScript integration](./typescript).
 
 Start the [Spring demo](./examples) with
-`--commandkit.web.openapi.enabled=true`. Run this JavaScript in the browser
+`--writ.web.openapi.enabled=true`. Run this JavaScript in the browser
 console on the demo origin. The demo accepts `CreateUser.v1` as an alias.
 
 ```js

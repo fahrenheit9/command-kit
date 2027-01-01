@@ -1,6 +1,6 @@
 # Metrics, traces and structured logs
 
-Since 0.5.0, Command Kit can report gateway submissions, bus executions and
+Writ can report gateway submissions, bus executions and
 validation checks through a shared Micrometer `ObservationRegistry`. The host
 chooses the meter registry, tracing bridge, sampling and exporters. Both
 observation and logging are off by default. The core library remains JDK-only.
@@ -9,7 +9,7 @@ observation and logging are off by default. The core library remains JDK-only.
 
 ## Spring Boot
 
-In a Boot 4.2 application with the [Command Kit starter](./boot), use the
+In a Boot 4.2 application with the [Writ starter](./boot), use the
 application's existing observation registry. For example, add Actuator for
 metrics and the OpenTelemetry starter for traces if you need both.
 
@@ -27,9 +27,9 @@ metrics and the OpenTelemetry starter for traces if you need both.
 Enable the features independently in `application.properties`.
 
 ```properties
-commandkit.observation.enabled=true
-commandkit.logging.enabled=true
-logging.level.ovh.fahrenheit.commandkit.spring.CommandLoggingInterceptor=DEBUG
+writ.observation.enabled=true
+writ.logging.enabled=true
+logging.level.ovh.fahrenheit.writ.spring.CommandLoggingInterceptor=DEBUG
 ```
 
 When the Micrometer observation API is absent the starter skips telemetry.
@@ -46,15 +46,15 @@ durations together double counts work.
 
 | Timer and span name | One sample for | Values of the `outcome` tag |
 | --- | --- | --- |
-| `commandkit.submission` | Each gateway attempt from SUBMITTED to its terminal event | `success`, `replay`, `validation`, `authorization`, `conflict`, `missing_handler`, `business`, `infrastructure` |
-| `commandkit.execution` | Each entry into the bus interceptor, including rejected inputs | `success`, `validation`, `failure` |
-| `commandkit.validation` | Each Spring Jakarta validation pass and each matching typed validator | `success`, `validation`, `failure` |
+| `writ.submission` | Each gateway attempt from SUBMITTED to its terminal event | `success`, `replay`, `validation`, `authorization`, `conflict`, `missing_handler`, `business`, `infrastructure` |
+| `writ.execution` | Each entry into the bus interceptor, including rejected inputs | `success`, `validation`, `failure` |
+| `writ.validation` | Each Spring Jakarta validation pass and each matching typed validator | `success`, `validation`, `failure` |
 
 ### Dashboard impact in 0.7.0
 
 Existing metric names and allowed outcomes stay the same. When you adopt
 [`BusinessFailure`](./audit#classify-failures), marked rejections move from
-`infrastructure` or `validation` to `business` on `commandkit.submission` unless
+`infrastructure` or `validation` to `business` on `writ.submission` unless
 your classifier overrides the default. Spring also keeps Jakarta violations
 under `validation` if a classifier fails or returns null. Check alert thresholds
 and compare counts by outcome across the deployment. Alerts on all failed
@@ -77,7 +77,7 @@ To check the replay count locally with a Micrometer `MeterRegistry`, after at
 least one replay, use the following lookup.
 
 ```java
-long replays = meters.get("commandkit.submission")
+long replays = meters.get("writ.submission")
         .tag("outcome", "replay")
         .timer()
         .count();
@@ -91,16 +91,16 @@ parent. For a command with Jakarta validation, a trace can look like this.
 
 ```text
 caller
-├── commandkit.submission  success
-│   └── commandkit.execution  success
-│       └── commandkit.validation  success
-├── commandkit.submission  replay
-└── commandkit.submission  conflict
+├── writ.submission  success
+│   └── writ.execution  success
+│       └── writ.validation  success
+├── writ.submission  replay
+└── writ.submission  conflict
 ```
 
 Replay and conflict skip the bus. A nested gateway call inherits the active
 execution span. Failure spans receive a sanitized error containing only the
-category. The caller still receives the original exception. Command Kit sends
+category. The caller still receives the original exception. Writ sends
 no payload, result, external type name, retry key, audit fields or unique IDs
 to observation handlers. Keep custom registry filters and exporters consistent
 with the [audit field policy](./audit#allow-specific-command-fields).
@@ -120,8 +120,8 @@ For example, after building the repository, run the local demo.
 
 ```bash
 java -jar examples/spring-bus/target/spring-bus-*.jar \
-  --commandkit.logging.enabled=true \
-  --logging.level.ovh.fahrenheit.commandkit.spring.CommandLoggingInterceptor=DEBUG \
+  --writ.logging.enabled=true \
+  --logging.level.ovh.fahrenheit.writ.spring.CommandLoggingInterceptor=DEBUG \
   '--logging.pattern.level=%5p %kvp'
 ```
 
@@ -139,7 +139,7 @@ CommandTelemetry commandTelemetry(ObservationRegistry registry) {
 ```
 
 With a custom bus or gateway, register the same instance once at each boundary.
-This example uses the adapter from `command-spring` with a manually built bus.
+This example uses the adapter from `writ-spring` with a manually built bus.
 
 ```java
 var telemetry = new CommandTelemetry(registry);

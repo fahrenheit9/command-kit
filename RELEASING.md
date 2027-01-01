@@ -1,7 +1,35 @@
-# Publishing Command Kit
+# Publishing Writ
 
-Command Kit uses the Maven groupId `ovh.fahrenheit.commandkit`. Publishing requires access
+Writ uses the Maven groupId `ovh.fahrenheit.writ`. Publishing requires access
 to the verified `ovh.fahrenheit` namespace in Central Portal.
+
+## First Writ release
+
+1. Before merging, confirm ownership of the Central namespace and access to
+   the existing release environments. Check the eight new coordinates and
+   the legacy relocation coordinates at version 0.8.0. Rename the existing
+   GitHub repository to `fahrenheit9/writ` and update Git remotes. Keep the
+   0.7 maintenance branch and its original build. Check branch protections,
+   environment restrictions, publishing credentials and Pages permissions.
+2. [GitHub repository redirects](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)
+   do not redirect project Pages. Serve [the legacy redirect](scripts/legacy-pages-redirect.js)
+   from the owner site for requests under `/command-kit/`, for example on
+   its custom 404 page. Test paths, query strings, anchors and old Javadoc.
+   Avoid creating another repository at the old name because that would
+   break repository redirects.
+3. Preview 0.8.0 on main. Check the [migration guide](docs/guide/migration.md)
+   and the Maven and Gradle consumer tests. Only the v0.8.0 release enables
+   the eight relocation POMs at publication. The parent and seven Writ
+   libraries remain the regular publication set. Examples stay local.
+4. After Central serves all seven JARs, run
+   `python3 api-compatibility/pin-writ.py > target/writ-baseline.json`.
+   Review the artifact hashes against the release. Replace
+   `api-compatibility/baseline.json` with that file in a follow-up commit
+   and rerun the advisory. Until then the report shows a pending baseline.
+5. For a 0.7.x patch, use the workflow from `maintenance/0.7` with its
+   original group and asset names. Check that the release is archived and
+   the highest semantic version still owns the stable homepage. Do not
+   merge the rename into that line.
 
 ## One-time setup
 
@@ -65,7 +93,7 @@ A live **Prepare Release** run explicitly passes `dry_run=false` to publication.
    workflow explicitly dispatches Verify after advancing `main` to the next snapshot.
 4. To retry, run Verify on `main` with **Publish the verified snapshot from main**
    checked. Inspect the deployment summary and the
-   [starter metadata](https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/commandkit/command-spring-starter/maven-metadata.xml).
+   [starter metadata](https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/writ/writ-spring-boot-starter/maven-metadata.xml).
    Snapshots are mutable and expire. See the [consumer configuration](README.md#development-snapshots).
 
 ## Version policy
@@ -128,7 +156,7 @@ manual procedure below and keep the protections in place.
 4. Once the checks pass, tag that commit. **Pushing the tag triggers publication.**
 
    ```sh
-   git tag -a v0.3.0 -m "Command Kit 0.3.0"
+   git tag -a v0.3.0 -m "Writ 0.3.0"
    git push origin refs/tags/v0.3.0
    ```
 
@@ -146,7 +174,9 @@ manual procedure below and keep the protections in place.
 
 Starting with 0.6.0, verification builds the guide twice from the tag for the
 root and the permanent version URL. Both builds include Javadoc and local search.
-The GitHub Release job attaches `command-kit-docs.zip` at creation. Keep the
+The GitHub Release job attaches `writ-docs.zip` from 0.8.0 onward. Earlier
+releases use `command-kit-docs.zip`. Only the extracted copies of legacy
+pages are rebased to `/writ/` during site assembly. Keep the
 asset unchanged. Enable immutable releases in the repository settings when available.
 
 After publication, Verify on main assembles Pages from the development bundle
@@ -154,11 +184,11 @@ and all published stable GitHub Release assets from 0.6.0 onward. A missing or
 mismatched archive stops deployment. Restore the original verified asset before
 retrying Verify. Publish documentation corrections in a new patch.
 
-- `/command-kit/` serves the highest semantic version, including after a backport.
-- `/command-kit/0.6.0/` keeps that exact release and its own `javadoc/`.
-- `/command-kit/dev/` serves main with snapshot installation instructions.
-- `/command-kit/compatibility/` serves the optional main API advisory or an unavailable notice.
-- `/command-kit/coverage/` always serves the Java 25 report from main.
+- `/writ/` serves the highest semantic version, including after a backport.
+- `/writ/0.6.0/` keeps that exact release and its own `javadoc/`.
+- `/writ/dev/` serves main with snapshot installation instructions.
+- `/writ/compatibility/` serves the optional main API advisory or an unavailable notice.
+- `/writ/coverage/` always serves the Java 25 report from main.
 
 Before the first archive, the root also serves the development guide. A stable
 preparation commit on main defers Pages publication until the next snapshot.

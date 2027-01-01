@@ -41,10 +41,14 @@ else:
         sys.exit(f"Expected one stable dependency in {path}")
 
     previous = versions[0]
+    if "<!-- legacy-dependency -->" in source:
+        source = re.sub(r"<!-- legacy-dependency -->.*?<!-- end-legacy-dependency -->\n+", "", source, flags=re.S)
+        source = source.replace("ovh.fahrenheit.commandkit", "ovh.fahrenheit.writ")
+        source = source.replace("command-spring-starter", "writ-spring-boot-starter").replace("command-core", "writ-core")
     markers = [
         opening + previous + closing,
-        f"/command-spring-starter/{previous}",
-        f"/command-kit/tree/v{previous}",
+        f"/writ-spring-boot-starter/{previous}",
+        f"/writ/tree/v{previous}",
     ]
 
 for marker in markers:

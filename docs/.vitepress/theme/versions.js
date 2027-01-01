@@ -4,7 +4,7 @@ export const versions = shallowRef()
 let loading
 
 export function loadVersions() {
-  loading ??= fetch('/command-kit/versions.json', { cache: 'no-cache' })
+  loading ??= fetch('/writ/versions.json', { cache: 'no-cache' })
     .then(response => response.ok ? response.json() : null)
     .then(data => {
       versions.value = data
@@ -17,7 +17,7 @@ export function loadVersions() {
 export function switchVersion(path) {
   const relative = location.pathname.slice(import.meta.env.BASE_URL.length) || 'index.html'
   const pages = versions.value.pages[path]
-  const target = new URL('/command-kit/' + path, location.origin)
+  const target = new URL('/writ/' + path, location.origin)
   if (pages.includes(relative)) {
     if (relative !== 'index.html') {
       target.pathname += relative

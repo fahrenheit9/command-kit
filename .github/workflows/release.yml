@@ -72,7 +72,16 @@ jobs:
       - name: Resolve Maven publishing plugins
         run: bash scripts/resolve-publish-plugins.sh
       - name: Publish signed artifacts
-        run: mvn -B -ntp -Prelease -pl command-core,command-test,command-store-testkit,command-spring,command-spring-web,command-spring-openapi,command-spring-starter -am clean deploy
+        run: |
+          profiles=release
+          modules=writ-core,writ-test,writ-store-testkit,writ-spring,writ-spring-web,writ-spring-openapi,writ-spring-boot-starter
+          if [[ "$GITHUB_REF_NAME" == v0.8.0 ]]; then
+            profiles+=,relocations
+            for pom in relocations/*/pom.xml; do
+              modules+=",${pom%/pom.xml}"
+            done
+          fi
+          mvn -B -ntp -P"$profiles" -pl "$modules" -am clean deploy
         env:
           MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
@@ -84,7 +93,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: command-kit-github-releases
+      group: writ-github-releases
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,8 +117,8 @@ jobs:
           if [[ "$highest" == "$GITHUB_REF_NAME" ]]; then
             latest=true
           fi
-          gh release create "$GITHUB_REF_NAME" target/bundles/command-kit-docs.zip --verify-tag --latest="$latest" \
-            --title "Command Kit $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" target/bundles/writ-docs.zip --verify-tag --latest="$latest" \
+            --title "Writ $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
 
   advance:
     needs: github-release

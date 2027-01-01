@@ -13,7 +13,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 DIST = DOCS / ".vitepress/dist"
-ASSET = "command-kit-docs.zip"
+ASSET = "writ-docs.zip"
 
 
 def version_key(version):
@@ -29,7 +29,7 @@ def build(output, version):
     folder = "dev" if development else version
     with ZipFile(output, "x", ZIP_DEFLATED) as archive:
         archive.writestr("version.txt", version)
-        for prefix, base in (("root", "/command-kit/"), ("edition", f"/command-kit/{folder}/")):
+        for prefix, base in (("root", "/writ/"), ("edition", f"/writ/{folder}/")):
             env = dict(os.environ, DOCS_BASE=base, DOCS_RELEASE="" if development else version)
             subprocess.run(["node_modules/.bin/vitepress", "build"], cwd=DOCS, env=env, check=True)
             subprocess.run([sys.executable, "scripts/check-docs.py"], cwd=ROOT, env=env, check=True)
@@ -39,10 +39,26 @@ def build(output, version):
                 relative = path.relative_to(DIST).as_posix()
                 name = prefix + "/" + relative
                 if not development and relative.startswith("javadoc/") and path.suffix == ".html":
-                    repository = "https://github.com/fahrenheit9/command-kit/blob/"
+                    repository = "https://github.com/fahrenheit9/writ/blob/"
                     archive.writestr(name, path.read_text().replace(repository + "main/", repository + f"v{version}/"))
                 else:
                     archive.write(path, name)
+
+
+def asset_name(version):
+    return "command-kit-docs.zip" if version_key(version) < (0, 8, 0) else ASSET
+
+
+def legacy_page(data, base):
+    """Rebase only deployed copies. Leave the published ZIP and historical coordinates intact."""
+    old = "/command-kit/"
+    new = "/writ/"
+    text = data.decode()
+    # VitePress compiled the version picker's base lengths into the old JS.
+    text = text.replace(f'location.pathname.slice({len(base)})', f'location.pathname.slice({len(base) - len(old) + len(new)})')
+    text = text.replace(f'"{base}".slice({len(old)})', f'"{base}".slice({len(new)})')
+    text = text.replace("fahrenheit9.github.io" + old, "fahrenheit9.github.io" + new)
+    return re.sub(r"(?<![\w./-])/command-kit/", new, text).encode()
 
 
 def fetch_releases(directory):
@@ -55,12 +71,15 @@ def fetch_releases(directory):
             continue
         version = tag[1:]
         if version_key(version) >= (0, 6, 0):
-            subprocess.run(["gh", "release", "download", tag, "--pattern", ASSET,
+            subprocess.run(["gh", "release", "download", tag, "--pattern", asset_name(version),
                             "--output", directory / f"{version}.zip"], check=True)
 
 
 def extract(archive, prefix, destination):
     destination.mkdir(parents=True)
+    version = archive.read("version.txt").decode()
+    legacy = not version.endswith("-SNAPSHOT") and asset_name(version) != ASSET
+    base = "/command-kit/" + (version + "/" if prefix == "edition" else "")
     for entry in archive.namelist():
         if not entry.startswith(prefix + "/"):
             continue
@@ -70,7 +89,10 @@ def extract(archive, prefix, destination):
         path = destination / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("xb") as file:
-            file.write(archive.read(entry))
+            data = archive.read(entry)
+            if legacy and path.suffix in {".js", ".css", ".html", ".json"}:
+                data = legacy_page(data, base)
+            file.write(data)
 
     for required in ("index.html", "guide/quickstart.html", "javadoc/index.html", "hashmap.json", "mark.svg"):
         if not (destination / required).is_file():

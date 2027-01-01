@@ -1,31 +1,30 @@
-# Command Kit
+# Writ
 
-[![Maven Central](https://img.shields.io/maven-central/v/ovh.fahrenheit.commandkit/command-core?style=flat)](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core)
-[![Published snapshot](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fovh%2Ffahrenheit%2Fcommandkit%2Fcommand-spring-starter%2Fmaven-metadata.xml&query=%2Fmetadata%2Fversioning%2Fversions%2Fversion%5Blast%28%29%5D&label=Snapshot&color=1d4ed8&style=flat)](#development-snapshots)
-[![Verify](https://img.shields.io/github/actions/workflow/status/fahrenheit9/command-kit/ci.yml?branch=main&label=Verify&style=flat)](https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml)
-[![Line coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Ffahrenheit9.github.io%2Fcommand-kit%2Fcoverage%2Fbadge.json&style=flat)](https://fahrenheit9.github.io/command-kit/coverage/)
-[![API compatibility](https://img.shields.io/endpoint?url=https%3A%2F%2Ffahrenheit9.github.io%2Fcommand-kit%2Fcompatibility%2Fbadge.json&style=flat)](https://fahrenheit9.github.io/command-kit/compatibility/)
+[![Maven Central](https://img.shields.io/maven-central/v/ovh.fahrenheit.writ/writ-core?style=flat)](https://central.sonatype.com/artifact/ovh.fahrenheit.writ/writ-core)
+[![Published snapshot](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fcentral.sonatype.com%2Frepository%2Fmaven-snapshots%2Fovh%2Ffahrenheit%2Fwrit%2Fwrit-spring-boot-starter%2Fmaven-metadata.xml&query=%2Fmetadata%2Fversioning%2Fversions%2Fversion%5Blast%28%29%5D&label=Snapshot&color=1d4ed8&style=flat)](#development-snapshots)
+[![Verify](https://img.shields.io/github/actions/workflow/status/fahrenheit9/writ/ci.yml?branch=main&label=Verify&style=flat)](https://github.com/fahrenheit9/writ/actions/workflows/ci.yml)
+[![Line coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Ffahrenheit9.github.io%2Fwrit%2Fcoverage%2Fbadge.json&style=flat)](https://fahrenheit9.github.io/writ/coverage/)
+[![API compatibility](https://img.shields.io/endpoint?url=https%3A%2F%2Ffahrenheit9.github.io%2Fwrit%2Fcompatibility%2Fbadge.json&style=flat)](https://fahrenheit9.github.io/writ/compatibility/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg?style=flat)](LICENSE)
 
 **A synchronous, type-safe Java command bus for the write side of CQRS.**
 Dispatch a command and get its typed result with Spring Boot, explicit Spring wiring or Java 21+ alone.
 
-[Quick start](#quick-start) · [Modules](#choose-your-integration) · [Try a retry](#http-contract) · [Documentation](https://fahrenheit9.github.io/command-kit/) · [Javadoc](https://fahrenheit9.github.io/command-kit/javadoc/) · [Releases](https://github.com/fahrenheit9/command-kit/releases)
+[Quick start](#quick-start) · [Modules](#choose-your-integration) · [Try a retry](#http-contract) · [Documentation](https://fahrenheit9.github.io/writ/) · [Javadoc](https://fahrenheit9.github.io/writ/javadoc/) · [Releases](https://github.com/fahrenheit9/writ/releases)
 
-> **Planned rename in 0.8.0.** We plan to rename Command Kit to **Writ**.
-> Keep your current Maven coordinates and Java imports for 0.7.0.
-> See [ADR 0016](docs/adr/0016-rename-to-writ.md) for the proposed migration.
+> **Command Kit becomes Writ in 0.8.0.** See the [migration guide](docs/guide/migration.md)
+> for Maven and Gradle coordinates, imports, Spring settings and replay compatibility.
 
 ## CQRS without prescribing your read side
 
 Command Query Responsibility Segregation (CQRS) separates writes from reads.
-Use Command Kit for writes and keep your query services. Both paths can run
+Use Writ for writes and keep your query services. Both paths can run
 locally or behind any transport, with shared or separate storage.
 
 <!-- cqrs -->
 ```mermaid
 flowchart TD
-    caller([Caller]) -->|Command| bus["Command Kit<br/>Command bus + optional gateway<br/>Authorization · Validation · Idempotency"]
+    caller([Caller]) -->|Command| bus["Writ<br/>Command bus + optional gateway<br/>Authorization · Validation · Idempotency"]
     caller -->|Query| queries[Query services]
     bus --> handlers[Command handlers]
     handlers --> domain[Domain model]
@@ -43,14 +42,19 @@ No query bus or event sourcing is required.
 
 ### Stable release
 
-Add the [Spring Boot starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.7.0)
+<!-- legacy-dependency -->
+The current release is Command Kit. For the Writ examples below use the
+[development snapshot](#development-snapshots) until Writ 0.8.0 is published.
+<!-- end-legacy-dependency -->
+
+Add the [Spring Boot starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.7.1)
 to your Maven dependencies. For plain Java, use `command-core` instead.
 
 ```xml
 <dependency>
     <groupId>ovh.fahrenheit.commandkit</groupId>
     <artifactId>command-spring-starter</artifactId>
-    <version>0.7.0</version>
+    <version>0.7.1</version>
 </dependency>
 ```
 
@@ -78,7 +82,7 @@ raises `ConstraintViolationException`. See the [complete Boot application](examp
 
 ### Plain Java
 
-Use the same dependency version with artifact ID `command-core`. Omit the
+Use the same dependency version with artifact ID `writ-core`. Omit the
 Jakarta annotation on `Greet` and register the handler directly.
 
 ```java
@@ -98,13 +102,13 @@ See [API boundaries and module-path support](docs/adr/0019-java-api-boundaries.m
 
 | Application | Maven artifact | How to start |
 | --- | --- | --- |
-| Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |
-| Plain Java | [command-core](command-core/README.md) | Build a bus with `CommandBus.builder()` |
-| Unit tests (0.3.0+) | [command-test](command-test/README.md) | Record commands or test gateway retries with Maven test scope |
-| Store conformance (0.6.0+) | [command-store-testkit](command-store-testkit/README.md) | Run inherited JUnit Jupiter tests against a host store |
-| Spring with explicit wiring | [command-spring](command-spring/README.md) | Add `@EnableCommandKit` to a configuration class |
-| Spring MVC (0.4.0+) | [command-spring-web](command-spring-web/README.md) with explicit Spring or the Boot starter | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
-| OpenAPI 3.1 (0.6.0+) | [command-spring-openapi](command-spring-openapi/README.md) | Publish the [command contract](docs/guide/openapi.md) |
+| Spring Boot 4.2 | [writ-spring-boot-starter](writ-spring-boot-starter/README.md) | Inject `CommandBus` |
+| Plain Java | [writ-core](writ-core/README.md) | Build a bus with `CommandBus.builder()` |
+| Unit tests (0.3.0+) | [writ-test](writ-test/README.md) | Record commands or test gateway retries with Maven test scope |
+| Store conformance (0.6.0+) | [writ-store-testkit](writ-store-testkit/README.md) | Run inherited JUnit Jupiter tests against a host store |
+| Spring with explicit wiring | [writ-spring](writ-spring/README.md) | Add `@EnableWrit` to a configuration class |
+| Spring MVC (0.4.0+) | [writ-spring-web](writ-spring-web/README.md) with explicit Spring or the Boot starter | Enable the [HTTP endpoint](#http-contract) and allowlist commands |
+| OpenAPI 3.1 (0.6.0+) | [writ-spring-openapi](writ-spring-openapi/README.md) | Publish the [command contract](docs/guide/openapi.md) |
 
 ## Command flow
 
@@ -158,7 +162,7 @@ The decoder fingerprints `data` before binding and ignores object field order.
 For an optional flag, `{}`, `{"active":null}` and `{"active":false}` remain distinct
 even when all three bind to the same default. See [JSON decoding](docs/guide/http.md#json-decoding).
 
-HTTP is opt-in. Enable `commandkit.web.enabled` and allowlist public commands.
+HTTP is opt-in. Enable `writ.web.enabled` and allowlist public commands.
 From 0.7.0 the default path is `/commands`. The demo adds the `/api` context path.
 See [HTTP setup](docs/guide/http.md) and [TypeScript clients](docs/guide/typescript.md).
 
@@ -178,27 +182,27 @@ Try [PostgreSQL](examples/spring-postgresql) for durable replay.
 | Guide | What it covers |
 | --- | --- |
 | <a name="command-authorization"></a>[Command authorization](docs/guide/security.md) | Check access before replaying a stored result. |
-| <a name="spring-security"></a>[Spring Security](https://fahrenheit9.github.io/command-kit/dev/guide/security.html#security-setup) | Declare `@CommandAuthorize` on concrete handlers and configure [Boot](command-spring-starter/README.md). |
+| <a name="spring-security"></a>[Spring Security](https://fahrenheit9.github.io/writ/dev/guide/security.html#security-setup) | Declare `@CommandAuthorize` on concrete handlers and configure [Boot](writ-spring-boot-starter/README.md). |
 | <a name="command-context"></a>[Command context](docs/guide/context.md) | Trace root and nested commands. |
 | <a name="gateway-audit-050"></a>[Gateway audit](docs/guide/audit.md) | Observe attempts and allowlist audit fields. |
 | <a name="observability-050"></a>[Observability](docs/guide/observability.md) | Configure metrics and traces or run the [dashboard demo](docs/guide/postgresql-observability.md). |
-| <a name="testing-commands"></a>[Testing commands](docs/guide/testing.md) | Test handlers, retries and [store guarantees](command-store-testkit/README.md). |
+| <a name="testing-commands"></a>[Testing commands](docs/guide/testing.md) | Test handlers, retries and [store guarantees](writ-store-testkit/README.md). |
 | <a name="benchmarks"></a>[Benchmarks](docs/guide/benchmarks.md) | Reproduce the JMH measurements. |
 
 ## Documentation and development
 
-Use the [release documentation](https://github.com/fahrenheit9/command-kit/tree/v0.7.0) for the stable API.
-The [development guide](https://fahrenheit9.github.io/command-kit/dev/) follows the snapshot.
+Use the [release documentation](https://github.com/fahrenheit9/writ/tree/v0.7.1) for the stable API.
+The [development guide](https://fahrenheit9.github.io/writ/dev/) follows the snapshot.
 
 ### Development snapshots
 
-Run `mvn install` at the repository root or [configure the snapshot repository](https://fahrenheit9.github.io/command-kit/dev/guide/installation.html#snapshots).
+Run `mvn install` at the repository root or [configure the snapshot repository](https://fahrenheit9.github.io/writ/dev/guide/installation.html#snapshots).
 Use `mvn -U verify` to refresh a cached snapshot.
 
 ```xml
 <dependency>
-    <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-spring-starter</artifactId>
+    <groupId>ovh.fahrenheit.writ</groupId>
+    <artifactId>writ-spring-boot-starter</artifactId>
     <version>0.8.0-SNAPSHOT</version>
 </dependency>
 ```

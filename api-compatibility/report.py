@@ -34,7 +34,7 @@ def compare(tool, old, new, output, old_path, new_path):
     subprocess.run([
         "java", "-jar", tool, "--old", old, "--new", new,
         "--old-classpath", old_path, "--new-classpath", new_path,
-        "--only-modified", "--exclude", "ovh.fahrenheit.commandkit.*.internal.*",
+        "--only-modified", "--exclude", "ovh.fahrenheit.writ.*.internal.*",
         "--xml-file", xml, "--html-file", output.with_suffix(".html"),
     ], check=True, timeout=90)
     document = ET.parse(xml)
@@ -63,7 +63,7 @@ def publish(source, destination):
 <html lang="en"><meta charset="utf-8"><title>Public API advisory</title>
 <h1>Report unavailable</h1>
 <p>The comparison was unavailable when this site was published.
-See <a href="https://github.com/fahrenheit9/command-kit/actions/workflows/ci.yml">Verify on main</a>
+See <a href="https://github.com/fahrenheit9/writ/actions/workflows/ci.yml">Verify on main</a>
 for the latest job summary and artifacts.</p></html>""")
 
 
@@ -102,14 +102,21 @@ def main(classpath):
     version = baseline["version"]
     root = ET.parse(BASE.parent / "pom.xml")
     candidate = root.findtext("{*}version")
-    modules = {m.text for m in root.findall("{*}modules/{*}module") if m.text.startswith("command-")}
+    modules = {m.text for m in root.findall("{*}modules/{*}module") if m.text.startswith("writ-")}
     current = {m: BASE.parent / m / "target" / f"{m}-{candidate}.jar" for m in modules}
     external = [p for p in classpath.split(os.pathsep) if Path(p).is_file() and Path(p) not in current.values()]
+    if any(name.startswith("command-") for name in baseline["modules"]):
+        # Keep the last published hashes until a Writ release exists on Central.
+        download(TOOL, TOOL_SHA)
+        write_report(version, candidate, {name: ("Renamed, awaiting Writ baseline", None) for name in modules})
+        write_badge(REPORT, "awaiting Writ baseline", "64748b")
+        return
+
     rows = {}
     old = {}
     for module, digest in baseline["modules"].items():
         try:
-            old[module] = download(f"ovh/fahrenheit/commandkit/{module}/{version}/{module}-{version}.jar", digest)
+            old[module] = download(f"ovh/fahrenheit/writ/{module}/{version}/{module}-{version}.jar", digest)
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             print(error, file=sys.stderr)
             rows[module] = ("Baseline unavailable", None)

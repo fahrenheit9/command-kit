@@ -12,7 +12,7 @@ title: CQRS command bus for Java and Spring Boot
 
 # The write side of CQRS
 
-Command Kit is a synchronous, type-safe command bus for Java. Register handlers in plain Java or let Spring Boot discover them. Keep reads in your own [query services](./guide/modulith#separate-writes-and-reads).
+Writ is a synchronous, type-safe command bus for Java. Register handlers in plain Java or let Spring Boot discover them. Keep reads in your own [query services](./guide/modulith#separate-writes-and-reads).
 
 <div class="actions">
 
@@ -22,7 +22,7 @@ Command Kit is a synchronous, type-safe command bus for Java. Register handlers 
 
 <div class="versions">
 
-[Command Kit __STABLE__](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/__STABLE__)<!-- dev --> · [__SNAPSHOT__](./guide/installation#snapshots)<!-- end -->
+[Writ __STABLE__](https://central.sonatype.com/artifact/ovh.fahrenheit.writ/writ-spring-boot-starter/__STABLE__)<!-- dev --> · [__SNAPSHOT__](./guide/installation#snapshots)<!-- end -->
 
 </div>
 </div>
@@ -73,7 +73,7 @@ Choose public commands and replay stored results through your own execution stor
 
 ## CQRS without prescribing your read side
 
-Use Command Kit for writes. Configure **validation** on the command bus.
+Use Writ for writes. Configure **validation** on the command bus.
 For **idempotency**, add a command gateway and supply an execution store.
 The gateway checks **authorization** before looking up a previous result by key.
 
@@ -85,7 +85,7 @@ Distinct models can share a data source or use separate ones. You don't need a q
 </div>
 <div>
 
-<img class="cqrs-diagram" src="__CQRS_DIAGRAM__" alt="The application sends commands through Command Kit to handlers and calls its own query services directly.">
+<img class="cqrs-diagram" src="__CQRS_DIAGRAM__" alt="The application sends commands through Writ to handlers and calls its own query services directly.">
 
 </div>
 </div>
@@ -95,17 +95,17 @@ Distinct models can share a data source or use separate ones. You don't need a q
 
 ## Install with Maven
 
-Add [command-spring-starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/__STABLE__) to your project, or [compare integrations](./guide/installation).
+Add [writ-spring-boot-starter](https://central.sonatype.com/artifact/ovh.fahrenheit.writ/writ-spring-boot-starter/__STABLE__) to your project, or [compare integrations](./guide/installation).
 
-[View on GitHub ↗](https://github.com/fahrenheit9/command-kit)
+[View on GitHub ↗](https://github.com/fahrenheit9/writ)
 
 </div>
 <div>
 
 ```xml
 <dependency>
-    <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-spring-starter</artifactId>
+    <groupId>ovh.fahrenheit.writ</groupId>
+    <artifactId>writ-spring-boot-starter</artifactId>
     <version>__STABLE__</version>
 </dependency>
 ```

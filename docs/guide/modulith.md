@@ -1,7 +1,7 @@
 # Spring Modulith and simple CQRS
 
-This example uses Command Query Responsibility Segregation (CQRS). Command Kit handles the write side through typed commands. The application exposes reads through a regular Java interface.
-The [runnable application](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-modulith)
+This example uses Command Query Responsibility Segregation (CQRS). Writ handles the write side through typed commands. The application exposes reads through a regular Java interface.
+The [runnable application](https://github.com/fahrenheit9/writ/tree/main/examples/spring-modulith)
 creates a user, looks up the user and places an order. Both paths use the same H2 database.
 
 ## Run the application
@@ -21,7 +21,7 @@ The application closes its Spring context after printing the result.
 The application root composes both modules. The result type of each command
 determines what `dispatch` returns. The query service returns an optional view.
 
-<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/ModularDemo.java
+<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/writ/modular/ModularDemo.java
 
 | Module | Public contracts | Internal implementation |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ query after commit sees the new user. A separate asynchronous projection could l
 | `application` | Commands, transactional handlers, repository interfaces and public queries. |
 | `infrastructure` | JDBC implementations and Spring wiring. |
 
-The [layer test](https://github.com/fahrenheit9/command-kit/blob/main/examples/spring-modulith/src/test/java/ovh/fahrenheit/commandkit/modular/OnionArchitectureTest.java)
+The [layer test](https://github.com/fahrenheit9/writ/blob/main/examples/spring-modulith/src/test/java/ovh/fahrenheit/writ/modular/OnionArchitectureTest.java)
 keeps JDBC and infrastructure out of the application layer. Domain classes use Java
 and other domain types. The only permitted framework annotation is Modulith's
 `@NamedInterface`, used on `UserId` and `OrderId` individually. ArchUnit checks the exact
@@ -54,13 +54,13 @@ order requires no Spring context.
 Spring Modulith recognizes the direct subpackages of the application as modules.
 The order module declares its allowed dependencies in `order/package-info.java`.
 
-<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/order/package-info.java
+<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/writ/modular/order/package-info.java
 
 Each module declares its dependencies in a root `package-info.java`. The user
 module exposes its identity directly on the record. Another public class added
 to `user.domain` therefore stays internal by default.
 
-<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/user/domain/UserId.java
+<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/writ/modular/user/domain/UserId.java
 
 The `user.application.query` package intentionally groups the public read contracts.
 Its `package-info.java` exposes all public types in that package as `queries`.
@@ -72,7 +72,7 @@ public commands. The handlers are public methods on eager singleton services
 in `application`. They stay outside the named interfaces, so other modules
 cannot call them directly under Modulith's rules. See [handler discovery](./spring).
 
-The [architecture test](https://github.com/fahrenheit9/command-kit/blob/main/examples/spring-modulith/src/test/java/ovh/fahrenheit/commandkit/modular/ModularDemoTest.java)
+The [architecture test](https://github.com/fahrenheit9/writ/blob/main/examples/spring-modulith/src/test/java/ovh/fahrenheit/writ/modular/ModularDemoTest.java)
 checks that both modules exist and calls `ApplicationModules.verify()`. Importing
 `user.application.UserApplicationService` from `order` would fail verification.
 
@@ -89,17 +89,17 @@ annotations and the test verifier. The core stays independent of query infrastru
 
 The application service owns the transaction and translates a missing user into a command validation error.
 
-<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/order/application/OrderApplicationService.java
+<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/writ/modular/order/application/OrderApplicationService.java
 
 The domain service creates an order only for an existing user. It takes a
 predicate for checking user existence. Spring wires that predicate to the public
 user query interface in the infrastructure layer.
 
-<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/order/domain/OrderService.java
+<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/writ/modular/order/domain/OrderService.java
 
-<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/order/infrastructure/OrderConfiguration.java
+<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/writ/modular/order/infrastructure/OrderConfiguration.java
 
-The [isolated domain tests](https://github.com/fahrenheit9/command-kit/blob/main/examples/spring-modulith/src/test/java/ovh/fahrenheit/commandkit/modular/OrderServiceTest.java)
+The [isolated domain tests](https://github.com/fahrenheit9/writ/blob/main/examples/spring-modulith/src/test/java/ovh/fahrenheit/writ/modular/OrderServiceTest.java)
 pass a predicate that recognizes one user. Two orders for that user have distinct
 IDs. For a missing user, the service returns an empty `Optional` before persistence.
 Run the tests without starting Spring or H2.
@@ -112,11 +112,11 @@ The application owns the persistence port, `OrderRepository`. Its single operati
 `saveWithOutbox` tells the adapter to save both the order and a record of what
 happened. The handler never needs to know the table names or issue SQL.
 
-<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/order/application/OrderRepository.java
+<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/writ/modular/order/application/OrderRepository.java
 
 The JDBC adapter implements the port inside the handler's transaction.
 
-<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/commandkit/modular/order/infrastructure/JdbcOrderRepository.java
+<<< ../../examples/spring-modulith/src/main/java/ovh/fahrenheit/writ/modular/order/infrastructure/JdbcOrderRepository.java
 
 Both inserts use one data source and the same Spring transaction. The rollback test
 adds a constraint that rejects `OrderCreated`. The order insert succeeds first, then
