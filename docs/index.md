@@ -85,7 +85,7 @@ Distinct models can share a data source or use separate ones. You don't need a q
 </div>
 <div>
 
-![The application sends commands through Command Kit to handlers and calls its own query services directly.](__CQRS_DIAGRAM__)
+<img class="cqrs-diagram" src="__CQRS_DIAGRAM__" alt="The application sends commands through Command Kit to handlers and calls its own query services directly.">
 
 </div>
 </div>
