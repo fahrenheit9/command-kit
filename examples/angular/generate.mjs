@@ -50,7 +50,7 @@ const envelope = classes.values().next().value;
 const retry = envelope.required.includes('idempotencyId') ? 'required'
     : envelope.properties.idempotencyId ? 'optional' : 'disabled';
 
-const source = `// Generated from Command Kit OpenAPI. Regenerate after contract changes.
+const source = `// Generated from Writ OpenAPI. Regenerate after contract changes.
 import type { components } from './schema';
 
 type schemas = components['schemas'];

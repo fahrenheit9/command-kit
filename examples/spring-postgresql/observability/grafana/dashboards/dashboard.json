@@ -1,6 +1,6 @@
 {
-  "uid": "command-kit",
-  "title": "Command Kit · PostgreSQL",
+  "uid": "writ",
+  "title": "Writ · PostgreSQL",
   "schemaVersion": 41,
   "version": 1,
   "editable": false,
@@ -28,7 +28,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(commandkit_submission_seconds_count{job=\"command-kit\"}) or vector(0)",
+          "expr": "sum(writ_submission_seconds_count{job=\"writ\"}) or vector(0)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -77,7 +77,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(commandkit_execution_seconds_count{job=\"command-kit\"}) or vector(0)",
+          "expr": "sum(writ_execution_seconds_count{job=\"writ\"}) or vector(0)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -126,7 +126,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(commandkit_submission_seconds_count{job=\"command-kit\",outcome=\"replay\"}) or vector(0)",
+          "expr": "sum(writ_submission_seconds_count{job=\"writ\",outcome=\"replay\"}) or vector(0)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -175,7 +175,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(commandkit_submission_seconds_count{job=\"command-kit\",outcome=\"conflict\"}) or vector(0)",
+          "expr": "sum(writ_submission_seconds_count{job=\"writ\",outcome=\"conflict\"}) or vector(0)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -224,7 +224,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(commandkit_submission_seconds_count{job=\"command-kit\",outcome!~\"success|replay|conflict\"}) or vector(0)",
+          "expr": "sum(writ_submission_seconds_count{job=\"writ\",outcome!~\"success|replay|conflict\"}) or vector(0)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -273,7 +273,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(commandkit_submission_seconds_sum{job=\"command-kit\"}) / sum(commandkit_submission_seconds_count{job=\"command-kit\"})",
+          "expr": "sum(writ_submission_seconds_sum{job=\"writ\"}) / sum(writ_submission_seconds_count{job=\"writ\"})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -322,7 +322,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (outcome) (commandkit_submission_seconds_count{job=\"command-kit\"})",
+          "expr": "sum by (outcome) (writ_submission_seconds_count{job=\"writ\"})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -376,7 +376,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (outcome) (commandkit_submission_seconds_sum{job=\"command-kit\"}) / sum by (outcome) (commandkit_submission_seconds_count{job=\"command-kit\"})",
+          "expr": "sum by (outcome) (writ_submission_seconds_sum{job=\"writ\"}) / sum by (outcome) (writ_submission_seconds_count{job=\"writ\"})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -434,7 +434,7 @@
             "uid": "tempo"
           },
           "queryType": "traceql",
-          "query": "{ name = \"commandkit.submission\" }",
+          "query": "{ name = \"writ.submission\" }",
           "tableType": "traces",
           "limit": 30
         }
@@ -453,7 +453,7 @@
                 "value": [
                   {
                     "title": "Open trace",
-                    "url": "/d/command-kit/?var-traceId=${__value.raw}&viewPanel=10"
+                    "url": "/d/writ/?var-traceId=${__value.raw}&viewPanel=10"
                   }
                 ]
               }

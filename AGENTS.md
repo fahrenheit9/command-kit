@@ -11,8 +11,8 @@ Group public/package members before private methods. Introduce private-method gr
 ////////////////////
 ```
 
-Keep command-core production code JDK-only. Keep Spring/Jackson transport and proxy-aware discovery
-in command-spring. No dependency on a host business model, SQL schema, or message broker.
+Keep writ-core production code JDK-only. Keep Spring/Jackson transport and proxy-aware discovery
+in writ-spring. No dependency on a host business model, SQL schema, or message broker.
 Business commands contain payload only. Keep domain identities, server CommandId, and client
 IdempotencyKey separate. The host execution store owns atomic receipt/result persistence.
 The handler registry must be immutable after startup and reject duplicates. Handler methods must

@@ -1,7 +1,7 @@
 # Spring Boot without HTTP
 
-[LocalBusDemo](src/main/java/ovh/fahrenheit/commandkit/local/LocalBusDemo.java)
-uses only `command-spring-starter` as its application dependency. Spring discovers
+[LocalBusDemo](src/main/java/ovh/fahrenheit/writ/local/LocalBusDemo.java)
+uses only `writ-spring-boot-starter` as its application dependency. Spring discovers
 the service, the starter provides the bus and the program prints `Hello, Ada!`
 before closing the context. No HTTP server starts.
 

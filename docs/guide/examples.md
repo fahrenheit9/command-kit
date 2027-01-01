@@ -3,11 +3,11 @@
 With Java 21+ and Maven 3.9+, build the repository and run the two local examples. No broker, external database, or Docker is required.
 
 ```bash
-git clone https://github.com/fahrenheit9/command-kit.git
-cd command-kit
+git clone https://github.com/fahrenheit9/writ.git
+cd writ
 mvn clean verify
 java -jar examples/spring-bus/target/spring-bus-*.jar
-java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo
+java -cp "examples/plain-java/target/classes:writ-core/target/classes" ovh.fahrenheit.writ.plain.PlainJavaDemo
 ```
 
 Both examples print `Hello, Ada!` and exit. On Windows use a semicolon between classpath entries. For the HTTP example, start the server and send a command from a second terminal.
@@ -38,7 +38,7 @@ Repeat the same request to receive the same result and `Idempotency-Replayed: tr
 
 Follow the [PostgreSQL walkthrough](./postgresql) for setup, concurrent requests and recovery.
 
-The [PostgreSQL example](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-postgresql) serves the same HTTP commands. Stop the in-memory demo to free port 8080. Follow the [database and HMAC setup](https://github.com/fahrenheit9/command-kit/blob/main/examples/spring-postgresql/README.md#run-the-application) and start the application from the repository root.
+The [PostgreSQL example](https://github.com/fahrenheit9/writ/tree/main/examples/spring-postgresql) serves the same HTTP commands. Stop the in-memory demo to free port 8080. Follow the [database and HMAC setup](https://github.com/fahrenheit9/writ/blob/main/examples/spring-postgresql/README.md#run-the-application) and start the application from the repository root.
 
 ```bash
 java -jar examples/spring-postgresql/target/spring-postgresql-*.jar

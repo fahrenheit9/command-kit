@@ -44,8 +44,8 @@ def query(expression):
 
 
 def dashboard():
-    check(query('sum(up{job="command-kit"})').get("total") == 1, "Prometheus target is down")
-    panels = get(GRAFANA + "/dashboards/uid/command-kit")["dashboard"]["panels"]
+    check(query('sum(up{job="writ"})').get("total") == 1, "Prometheus target is down")
+    panels = get(GRAFANA + "/dashboards/uid/writ")["dashboard"]["panels"]
     return {panel["title"]: panel["targets"][0] for panel in panels if panel.get("targets")}
 
 
@@ -76,8 +76,8 @@ def verify_metrics(targets, before, private):
               f"Missing duration for {title}")
     for title in ("Submissions by outcome", "Mean gateway latency by outcome"):
         check(OUTCOMES <= results[title].keys(), f"Missing outcomes for {title}")
-    labels = get(PROXY + "prometheus/api/v1/series?" + urlencode({"match[]": '{__name__=~"commandkit_.+"}'}))
-    check(labels["data"], "Missing Command Kit metric labels")
+    labels = get(PROXY + "prometheus/api/v1/series?" + urlencode({"match[]": '{__name__=~"writ_.+"}'}))
+    check(labels["data"], "Missing Writ metric labels")
     check(not any(value in json.dumps(labels) for value in private), "Private data in metric labels")
 
 
@@ -89,16 +89,16 @@ def verify_traces(targets, previous, private):
         trace = get(PROXY + "tempo/api/traces/" + trace_id)
         check(not any(value in json.dumps(trace) for value in private), "Private data in trace")
         spans = [span for batch in trace["batches"] for scope in batch["scopeSpans"]
-                 for span in scope["spans"] if span["name"].startswith("commandkit.")]
-        submissions = [span for span in spans if span["name"] == "commandkit.submission"]
+                 for span in scope["spans"] if span["name"].startswith("writ.")]
+        submissions = [span for span in spans if span["name"] == "writ.submission"]
         check(len(submissions) == 1, "Expected a single gateway submission per request")
         submission = submissions[0]
         outcome = next(a["value"]["stringValue"] for a in submission["attributes"] if a["key"] == "outcome")
         failed = submission.get("status", {}).get("code") == "STATUS_CODE_ERROR"
         check(failed == (outcome in ("conflict", "validation")), f"Unexpected trace status for {outcome}")
-        expected = ["commandkit.submission"]
+        expected = ["writ.submission"]
         if outcome in ("success", "validation"):
-            expected.extend(["commandkit.execution", "commandkit.validation"])
+            expected.extend(["writ.execution", "writ.validation"])
         check(Counter(span["name"] for span in spans) == Counter(expected), f"Unexpected spans for {outcome}")
         observed[outcome] = trace_id
     check(observed.keys() == OUTCOMES, "Unexpected submission outcomes in Tempo")

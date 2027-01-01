@@ -1,6 +1,6 @@
 # Security & Authorization {#spring-security}
 
-Your application identifies the caller. Command Kit checks whether that caller may
+Your application identifies the caller. Writ checks whether that caller may
 execute a command or read a saved result. For example, a manager who loses access
 to a document must also lose access to the result of an earlier edit.
 
@@ -9,7 +9,7 @@ to a document must also lose access to the result of an earlier edit.
 | What you need | What to configure | Spring Security |
 | --- | --- | --- |
 | No handler restrictions | Leave handlers unannotated and keep the defaults | Optional |
-| Require a signed-in caller for every Spring handler | [`commandkit.security.require-authentication=true`](#authentication-default) | Required |
+| Require a signed-in caller for every Spring handler | [`writ.security.require-authentication=true`](#authentication-default) | Required |
 | Check a role or permission on specific handlers | [`@CommandAuthorize`](#security-setup) | Required |
 | Centralize application rules or use your own identity service | [`CommandAuthorizer` bean](#programmatic-authorization) | Optional |
 | Combine global and per-handler rules | Register the bean and annotate selected handlers. Both checks must pass. | Required for annotations |
@@ -42,7 +42,7 @@ See [what happens when access is revoked](#security-replay).
 
 ## Protect a handler {#security-setup}
 
-With Boot, add `spring-boot-starter-security`. With explicit Spring, add `spring-security-core` and use `@EnableCommandKit` for local dispatch or `@EnableCommandKitWeb` for MVC. The host authenticates the caller and owns the HTTP filter chain. Command rules work without `@EnableMethodSecurity`.
+With Boot, add `spring-boot-starter-security`. With explicit Spring, add `spring-security-core` and use `@EnableWrit` for local dispatch or `@EnableWritWeb` for MVC. The host authenticates the caller and owns the HTTP filter chain. Command rules work without `@EnableMethodSecurity`.
 
 ```java
 @CommandHandler
@@ -73,7 +73,7 @@ Review existing security beans when upgrading. The scanner resolves them at star
 Use a `CommandAuthorizer` bean to apply application rules without annotations or
 Spring Security. The host authenticates the caller. In this example, `CurrentUser`
 is an application service that reads the current identity on each call.
-Keep `commandkit.security.require-authentication` at its default `false` when
+Keep `writ.security.require-authentication` at its default `false` when
 using only this mechanism.
 
 ```java
@@ -115,11 +115,11 @@ the scanner.
 
 From 0.7.0, use this option when every Spring handler should require a signed-in
 caller, including handlers added later. Set it in Boot's `application.properties`
-or in the Spring `Environment` before initializing `@EnableCommandKit` or
-`@EnableCommandKitWeb`.
+or in the Spring `Environment` before initializing `@EnableWrit` or
+`@EnableWritWeb`.
 
 ```properties
-commandkit.security.require-authentication=true
+writ.security.require-authentication=true
 ```
 
 For example, consider an unannotated `ViewProfile` handler and a `DeleteUser`
@@ -290,7 +290,7 @@ HTTP/1.1 403 Forbidden
 Cache-Control: no-store
 ```
 
-The MVC adapter returns an RFC 9457 problem without execution headers. It returns HTTP 401 for a missing or anonymous caller. Direct dispatch raises `CommandAccessDeniedException`. See the [denied retry sequence](./sequences#denied-retry) and the [authorization tests](https://github.com/fahrenheit9/command-kit/blob/main/command-spring/src/test/java/ovh/fahrenheit/commandkit/spring/CommandExpressionTest.java).
+The MVC adapter returns an RFC 9457 problem without execution headers. It returns HTTP 401 for a missing or anonymous caller. Direct dispatch raises `CommandAccessDeniedException`. See the [denied retry sequence](./sequences#denied-retry) and the [authorization tests](https://github.com/fahrenheit9/writ/blob/main/writ-spring/src/test/java/ovh/fahrenheit/writ/spring/CommandExpressionTest.java).
 
 ## Authorize each attempt
 
@@ -326,6 +326,6 @@ Derive identity from authenticated server state. Treat correlation IDs, payload 
 
 ## Log command outcomes safely {#safe-logging}
 
-Enable `commandkit.logging.enabled=true` in Boot to log the command class and execution outcome. The [structured log](./observability#structured-execution-logs) includes duration, correlation ID and the exception class on failure. Replays skip the interceptor.
+Enable `writ.logging.enabled=true` in Boot to log the command class and execution outcome. The [structured log](./observability#structured-execution-logs) includes duration, correlation ID and the exception class on failure. Replays skip the interceptor.
 
 For structured logs, select fields such as the server command ID, correlation ID and replay flag. Serializers can read record fields directly, bypassing `toString()` redaction. Keep request bodies, commands, results, raw retry keys and fingerprints out of logs. Jackson’s `WRITE_ONLY` still allows a record’s generated string to include a password.

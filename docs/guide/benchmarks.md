@@ -20,14 +20,14 @@ python3 benchmarks/report.py memory
 python3 benchmarks/report.py postgres
 ```
 
-The [benchmark module](https://github.com/fahrenheit9/command-kit/tree/main/benchmarks)
+The [benchmark module](https://github.com/fahrenheit9/writ/tree/main/benchmarks)
 is opt-in and excluded from publication. It uses the PostgreSQL example's classes
 directly. Rebuild the example without this profile for an executable Spring Boot JAR.
 
 ## Steam Deck baseline
 
 Measured on 28 December 2026 against Command Kit 0.5.0-SNAPSHOT
-([library revision 8980c2a](https://github.com/fahrenheit9/command-kit/commit/8980c2a)).
+([library revision 8980c2a](https://github.com/fahrenheit9/writ/commit/8980c2a)).
 
 | Setting | Value |
 | --- | --- |
@@ -135,7 +135,7 @@ for either path. Replay protects against repeated business effects.
 
 Measured on 31 December 2026 during development of 0.7.0 on the Steam Deck described
 above. The reference used production code from
-[8994a3e](https://github.com/fahrenheit9/command-kit/commit/8994a3e2a586dcbd668221fd0061414052a44847) with
+[8994a3e](https://github.com/fahrenheit9/writ/commit/8994a3e2a586dcbd668221fd0061414052a44847) with
 the new benchmark fixtures. Both runs used the same JDK, heap, GC profiler
 and power profile. Each scenario ran in two JVM forks, each with four
 one-second warmups and five one-second measurements. Times below are means

@@ -1,11 +1,12 @@
-"""Check production bytecode for dependencies on Command Kit internals after Maven verify."""
+"""Check production bytecode for dependencies on Writ internals after Maven verify."""
 
+import re
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PREFIX = "ovh.fahrenheit.commandkit."
+PREFIX = "ovh.fahrenheit.writ."
 
 # Outer classes own their nested implementation classes.
 ALLOWED = {
@@ -16,9 +17,12 @@ ALLOWED = {
         "spring.internal.CommandSecuritySettings",
     },
     "spring.CommandGatewayConfiguration": {"spring.internal.GatewayPolicySettings"},
-    "spring.CommandController": {"spring.internal.CommandHttpResult"},
-    "spring.openapi.CommandOpenApi": {"spring.internal.CommandHttpResult"},
-    "starter.CommandKitAutoConfiguration": {
+    "spring.web.CommandController": {"spring.web.internal.CommandHttpResult"},
+    "spring.openapi.CommandOpenApi": {"spring.web.internal.CommandHttpResult"},
+    "spring.EnableWrit": {"spring.internal.LegacySettings"},
+    "starter.WritWebAutoConfiguration": {"spring.internal.LegacySettings"},
+    "starter.WritAutoConfiguration": {
+        "spring.internal.LegacySettings",
         "spring.internal.CommandMethods",
         "spring.internal.CommandSecuritySettings",
         "spring.internal.GatewayPolicySettings",
@@ -43,7 +47,7 @@ def main():
     pom = ET.parse(ROOT / "pom.xml")
     version = pom.findtext("{*}version")
     reactor = [m.text for m in pom.findall("{*}modules/{*}module")]
-    modules = [m for m in reactor if m.startswith("command-")]
+    modules = [m for m in reactor if m.startswith("writ-")]
     examples = [ROOT / m / "target/classes" for m in reactor if m.startswith("examples/")]
     jars = [ROOT / module / "target" / f"{module}-{version}.jar" for module in modules]
     paths = jars + examples
@@ -52,6 +56,14 @@ def main():
             raise SystemExit(f"Run Maven verify first. Missing {path}")
 
     actual = set(dependencies(paths))
+    # jdeps omits class literals in annotations such as @Conditional.
+    for module in reactor:
+        sources = ROOT / module / "src/main/java"
+        for path in sources.rglob("*.java"):
+            owner = ".".join(path.relative_to(sources).with_suffix("").parts).removeprefix(PREFIX)
+            for name in re.findall(r"^import ([\w.]+\.internal\.\w+);", path.read_text(), re.MULTILINE):
+                if name.startswith(PREFIX):
+                    actual.add((owner, name.removeprefix(PREFIX)))
     expected = {(source, target) for source, targets in ALLOWED.items() for target in targets}
     if actual != expected:
         errors = [f"Unexpected internal dependency: {a} -> {b}" for a, b in sorted(actual - expected)]

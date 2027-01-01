@@ -1,6 +1,6 @@
 apiVersion: 1
 providers:
-  - name: Command Kit
+  - name: Writ
     type: file
     options:
-      path: /etc/command-kit
+      path: /etc/writ

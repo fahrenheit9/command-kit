@@ -2,7 +2,7 @@ import { renderMermaidSVG } from 'beautiful-mermaid'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 
-const repository = 'https://github.com/fahrenheit9/command-kit'
+const repository = 'https://github.com/fahrenheit9/writ'
 const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
 const diagram = readme.match(/<!-- cqrs -->\s*```mermaid\s+([\s\S]*?)```/)
 if (!diagram) {
@@ -14,9 +14,10 @@ const cqrsImage = 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base
 
 const [published, snapshot] = Array.from(readme.matchAll(/<version>(.*?)<\/version>/g), match => match[1])
 
-const base = process.env.DOCS_BASE || '/command-kit/'
+const base = process.env.DOCS_BASE || '/writ/'
 const release = process.env.DOCS_RELEASE
-const stable = release || published
+const preview = !release && published.startsWith('0.7.')
+const stable = release || (preview ? snapshot : published)
 
 if (!stable || !snapshot?.endsWith('-SNAPSHOT')) {
   throw new Error('Expected stable and snapshot Maven versions in README.md')
@@ -24,7 +25,7 @@ if (!stable || !snapshot?.endsWith('-SNAPSHOT')) {
 
 export default defineConfig({
   base,
-  title: 'Command Kit',
+  title: 'Writ',
   description: 'A synchronous, type-safe command bus for the write side of CQRS in Java 21+, Spring Framework and Spring Boot.',
   srcExclude: ['adr/**'],
   head: [['link', { rel: 'icon', href: base + 'mark.svg' }]],
@@ -41,9 +42,16 @@ export default defineConfig({
           }
         }
       })
-      md.core.ruler.before('normalize', 'command-kit-versions', state => {
+      md.core.ruler.before('normalize', 'writ-versions', state => {
         state.src = state.src.replace(/<!-- (dev|release) -->([\s\S]*?)<!-- end -->/g,
           (_, channel, body) => channel === (release ? 'release' : 'dev') ? body : '')
+        if (preview) {
+          state.src = state.src.replace(/https:\/\/central\.sonatype\.com\/artifact\/ovh\.fahrenheit\.writ\/[^/]+\/__STABLE__/g,
+            '/guide/installation.html#snapshots')
+            .replaceAll('/tree/v__STABLE__', '/tree/main')
+            .replaceAll('Maven downloads the library from Central using its default configuration.',
+              'Install the snapshot with `mvn install` from the repository root first.')
+        }
         if (release) {
           state.src = state.src.replaceAll(repository + '/tree/main', repository + '/tree/v' + release)
             .replaceAll(repository + '/blob/main/', repository + '/blob/v' + release + '/')
@@ -69,7 +77,8 @@ export default defineConfig({
     sidebar: [
       { text: 'Getting started', items: [
         { text: 'Quick start', link: '/guide/quickstart' },
-        { text: 'Installation', link: '/guide/installation' }
+        { text: 'Installation', link: '/guide/installation' },
+        { text: 'From Command Kit to Writ', link: '/guide/migration' }
       ] },
       { text: 'Core concepts', items: [
         { text: 'How commands run', link: '/guide/architecture' },
@@ -100,8 +109,8 @@ export default defineConfig({
         { text: 'PostgreSQL observability', link: '/guide/postgresql-observability' }
       ] },
       { text: 'Reference', items: [
-        { text: 'API compatibility (main)', link: 'https://fahrenheit9.github.io/command-kit/compatibility/', target: '_blank' },
-        { text: 'Coverage (main)', link: 'https://fahrenheit9.github.io/command-kit/coverage/', target: '_blank' },
+        { text: 'API compatibility (main)', link: 'https://fahrenheit9.github.io/writ/compatibility/', target: '_blank' },
+        { text: 'Coverage (main)', link: 'https://fahrenheit9.github.io/writ/coverage/', target: '_blank' },
         { text: 'Sequence diagrams', link: '/guide/sequences' },
         { text: 'Releases and resources', link: '/guide/releases' }
       ] }

@@ -7,14 +7,14 @@ from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 
 root = Path(__file__).resolve().parents[1]
-module = root / "command-store-testkit"
+module = root / "writ-store-testkit"
 parent = ET.parse(root / "pom.xml")
 version = parent.findtext("{*}version")
 junit = ET.parse(module / "pom.xml").findtext("{*}properties/{*}contract.junit.version")
 surefire = parent.findtext("{*}properties/{*}surefire.version")
 maven = ["mvn", "-B", "-ntp"]
 
-run([*maven, "-pl", "command-store-testkit", "-am", "-DskipTests", "install"], cwd=root, check=True)
+run([*maven, "-pl", "writ-store-testkit", "-am", "-DskipTests", "install"], cwd=root, check=True)
 
 with TemporaryDirectory() as directory:
     project = Path(directory)
@@ -29,14 +29,14 @@ with TemporaryDirectory() as directory:
     </properties>
     <dependencies>
         <dependency>
-            <groupId>ovh.fahrenheit.commandkit</groupId>
-            <artifactId>command-store-testkit</artifactId>
+            <groupId>ovh.fahrenheit.writ</groupId>
+            <artifactId>writ-store-testkit</artifactId>
             <version>{version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>ovh.fahrenheit.commandkit</groupId>
-            <artifactId>command-test</artifactId>
+            <groupId>ovh.fahrenheit.writ</groupId>
+            <artifactId>writ-test</artifactId>
             <version>{version}</version>
             <scope>test</scope>
         </dependency>

@@ -84,7 +84,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "chore(release): prepare version $RELEASE"
-          git tag -a "v$RELEASE" -m "Command Kit $RELEASE"
+          git tag -a "v$RELEASE" -m "Writ $RELEASE"
           git push --atomic origin "HEAD:$GITHUB_REF" "refs/tags/v$RELEASE"
 
   dispatch:

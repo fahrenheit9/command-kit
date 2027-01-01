@@ -1,4 +1,4 @@
-# Command Kit benchmarks
+# Writ benchmarks
 
 Run these JMH suites from the repository root with Java 21+, Maven 3.9+ and Bash.
 Only the PostgreSQL suite needs a Docker-compatible runtime. The benchmark profile

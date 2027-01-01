@@ -52,7 +52,9 @@ jobs:
           curl -fsSL --retry 3 https://services.gradle.org/distributions/gradle-9.2.1-bin.zip -o "$archive"
           echo "72f44c9f8ebcb1af43838f45ee5c4aa9c5444898b3468ab3f4af7b6076c5bc3f  $archive" | sha256sum --check
           unzip -q "$archive" -d "$RUNNER_TEMP"
-          PATH="$RUNNER_TEMP/gradle-9.2.1/bin:$PATH" python3 scripts/check-quickstart.py --reactor
+          export PATH="$RUNNER_TEMP/gradle-9.2.1/bin:$PATH"
+          python3 scripts/check-quickstart.py --reactor
+          python3 scripts/check-quickstart.py --reactor --relocation
       - name: Upload JaCoCo report
         if: ${{ !cancelled() && steps.coverage.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -62,9 +64,9 @@ jobs:
           if-no-files-found: error
       - name: Run standalone and non-web examples
         run: |
-          java -cp "examples/plain-java/target/classes:command-core/target/classes" ovh.fahrenheit.commandkit.plain.PlainJavaDemo | grep -Fx 'Hello, Ada!'
+          java -cp "examples/plain-java/target/classes:writ-core/target/classes" ovh.fahrenheit.writ.plain.PlainJavaDemo | grep -Fx 'Hello, Ada!'
           jar tf examples/spring-bus/target/spring-bus-*.jar > "$RUNNER_TEMP/local-bus.txt"
-          if grep -E '^BOOT-INF/lib/(command-spring-web-|command-spring-openapi-|swagger-|spring-web|jackson-)' "$RUNNER_TEMP/local-bus.txt"; then
+          if grep -E '^BOOT-INF/lib/(writ-spring-web-|writ-spring-openapi-|swagger-|spring-web|jackson-)' "$RUNNER_TEMP/local-bus.txt"; then
             echo "Unexpected HTTP dependency in the local bus example"
             exit 1
           fi
@@ -78,7 +80,7 @@ jobs:
           cache-dependency-path: docs/package-lock.json
       - name: Check the packaged MVC endpoint and replay
         run: |
-          java -jar examples/spring-demo/target/spring-demo-*-exec.jar --server.address=127.0.0.1 --server.port=18080 --commandkit.web.openapi.enabled=true &
+          java -jar examples/spring-demo/target/spring-demo-*-exec.jar --server.address=127.0.0.1 --server.port=18080 --writ.web.openapi.enabled=true &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:18080/api/users -o /dev/null

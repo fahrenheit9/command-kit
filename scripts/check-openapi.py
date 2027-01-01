@@ -6,7 +6,7 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 from openapi_spec_validator import validate
 
-fixture = json.loads(Path("command-spring-starter/target/openapi-fixture.json").read_text())
+fixture = json.loads(Path("writ-spring-boot-starter/target/openapi-fixture.json").read_text())
 document = fixture["document"]
 validate(document)
 operation = document["paths"]["/custom/commands"]["post"]

@@ -3,7 +3,7 @@ import { useData } from 'vitepress'
 import { versions, switchVersion } from './versions.js'
 
 const { theme } = useData()
-const current = import.meta.env.BASE_URL.slice('/command-kit/'.length)
+const current = import.meta.env.BASE_URL.slice('/writ/'.length)
 </script>
 
 <template>

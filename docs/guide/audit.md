@@ -82,7 +82,7 @@ Inside an observer, read
 - The event's `toString()` omits the selection. Serializers can still access it.
   Keep these fields out of automatic log, metric and trace exports.
 
-See [ADR 0015](https://github.com/fahrenheit9/command-kit/blob/main/docs/adr/0015-audit-field-allowlist.md)
+See [ADR 0015](https://github.com/fahrenheit9/writ/blob/main/docs/adr/0015-audit-field-allowlist.md)
 for the reasoning and the implications for audit storage.
 
 ## Event order

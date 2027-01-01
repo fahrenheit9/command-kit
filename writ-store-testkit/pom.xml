@@ -1,0 +1,48 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ovh.fahrenheit.writ</groupId>
+        <artifactId>writ-parent</artifactId>
+        <version>0.8.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>writ-store-testkit</artifactId>
+    <name>writ-store-testkit</name>
+    <description>Reusable JUnit Jupiter contracts for testing idempotent execution stores on the write side of CQRS with Writ.</description>
+
+    <properties>
+        <contract.junit.version>6.1.3</contract.junit.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>ovh.fahrenheit.writ</groupId>
+            <artifactId>writ-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <version>${contract.junit.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
+            <version>${contract.junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>ovh.fahrenheit.writ</groupId>
+            <artifactId>writ-test</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

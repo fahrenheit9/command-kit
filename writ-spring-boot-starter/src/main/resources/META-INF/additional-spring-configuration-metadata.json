@@ -1,0 +1,18 @@
+{
+  "hints": [
+    {
+      "name": "writ.idempotency.policy",
+      "values": [
+        {
+          "value": "disabled"
+        },
+        {
+          "value": "optional"
+        },
+        {
+          "value": "required"
+        }
+      ]
+    }
+  ]
+}

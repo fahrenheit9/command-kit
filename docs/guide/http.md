@@ -1,17 +1,17 @@
 # HTTP API
 
-Starting with 0.4.0, add [ovh.fahrenheit.commandkit:command-spring-web](https://github.com/fahrenheit9/command-kit/tree/main/command-spring-web) at the same version as your other Command Kit libraries. It supplies Spring MVC, Jackson 3 and the HTTP classes. When upgrading from 0.3.x, keep your Java imports, allowlist and client requests. Local dispatch needs no changes.
+Add [ovh.fahrenheit.writ:writ-spring-web](https://github.com/fahrenheit9/writ/tree/main/writ-spring-web) at the same version as your other Writ libraries. It supplies Spring MVC, Jackson 3 and the HTTP classes. When upgrading from 0.3.x, keep your Java imports, allowlist and client requests. Local dispatch needs no changes.
 
 ## Enable the endpoint
 
-For Boot, keep `command-spring-starter`, add `org.springframework.boot:spring-boot-starter-webmvc` and enable the route in `application.properties`.
+For Boot, keep `writ-spring-boot-starter`, add `org.springframework.boot:spring-boot-starter-webmvc` and enable the route in `application.properties`.
 
 ```properties
-commandkit.web.enabled=true
-commandkit.web.path=/commands
+writ.web.enabled=true
+writ.web.path=/commands
 ```
 
-For explicit Spring MVC, use `@EnableCommandKitWeb` instead of `@EnableCommandKit` and provide a Jackson 3 `tools.jackson.databind.ObjectMapper` bean. In either setup, publish only the names clients may invoke.
+For explicit Spring MVC, use `@EnableWritWeb` instead of `@EnableWrit` and provide a Jackson 3 `tools.jackson.databind.ObjectMapper` bean. In either setup, publish only the names clients may invoke.
 
 ```java
 @Bean
@@ -62,7 +62,7 @@ and result schema as its canonical name.
 ### Migrating existing clients
 
 If receipts already contain `CreateUser`, **keep that name canonical**.
-The [Spring demo](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-demo)
+The [Spring demo](https://github.com/fahrenheit9/writ/tree/main/examples/spring-demo)
 adds a versioned spelling without invalidating old retries.
 
 ```java
@@ -140,13 +140,13 @@ On replay, `Command-Id` identifies the original execution, `Idempotency-Replayed
 
 ## Local handler checks
 
-Boot and `@EnableCommandKitWeb` check public command classes against the local
+Boot and `@EnableWritWeb` check public command classes against the local
 `CommandHandlerScanner` by default, including when you replace the gateway.
 Each missing class produces one startup warning across all aliases. Internal
 commands are outside this check. An external bus without a local scanner skips it.
 
 If a custom gateway deliberately routes elsewhere while a scanner is present,
-set `commandkit.web.check-handlers=false`. Set it to `true` to restore the
+set `writ.web.check-handlers=false`. Set it to `true` to restore the
 diagnostic. The setting does not change routing or authorization.
 
 ## Deployment paths
@@ -155,7 +155,7 @@ From 0.7.0 the default POST route is `/commands`. Spring applies the application
 context before the route. The optional OpenAPI document lives at the same URL
 with `/openapi.json` appended.
 
-| `server.servlet.context-path` | `commandkit.web.path` | Public POST path |
+| `server.servlet.context-path` | `writ.web.path` | Public POST path |
 | --- | --- | --- |
 | Root | Default | `/commands` |
 | `/api` | Default | `/api/commands` |
@@ -164,7 +164,7 @@ with `/openapi.json` appended.
 
 Both demos set `server.servlet.context-path=/api`. This also moves the user
 query endpoint to `/api/users`. To preserve the pre-0.7.0 route on an existing
-root application without moving other endpoints, set `commandkit.web.path=/api/commands`.
+root application without moving other endpoints, set `writ.web.path=/api/commands`.
 Keep the context out of the route when it already provides the prefix.
 Update security matchers, reverse proxies and generated clients when changing paths.
 
@@ -180,7 +180,7 @@ callers. Replace `Command<NoResult>` with `Command<Void>`. In Spring, use a
 Before removing an old codec, migrate its stored acknowledgements to the
 store's null representation or wait until the last legacy key expires.
 Keep the original receipts, scopes, fingerprints and command types intact.
-Deleting receipts can repeat writes. The [PostgreSQL example](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-postgresql#register-the-store)
+Deleting receipts can repeat writes. The [PostgreSQL example](https://github.com/fahrenheit9/writ/tree/main/examples/spring-postgresql#register-the-store)
 shows how to migrate an empty acknowledgement.
 
 The declared type determines the status on first execution and replay.
@@ -249,10 +249,10 @@ configuration before retrying. Invalid client keys still return 400.
 
 By default, HTTP 400 responses contain no field names or business codes. From 0.7.0,
 enable feedback for the default advice in Boot or in the Spring environment used by
-`@EnableCommandKitWeb`.
+`@EnableWritWeb`.
 
 ```properties
-commandkit.web.validation-details=true
+writ.web.validation-details=true
 ```
 
 For example, a Jakarta `@Size` violation on the first address can produce this
@@ -292,7 +292,7 @@ exception text. Use client-side translations for messages. Higher-priority
 ## Diagnose unexpected failures
 
 The default advice writes one `ERROR` to the `CommandHttpAdvice` logger for an
-unexpected HTTP 500 even when `commandkit.logging.enabled=false`. Look up the
+unexpected HTTP 500 even when `writ.logging.enabled=false`. Look up the
 effective correlation UUID when available, the cause type and up to twelve code
 locations. The client receives a generic problem. The diagnostic omits exception
 messages, suppressed exceptions, payloads, retry keys and metadata attributes.
@@ -308,8 +308,8 @@ can contain raw input. Review host logging filters and MDC configuration separat
 
 ## Custom problem responses
 
-Boot and `@EnableCommandKitWeb` register `CommandHttpAdvice` for
-`CommandController`, including custom routes set with `commandkit.web.path`.
+Boot and `@EnableWritWeb` register `CommandHttpAdvice` for
+`CommandController`, including custom routes set with `writ.web.path`.
 Register higher-priority advice to map known business failures or override
 validation. Keep public details independent of exception messages.
 

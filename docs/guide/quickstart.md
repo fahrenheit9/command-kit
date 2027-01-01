@@ -1,37 +1,37 @@
 # Run your first command
 
 <!-- dev -->
-This guide follows the development branch (`__SNAPSHOT__`). The quick start works with the stable Maven Central release (`__STABLE__`). For newer features, [install a development snapshot](./installation#snapshots).
+This guide follows the development branch (`__SNAPSHOT__`). Use the version shown below. For a development build, [install the snapshot](./installation#snapshots) first.
 
 <!-- end -->
 <!-- release -->
-This guide uses Command Kit __STABLE__ from Maven Central.
+This guide uses Writ __STABLE__ from Maven Central.
 <!-- end -->
 
 ## Spring Boot
 
 Starting from scratch? Choose [Maven or Gradle](./installation#start-from-an-empty-directory).
 
-In a Spring Boot 4.2 Maven project with Java 21+, add [command-spring-starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/__STABLE__) to your dependencies. [Using plain Java?](#plain-java)
+In a Spring Boot 4.2 Maven project with Java 21+, add [writ-spring-boot-starter](https://central.sonatype.com/artifact/ovh.fahrenheit.writ/writ-spring-boot-starter/__STABLE__) to your dependencies. [Using plain Java?](#plain-java)
 
 ```xml
 <dependency>
-    <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-spring-starter</artifactId>
+    <groupId>ovh.fahrenheit.writ</groupId>
+    <artifactId>writ-spring-boot-starter</artifactId>
     <version>__STABLE__</version>
 </dependency>
 ```
 
-Save the [local example](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-bus) as
-`src/main/java/ovh/fahrenheit/commandkit/local/LocalBusDemo.java`. Spring discovers the service at startup.
+Save the [local example](https://github.com/fahrenheit9/writ/tree/main/examples/spring-bus) as
+`src/main/java/ovh/fahrenheit/writ/local/LocalBusDemo.java`. Spring discovers the service at startup.
 The starter registers its handler and supplies the bus. No web server or database is required.
 
-<<< ../../examples/spring-bus/src/main/java/ovh/fahrenheit/commandkit/local/LocalBusDemo.java
+<<< ../../examples/spring-bus/src/main/java/ovh/fahrenheit/writ/local/LocalBusDemo.java
 
 Run the main class in your IDE or use one of the following commands. Look for **Hello, Ada!** in the output.
 
 ```bash
-mvn compile exec:java -Dexec.mainClass=ovh.fahrenheit.commandkit.local.LocalBusDemo
+mvn compile exec:java -Dexec.mainClass=ovh.fahrenheit.writ.local.LocalBusDemo
 gradle run
 ```
 
@@ -49,14 +49,14 @@ gateway returns the result together with its execution metadata.
 Save `GatewayCheck.java` next to `LocalBusDemo.java` in the same project.
 
 ```java
-package ovh.fahrenheit.commandkit.local;
+package ovh.fahrenheit.writ.local;
 
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.boot.SpringApplication;
-import ovh.fahrenheit.commandkit.core.CommandBus;
-import ovh.fahrenheit.commandkit.core.CommandGateway;
-import ovh.fahrenheit.commandkit.core.CommandSubmission;
-import ovh.fahrenheit.commandkit.local.LocalBusDemo.Greet;
+import ovh.fahrenheit.writ.core.CommandBus;
+import ovh.fahrenheit.writ.core.CommandGateway;
+import ovh.fahrenheit.writ.core.CommandSubmission;
+import ovh.fahrenheit.writ.local.LocalBusDemo.Greet;
 
 public class GatewayCheck {
 
@@ -83,8 +83,8 @@ public class GatewayCheck {
 Run either command. Expect a rejection, a greeting and a new command ID.
 
 ```bash
-mvn compile exec:java -Dexec.mainClass=ovh.fahrenheit.commandkit.local.GatewayCheck
-gradle run -Pentry=ovh.fahrenheit.commandkit.local.GatewayCheck
+mvn compile exec:java -Dexec.mainClass=ovh.fahrenheit.writ.local.GatewayCheck
+gradle run -Pentry=ovh.fahrenheit.writ.local.GatewayCheck
 ```
 
 To support retries, supply a [transactional store](./postgresql), select a
@@ -93,12 +93,12 @@ Adding a store leaves direct bus calls unchanged.
 
 ## Plain Java
 
-In a Java 21+ Maven project, add [command-core](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-core/__STABLE__) to the dependencies in `pom.xml`. Maven downloads the library from Central using its default configuration.
+In a Java 21+ Maven project, add [writ-core](https://central.sonatype.com/artifact/ovh.fahrenheit.writ/writ-core/__STABLE__) to the dependencies in `pom.xml`. Maven downloads the library from Central using its default configuration.
 
 ```xml
 <dependency>
-    <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-core</artifactId>
+    <groupId>ovh.fahrenheit.writ</groupId>
+    <artifactId>writ-core</artifactId>
     <version>__STABLE__</version>
 </dependency>
 ```
@@ -106,8 +106,8 @@ In a Java 21+ Maven project, add [command-core](https://central.sonatype.com/art
 Save this class as `src/main/java/Hello.java`. The command declares its result type, and the bus routes it to the registered function.
 
 ```java
-import ovh.fahrenheit.commandkit.core.Command;
-import ovh.fahrenheit.commandkit.core.CommandBus;
+import ovh.fahrenheit.writ.core.Command;
+import ovh.fahrenheit.writ.core.CommandBus;
 
 public class Hello {
 
@@ -132,6 +132,6 @@ mvn compile exec:java -Dexec.mainClass=Hello
 gradle run -Pentry=Hello
 ```
 
-See the [release documentation](https://github.com/fahrenheit9/command-kit/tree/v__STABLE__) for the released API and examples.
+See the [release documentation](https://github.com/fahrenheit9/writ/tree/v__STABLE__) for the released API and examples.
 
 [Compare integration options](./installation) or [run the examples](./examples).

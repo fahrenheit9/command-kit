@@ -24,7 +24,7 @@ def validate(root, tag, branches):
     if pom.findtext("m:version", namespaces=NS) != version:
         raise ValueError("The tag must match the stable root POM version")
 
-    if pom.findtext("m:groupId", namespaces=NS) != "ovh.fahrenheit.commandkit":
+    if pom.findtext("m:groupId", namespaces=NS) != "ovh.fahrenheit.writ":
         raise ValueError("Unexpected Maven groupId")
 
     if pom.findtext("m:properties/m:github.owner", namespaces=NS) != "fahrenheit9":

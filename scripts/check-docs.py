@@ -34,7 +34,7 @@ class Document(HTMLParser):
 
 repo = Path(__file__).resolve().parents[1]
 root = repo / "docs/.vitepress/dist"
-base = os.environ.get("DOCS_BASE", "/command-kit/")
+base = os.environ.get("DOCS_BASE", "/writ/")
 release = os.environ.get("DOCS_RELEASE")
 if not (root / "index.html").is_file():
     raise SystemExit("Missing site. Run npm --prefix docs run build first.")
@@ -46,10 +46,10 @@ if not diagram or not diagram.startswith("data:image/svg+xml;base64,"):
     errors.append("Missing rendered CQRS diagram on the home page")
 
 reference = root / "javadoc"
-packages = reference / "ovh/fahrenheit/commandkit"
+packages = reference / "ovh/fahrenheit/writ"
 for symbol in (
-    "core/CommandGateway", "spring/EnableCommandKit", "spring/CommandController",
-    "spring/openapi/CommandOpenApiController", "starter/CommandKitAutoConfiguration",
+    "core/CommandGateway", "spring/EnableWrit", "spring/web/CommandController",
+    "spring/openapi/CommandOpenApiController", "starter/WritAutoConfiguration",
     "test/RecordingCommandBus", "store/testkit/ExecutionStoreContract",
 ):
     if packages / f"{symbol}.html" not in documents:
@@ -64,13 +64,16 @@ for destination in bookmarks.values():
     documents[root / "index.html"].links.append(f"guide/{page}.html#{fragment}")
 
 stable, snapshot = re.findall(r"<version>(.*?)</version>", (repo / "README.md").read_text())
-stable = release or stable
+preview = not release and stable.startswith("0.7.")
+stable = release or (snapshot if preview else stable)
 quickstart = documents[root / "guide/quickstart.html"]
 installation = documents[root / "guide/installation.html"]
 if "class LocalBusDemo" not in "".join(quickstart.text):
     errors.append("Quick start is missing the Spring Boot demo source")
 
-for suffix in (f"/command-core/{stable}", f"/command-spring-starter/{stable}", f"/command-kit/tree/v{stable}"):
+suffixes = ("/writ/tree/main", "installation.html#snapshots") if preview else (
+    f"/writ-core/{stable}", f"/writ-spring-boot-starter/{stable}", f"/writ/tree/v{stable}")
+for suffix in suffixes:
     if not any(link.endswith(suffix) for link in quickstart.links):
         errors.append(f"Missing release link ending in {suffix}")
 
@@ -78,7 +81,7 @@ for document, version in ((quickstart, stable), (installation, release or snapsh
     if f"<version>{version}</version>" not in "".join(document.text):
         errors.append(f"{document.path.name}: missing Maven version {version}")
 
-if f"command-spring-starter:{stable}" not in "".join(installation.text):
+if f"writ-spring-boot-starter:{stable}" not in "".join(installation.text):
     errors.append("Gradle dependency does not match the guide version")
 
 if release:

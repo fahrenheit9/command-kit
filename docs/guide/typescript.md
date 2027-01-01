@@ -23,7 +23,7 @@ From the repository root, start the Spring demo with [OpenAPI](./openapi) enable
 
 ```bash
 mvn -pl examples/spring-demo -am package
-java -jar examples/spring-demo/target/spring-demo-*-exec.jar --commandkit.web.openapi.enabled=true
+java -jar examples/spring-demo/target/spring-demo-*-exec.jar --writ.web.openapi.enabled=true
 ```
 
 In another terminal, use Node.js 24 and run the following from the repository root.
@@ -155,8 +155,8 @@ symbol keys. The service never inspects `constructor.name`. For example,
 
 ### Generator limits
 
-The [generator](https://github.com/fahrenheit9/command-kit/blob/main/examples/angular/generate.mjs)
-combines `openapi-typescript` with the discriminator and Command Kit's
+The [generator](https://github.com/fahrenheit9/writ/blob/main/examples/angular/generate.mjs)
+combines `openapi-typescript` with the discriminator and Writ's
 `x-result-schema` extension. Component numbers stay inside generated files.
 Names must map to distinct TypeScript class identifiers. The generator stops
 on collisions. Classes have no runtime validation and start with no payload

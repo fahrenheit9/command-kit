@@ -17,7 +17,7 @@ We evaluated three ways to communicate these contracts.
 - **JSpecify annotations** let Kotlin and Java analysis tools flag unsafe access
   to optional fields. Compiling annotated production sources still requires
   the annotation library, even with Maven scope `provided` or an optional
-  dependency. In our [consumer probes](../../command-core/NULLABILITY.md#jspecify-feasibility-check-for-void-commands),
+  dependency. In our [consumer probes](https://github.com/fahrenheit9/writ/blob/v0.7.1/command-core/NULLABILITY.md#jspecify-feasibility-check-for-void-commands),
   marking every dispatch result nullable weakened type information for ordinary
   commands. Changing the generic bound on `registerVoid` also changed which
   Kotlin commands it accepted.

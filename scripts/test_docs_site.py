@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
-from docs_site import ROOT, assemble, build
+from docs_site import ROOT, assemble, asset_name, build, legacy_page
 
 
 def contents(directory):
@@ -14,6 +14,15 @@ def contents(directory):
 
 
 class PagesTest(unittest.TestCase):
+
+    def test_legacy_pages_preserve_coordinates_and_rebase_navigation(self):
+        self.assertEqual(asset_name("0.7.2"), "command-kit-docs.zip")
+        self.assertEqual(asset_name("0.8.0"), "writ-docs.zip")
+        source = (b'"/command-kit/0.7.1/".slice(13);location.pathname.slice(19);'
+                  b'fetch("/command-kit/versions.json");ovh.fahrenheit.commandkit')
+        self.assertEqual(legacy_page(source, "/command-kit/0.7.1/"),
+                         b'"/writ/0.7.1/".slice(6);location.pathname.slice(12);'
+                         b'fetch("/writ/versions.json");ovh.fahrenheit.commandkit')
 
     def test_release_history(self):
         with tempfile.TemporaryDirectory() as work:
@@ -32,7 +41,7 @@ class PagesTest(unittest.TestCase):
             manifest = assemble(bundles, second)
             self.assertEqual(manifest["releases"], ["0.10.0", "0.9.0"])
             self.assertEqual(manifest["stable"], "0.10.0")
-            self.assertIn("blob/v0.9.0/docs/adr/", (second / "0.9.0/javadoc/ovh/fahrenheit/commandkit/core/CommandGateway.html").read_text())
+            self.assertIn("blob/v0.9.0/docs/adr/", (second / "0.9.0/javadoc/ovh/fahrenheit/writ/core/CommandGateway.html").read_text())
             self.assertEqual(contents(first / "0.9.0"), contents(second / "0.9.0"))
             self.assertIn("0.10.0", (second / "guide/quickstart.html").read_text())
             self.assertIn("guide/quickstart.html", manifest["pages"]["dev/"])

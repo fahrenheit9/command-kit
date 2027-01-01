@@ -18,7 +18,7 @@ def fixture(directory, name, method):
     sources = []
     for package, type_name in [("core", "Example"), ("core.internal", "Internal")]:
         source = directory / f"{type_name}.java"
-        source.write_text(f"""package ovh.fahrenheit.commandkit.{package};
+        source.write_text(f"""package ovh.fahrenheit.writ.{package};
 
 public class {type_name} {{
 
@@ -52,7 +52,7 @@ class AdvisoryTest(unittest.TestCase):
 
     def test_missing_inputs_and_tool_failure_remain_informative(self):
         def download(path, digest):
-            if "command-missing/" in path or path == report.TOOL:
+            if "writ-missing/" in path or path == report.TOOL:
                 raise FileNotFoundError(path)
             return Path(path)
 
@@ -63,14 +63,14 @@ class AdvisoryTest(unittest.TestCase):
             output = base / "target/report"
             baseline = {
                 "version": "1.0.0",
-                "modules": {"command-missing": "a", "command-existing": "b", "command-unbuilt": "c"},
-                "new": ["command-new"],
+                "modules": {"writ-missing": "a", "writ-existing": "b", "writ-unbuilt": "c"},
+                "new": ["writ-new"],
             }
             (base / "baseline.json").write_text(json.dumps(baseline))
             modules = [*baseline["modules"], *baseline["new"], "examples/demo"]
             entries = "".join(f"<module>{module}</module>" for module in modules)
             (root / "pom.xml").write_text(f"<project><version>1.1.0</version><modules>{entries}</modules></project>")
-            for module in ("command-missing", "command-existing", "command-new"):
+            for module in ("writ-missing", "writ-existing", "writ-new"):
                 target = root / module / "target"
                 target.mkdir(parents=True)
                 (target / f"{module}-1.1.0.jar").touch()
@@ -80,10 +80,10 @@ class AdvisoryTest(unittest.TestCase):
                 report.main("")
 
             summary = (output / "summary.md").read_text()
-            self.assertIn("command-missing | Baseline unavailable | —", summary)
-            self.assertIn("command-existing | Tool unavailable | —", summary)
-            self.assertIn("command-unbuilt | Candidate unavailable | —", summary)
-            self.assertIn("command-new | New module | —", summary)
+            self.assertIn("writ-missing | Baseline unavailable | —", summary)
+            self.assertIn("writ-existing | Tool unavailable | —", summary)
+            self.assertIn("writ-unbuilt | Candidate unavailable | —", summary)
+            self.assertIn("writ-new | New module | —", summary)
             self.assertNotIn("examples/", summary)
             self.assertNotIn("Compared", summary)
             self.check_badge(output, "incomplete", "64748b")

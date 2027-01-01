@@ -4,7 +4,7 @@ Follow a command from a Spring Boot request to a Grafana trace. Run an execution
 a replay, a conflict and a validation failure, then compare the four submissions
 with the two calls that entered the bus.
 
-The [Compose project](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-postgresql/observability)
+The [Compose project](https://github.com/fahrenheit9/writ/tree/main/examples/spring-postgresql/observability)
 runs the demo application and PostgreSQL 18. Prometheus scrapes the application's
 internal management port every three seconds. The application sends OTLP traces
 to the OpenTelemetry Collector over HTTP. The Collector forwards them to Tempo
@@ -26,7 +26,7 @@ python3 verify.py
 
 Generate the ignored `.env` once per fresh stack. The Maven profile adds the
 monitoring dependencies only to the example. The local demo samples every trace.
-Only the application on `127.0.0.1:18089` and [Grafana](http://127.0.0.1:3000/d/command-kit/)
+Only the application on `127.0.0.1:18089` and [Grafana](http://127.0.0.1:3000/d/writ/)
 on port 3000 are published. Grafana allows anonymous viewing. Keep this setup
 local and use synthetic data.
 
@@ -52,8 +52,8 @@ by outcome. See [metric boundaries](./observability#read-the-measurements).
 
 Select a trace ID under **Gateway traces** to open the trace in the dashboard.
 Compare the successful request with its replay. Both have an HTTP span and a
-`commandkit.submission` span. Only the original execution includes
-`commandkit.execution` and `commandkit.validation`. The built-in observations
+`writ.submission` span. Only the original execution includes
+`writ.execution` and `writ.validation`. The built-in observations
 use bounded outcomes and omit the name, raw retry key and result.
 
 ## Repeat the requests by hand

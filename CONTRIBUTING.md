@@ -5,14 +5,14 @@ The default build needs no external services. The optional `postgresql` profile
 runs PostgreSQL 17 in Testcontainers and requires a Docker-compatible runtime.
 CI enables this profile on Java 21 and 25.
 
-Keep production code in command-core free of Spring, Jackson, SQL, and domain dependencies.
+Keep production code in writ-core free of Spring, Jackson, SQL, and domain dependencies.
 Follow AGENTS.md for formatting and English comments. Include meaningful tests for behavior changes.
 Describe API compatibility implications in pull requests. Never commit credentials or signing keys.
 
 ## Documentation
 
 Use Python 3.10+, Node.js 24 and npm from the repository root. Start the VitePress development server
-and open the URL ending in `/command-kit/`.
+and open the URL ending in `/writ/`.
 
 ```sh
 npm ci --prefix docs
@@ -50,11 +50,11 @@ For a local version menu, place release assets in `target/bundles/` as
 `MAJOR.MINOR.PATCH.zip` alongside `dev.zip`. Use a fresh output directory.
 
 ```sh
-python3 scripts/docs_site.py assemble --site target/preview/command-kit
+python3 scripts/docs_site.py assemble --site target/preview/writ
 python3 -m http.server 8000 --bind 127.0.0.1 --directory target/preview
 ```
 
-Open `http://127.0.0.1:8000/command-kit/`. Keep snapshot-only installation
+Open `http://127.0.0.1:8000/writ/`. Keep snapshot-only installation
 instructions inside `<!-- dev -->` and `<!-- end -->` markers. Use
 `<!-- release -->` for text specific to a published guide.
 
@@ -81,7 +81,7 @@ python3 scripts/check-coverage.py
 ```
 
 After both Java versions pass on `main`, Verify publishes the
-[Java 25 report](https://fahrenheit9.github.io/command-kit/coverage/) alongside
+[Java 25 report](https://fahrenheit9.github.io/writ/coverage/) alongside
 the documentation. The README badge shows aggregate line coverage from the
 same report. To refresh Pages manually, run Verify on `main` with snapshot
 publication unchecked.
@@ -91,8 +91,8 @@ Open `coverage/target/site/jacoco-aggregate/index.html` or download the
 Follow module and package links to a class. Red lines were missed, yellow
 lines were partially covered, and yellow diamonds indicate untested branches.
 
-The report combines tests and classes from command-core, command-test, command-store-testkit,
-command-spring, command-spring-web, command-spring-openapi and command-spring-starter. Example tests still run but do not affect either total.
+The report combines tests and classes from writ-core, writ-test, writ-store-testkit,
+writ-spring, writ-spring-web, writ-spring-openapi and writ-spring-boot-starter. Example tests still run but do not affect either total.
 The coverage profile adds a report-only module that skips installation and deployment.
 
 The initial Java 25 baseline was 565/600 lines (94.17%) and 244/276 branches
@@ -149,7 +149,7 @@ python3 api-compatibility/test_report.py
 ```
 
 Pages collects the report from the same main run without waiting for the advisory.
-If the artifact is missing or late, the [public report](https://fahrenheit9.github.io/command-kit/compatibility/)
+If the artifact is missing or late, the [public report](https://fahrenheit9.github.io/writ/compatibility/)
 and README badge show that it is unavailable until the next deployment.
 
 Open `api-compatibility/target/report/index.html` or download the
@@ -188,10 +188,10 @@ unavailable to plugin configuration.
 
 Run these checks from the repository root before and after build changes.
 Compare the active plugins and dependencies in the effective POMs. The runtime
-tree for `command-core` should contain only the module itself.
+tree for `writ-core` should contain only the module itself.
 
 ```sh
 mvn -Pcoverage,postgresql help:effective-pom -Doutput=target/effective-pom.xml
-mvn -pl command-core -am dependency:tree -Dscope=runtime
+mvn -pl writ-core -am dependency:tree -Dscope=runtime
 python3 scripts/test_release.py
 ```

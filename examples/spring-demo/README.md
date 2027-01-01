@@ -1,12 +1,12 @@
 # Spring MVC demo
 
 The Boot starter creates the local bus and gateway. It also registers the
-[web module](../../command-spring-web/README.md) decoder and controller when
-`commandkit.web.enabled=true` in
+[web module](../../writ-spring-web/README.md) decoder and controller when
+`writ.web.enabled=true` in
 [application.properties](src/main/resources/application.properties).
 
-The demo includes [command-spring-openapi](../../command-spring-openapi/README.md).
-Pass `--commandkit.web.openapi.enabled=true` to serve `GET /api/commands/openapi.json`.
+The demo includes [writ-spring-openapi](../../writ-spring-openapi/README.md).
+Pass `--writ.web.openapi.enabled=true` to serve `GET /api/commands/openapi.json`.
 
 Run the [quick start](../../README.md#try-it-locally) from the repository root.
 The demo uses `server.servlet.context-path=/api` with the default `/commands` route.
@@ -27,7 +27,7 @@ for a missing user. The PostgreSQL demo shares these exceptions.
 See [classification and overrides](../../docs/guide/audit.md#classify-failures).
 
 The anonymous demo uses a global namespace. The same store supports isolated
-keys when the host configures a resolver. [ScopedReplayTest](src/test/java/ovh/fahrenheit/commandkit/example/ScopedReplayTest.java)
+keys when the host configures a resolver. [ScopedReplayTest](src/test/java/ovh/fahrenheit/writ/example/ScopedReplayTest.java)
 shows how a host metadata provider reads the current server principal.
 A separate scope resolver uses the resulting attribute to isolate retries
 when two users supply the same UUID.
@@ -66,14 +66,14 @@ payload returns 409. Unknown users produce 404. Invalid payloads produce 400.
 
 ## Where the data lives
 
-[CommandConfiguration](src/main/java/ovh/fahrenheit/commandkit/example/configuration/CommandConfiguration.java)
+[CommandConfiguration](src/main/java/ovh/fahrenheit/writ/example/configuration/CommandConfiguration.java)
 registers all four commands, their handlers, the validator, interceptor and web layer.
-[InMemoryConfiguration](src/main/java/ovh/fahrenheit/commandkit/example/configuration/InMemoryConfiguration.java)
+[InMemoryConfiguration](src/main/java/ovh/fahrenheit/writ/example/configuration/InMemoryConfiguration.java)
 supplies the in-memory user repository, execution store and ephemeral fingerprint key.
 
 Maven builds a regular JAR for the [PostgreSQL example](../spring-postgresql/README.md)
 and an executable `-exec.jar` for this in-memory application. Both use the same
-[UserApplicationService](src/main/java/ovh/fahrenheit/commandkit/example/user/UserApplicationService.java)
+[UserApplicationService](src/main/java/ovh/fahrenheit/writ/example/user/UserApplicationService.java)
 and expose the same HTTP API.
 
 A synchronized method checks a process-local HashMap keyed by the client retry key.
@@ -88,7 +88,7 @@ receipts and results atomically in durable storage.
 
 ## Log command types
 
-[ExampleCommandInterceptor](src/main/java/ovh/fahrenheit/commandkit/example/infrastructure/ExampleCommandInterceptor.java)
+[ExampleCommandInterceptor](src/main/java/ovh/fahrenheit/writ/example/infrastructure/ExampleCommandInterceptor.java)
 is registered as a Spring bean in `CommandConfiguration`. The scanner adds it to the
 bus automatically. It logs the Java command type at INFO, then calls `chain.proceed()`
 to run validation and the handler. The log contains no payload or retry key.
@@ -114,10 +114,10 @@ curl -i -X POST http://localhost:8080/api/commands \
   returns HTTP 409 because the email is already in use.
 - A malformed address such as `invalid` returns HTTP 400.
 
-[RegisterUserValidator](src/main/java/ovh/fahrenheit/commandkit/example/user/RegisterUserValidator.java)
+[RegisterUserValidator](src/main/java/ovh/fahrenheit/writ/example/user/RegisterUserValidator.java)
 is a Spring bean that targets only `RegisterUserCommand`. The command trims and lowercases
 the address. Before the handler runs, the validator calls `UserRepository.findByEmail`.
-[InMemoryUserRepository](src/main/java/ovh/fahrenheit/commandkit/example/infrastructure/InMemoryUserRepository.java)
+[InMemoryUserRepository](src/main/java/ovh/fahrenheit/writ/example/infrastructure/InMemoryUserRepository.java)
 scans the map for a matching email. Registration checks again under the same lock
 as the write to prevent concurrent duplicates.
 

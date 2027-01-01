@@ -2,8 +2,8 @@
 
 Follow the [PostgreSQL walkthrough](../../docs/guide/postgresql.md) to reproduce replay, conflicts and recovery.
 
-This executable Spring Boot example uses the Command Kit starter, Flyway and jOOQ.
-It stays out of Maven Central. The published Command Kit libraries keep their
+This executable Spring Boot example uses the Writ starter, Flyway and jOOQ.
+It stays out of Maven Central. The published Writ libraries keep their
 existing dependencies and store SPI. The application owns the transaction,
 database schema, migrations and result formats.
 
@@ -11,11 +11,11 @@ database schema, migrations and result formats.
 
 The regular JAR of [spring-demo](../spring-demo/README.md) provides the user model,
 four commands, handlers, validation, interceptor, controllers and error handling.
-[PostgresDemo](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/PostgresDemo.java)
+[PostgresDemo](src/main/java/ovh/fahrenheit/writ/example/postgresql/PostgresDemo.java)
 imports the shared configuration and supplies a persistent execution store,
-a [jOOQ user repository](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/JooqUserRepository.java)
+a [jOOQ user repository](src/main/java/ovh/fahrenheit/writ/example/postgresql/JooqUserRepository.java)
 and a stable HMAC key. The in-memory configuration stays in the other application.
-The demo receives `command-spring-web` transitively from `spring-demo` and enables
+The demo receives `writ-spring-web` transitively from `spring-demo` and enables
 the same HTTP endpoint in its own application properties.
 
 ## Run the application
@@ -74,7 +74,7 @@ idle during the check. It sends `CreateUser` with a fresh key (200), repeats
 the request (200), changes the name under the same key (409) and submits a
 blank name with another key (400). Run it again to add another set of requests.
 
-Open the [Grafana dashboard](http://127.0.0.1:3000/d/command-kit/). Expect four
+Open the [Grafana dashboard](http://127.0.0.1:3000/d/writ/). Expect four
 additional submissions, two executions, one replay, one conflict and one
 validation failure. The graphs show counts and mean latency by outcome.
 Select the printed replay trace ID in the table. The submission span has no
@@ -109,14 +109,14 @@ Copy these four files together into your application.
 
 | Class | Responsibility |
 | --- | --- |
-| [PostgresExecutionStore](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/PostgresExecutionStore.java) | Coordinates the Spring transaction and handler invocation. |
-| [ExecutionRepository](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/ExecutionRepository.java) | Reserves keys, locks rows, saves outcomes and deletes expired entries with jOOQ. |
-| [ExecutionMapper](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/ExecutionMapper.java) | Encodes results, checks replay compatibility and restores receipts. |
-| [ResultFormat](src/main/java/ovh/fahrenheit/commandkit/example/postgresql/ResultFormat.java) | Defines the application codec and its version for one command. |
+| [PostgresExecutionStore](src/main/java/ovh/fahrenheit/writ/example/postgresql/PostgresExecutionStore.java) | Coordinates the Spring transaction and handler invocation. |
+| [ExecutionRepository](src/main/java/ovh/fahrenheit/writ/example/postgresql/ExecutionRepository.java) | Reserves keys, locks rows, saves outcomes and deletes expired entries with jOOQ. |
+| [ExecutionMapper](src/main/java/ovh/fahrenheit/writ/example/postgresql/ExecutionMapper.java) | Encodes results, checks replay compatibility and restores receipts. |
+| [ResultFormat](src/main/java/ovh/fahrenheit/writ/example/postgresql/ResultFormat.java) | Defines the application codec and its version for one command. |
 
 Use your own jOOQ code generation or copy the plugin
 configuration and adjust its script path, output package and imports. The
-example uses the Command Kit starter, Spring Boot jOOQ and Flyway starters,
+example uses the Writ starter, Spring Boot jOOQ and Flyway starters,
 the PostgreSQL Flyway module and the JDBC driver.
 
 ## Manage migrations
@@ -138,7 +138,7 @@ on the connection search path for migrations and queries.
 ## Register the store
 
 Follow the `commandStore` bean in `PostgresDemo`. The
-[starter](../../command-spring-starter/README.md) discovers the store.
+[starter](../../writ-spring-boot-starter/README.md) discovers the store.
 Set a trusted scope resolver for tenant isolation. Without one, keys are global.
 
 Supply one format per concrete keyed command class. Choose a stable result
@@ -208,7 +208,7 @@ retry. Leave cleanup disabled when keys must remain reserved indefinitely.
 Run `mvn -Ppostgresql -pl examples/spring-postgresql -am verify` from the repository root with a
 Docker-compatible runtime. Testcontainers starts PostgreSQL 17. Spring Boot
 uses `@ServiceConnection` to configure the test database and applies the same
-migrations as the application. An isolated schema exercises the V1 to V2 upgrade. The [shared JUnit contract](../../command-store-testkit/README.md) checks replay,
+migrations as the application. An isolated schema exercises the V1 to V2 upgrade. The [shared JUnit contract](../../writ-store-testkit/README.md) checks replay,
 concurrent reservations, conflicts, rollback, scoped keys and cleanup. Adapter tests
 cover transactions, connection loss, migration, scope isolation and cleanup.
 

@@ -1,21 +1,21 @@
 # Choose your integration
 
-**Spring Boot** — Use `command-spring-starter` and inject `CommandBus`. HTTP endpoints are off by default.
+**Spring Boot** — Use `writ-spring-boot-starter` and inject `CommandBus`. HTTP endpoints are off by default.
 
-**Plain Java** — Use `command-core` and register handlers with `CommandBus.builder()`. Only the JDK is required.
+**Plain Java** — Use `writ-core` and register handlers with `CommandBus.builder()`. Only the JDK is required.
 
-**Spring** — Use `command-spring` with `@EnableCommandKit` for local dispatch. For HTTP, add [command-spring-web](./http) and use `@EnableCommandKitWeb`.
+**Spring** — Use `writ-spring` with `@EnableWrit` for local dispatch. For HTTP, add [writ-spring-web](./http) and use `@EnableWritWeb`.
 
-**OpenAPI** — Add [command-spring-openapi](./openapi) to publish the command contract. It includes the MVC transport.
+**OpenAPI** — Add [writ-spring-openapi](./openapi) to publish the command contract. It includes the MVC transport.
 
 ## Maven Central
 
-In a Spring Boot 4.2 project with Java 21+, add [command-spring-starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/__STABLE__) to the dependencies in `pom.xml`. Maven downloads the library from Central using its default configuration.
+In a Spring Boot 4.2 project with Java 21+, add [writ-spring-boot-starter](https://central.sonatype.com/artifact/ovh.fahrenheit.writ/writ-spring-boot-starter/__STABLE__) to the dependencies in `pom.xml`. Maven downloads the library from Central using its default configuration.
 
 ```xml
 <dependency>
-    <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-spring-starter</artifactId>
+    <groupId>ovh.fahrenheit.writ</groupId>
+    <artifactId>writ-spring-boot-starter</artifactId>
     <version>__STABLE__</version>
 </dependency>
 ```
@@ -42,8 +42,8 @@ Save as `pom.xml` with Maven 3.9+. The compiler targets Java 21.
     </properties>
     <dependencies>
         <dependency>
-            <groupId>ovh.fahrenheit.commandkit</groupId>
-            <artifactId>command-spring-starter</artifactId>
+            <groupId>ovh.fahrenheit.writ</groupId>
+            <artifactId>writ-spring-boot-starter</artifactId>
             <version>__STABLE__</version>
         </dependency>
     </dependencies>
@@ -78,7 +78,7 @@ repositories {
 }
 
 dependencies {
-    implementation("ovh.fahrenheit.commandkit:command-spring-starter:__STABLE__")
+    implementation("ovh.fahrenheit.writ:writ-spring-boot-starter:__STABLE__")
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -86,18 +86,18 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 application {
-    mainClass.set(providers.gradleProperty("entry").orElse("ovh.fahrenheit.commandkit.local.LocalBusDemo"))
+    mainClass.set(providers.gradleProperty("entry").orElse("ovh.fahrenheit.writ.local.LocalBusDemo"))
 }
 ```
 
 For the [plain Java fallback](./quickstart#plain-java), replace
-`command-spring-starter` with `command-core` in the selected build and
+`writ-spring-boot-starter` with `writ-core` in the selected build and
 use `Hello` as the entry point. Copy only the plain Java source in this case.
 
 <!-- dev -->
 ## Use a development snapshot {#snapshots}
 
-Check the [published snapshot versions](https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/commandkit/command-spring-starter/maven-metadata.xml) before selecting a build. For a remote snapshot, add the following repository to your Maven project.
+Check the [published snapshot versions](https://central.sonatype.com/repository/maven-snapshots/ovh/fahrenheit/writ/writ-spring-boot-starter/maven-metadata.xml) before selecting a build. For a remote snapshot, add the following repository to your Maven project.
 
 ```xml
 <repositories>
@@ -116,7 +116,7 @@ For Gradle, add this repository alongside `mavenCentral()` and change the depend
 maven {
     url = uri("https://central.sonatype.com/repository/maven-snapshots/")
     mavenContent { snapshotsOnly() }
-    content { includeGroup("ovh.fahrenheit.commandkit") }
+    content { includeGroup("ovh.fahrenheit.writ") }
 }
 ```
 
@@ -124,8 +124,8 @@ Run `mvn -U verify` to refresh an existing snapshot. Alternatively, build locall
 
 ```xml
 <dependency>
-    <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-spring-starter</artifactId>
+    <groupId>ovh.fahrenheit.writ</groupId>
+    <artifactId>writ-spring-boot-starter</artifactId>
     <version>__SNAPSHOT__</version>
 </dependency>
 ```
@@ -137,4 +137,4 @@ Run `mvn -U verify` to refresh an existing snapshot. Alternatively, build locall
 For snapshot builds, select Development in the version menu.
 <!-- end -->
 
-Core types live in `ovh.fahrenheit.commandkit.core`. Spring adapters live in `ovh.fahrenheit.commandkit.spring`. Guide examples generally omit imports.
+Core types live in `ovh.fahrenheit.writ.core`. Spring adapters live in `ovh.fahrenheit.writ.spring` and MVC types in `ovh.fahrenheit.writ.spring.web`. Guide examples generally omit imports.
