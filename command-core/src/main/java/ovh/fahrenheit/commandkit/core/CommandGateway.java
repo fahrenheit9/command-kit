@@ -38,88 +38,13 @@ public class CommandGateway {
     }
 
     public CommandGateway(CommandBus commands, CommandAuthorizer authorizer) {
-        this(commands, authorizer, null, Clock.systemUTC(), IdempotencyPolicy.DISABLED, null, null);
-    }
-
-    /**
-     * Keyed execution requires an explicit access policy, including for replay.
-     *
-     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
-     *             Set authorizer, executionStore and clock.
-     */
-    @Deprecated(since = "0.7.0", forRemoval = true)
-    public CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
-                          Clock clock) {
-        this(commands, authorizer, executions, clock, IdempotencyPolicy.OPTIONAL, null, null);
-    }
-
-    /**
-     * Configures the key policy and optional scope. A null resolver selects global scope.
-     * A null store is allowed only with disabled idempotency and no resolver.
-     *
-     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
-     *             Set authorizer, executionStore, clock and idempotencyPolicy. Set scopeResolver when present.
-     */
-    @Deprecated(since = "0.7.0", forRemoval = true)
-    public CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
-                          Clock clock, IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver) {
-        this(commands, authorizer, executions, clock, policy, scopeResolver, null);
-    }
-
-    /**
-     * A null metadata provider falls back to the bus provider, if present.
-     * A null resolver selects global scope. A null store requires disabled
-     * idempotency and no resolver.
-     *
-     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
-     *             Set the execution options and use metadataProvider to override bus metadata.
-     */
-    @Deprecated(since = "0.7.0", forRemoval = true)
-    public CommandGateway(CommandBus commands, CommandAuthorizer authorizer, CommandExecutionStore executions,
-                          Clock clock, IdempotencyPolicy policy, IdempotencyScopeResolver scopeResolver,
-                          CommandMetadataProvider metadataProvider) {
-        this(commands, authorizer, executions, clock, policy, scopeResolver, metadataProvider,
+        this(commands, authorizer, null, Clock.systemUTC(), IdempotencyPolicy.DISABLED, null, null,
                 List.of(), CommandFailureClassifier.DEFAULT, CommandAuditExtractor.NONE);
     }
 
     /** Starts a local UTC gateway. Enabling keyed execution requires an explicit authorizer. */
     public static Builder builder(CommandBus commands) {
         return new Builder(commands);
-    }
-
-    /**
-     * Replaces observers in notification order and sets the failure classifier.
-     *
-     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
-     *             Register each observer in order and set failureClassifier.
-     */
-    @Deprecated(since = "0.7.0", forRemoval = true)
-    public CommandGateway withObservers(List<CommandObserver> observers, CommandFailureClassifier classifier) {
-        return withObservers(observers, classifier, CommandAuditExtractor.NONE);
-    }
-
-    /**
-     * Shares the extracted attributes with every supplied observer.
-     *
-     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
-     *             Register each observer in order and set failureClassifier and auditExtractor.
-     */
-    @Deprecated(since = "0.7.0", forRemoval = true)
-    public CommandGateway withObservers(List<CommandObserver> observers, CommandFailureClassifier classifier,
-                                        CommandAuditExtractor extractor) {
-        return new CommandGateway(commands, authorizer, executions, clock, policy, scopeResolver, metadataProvider,
-                observers, classifier, extractor);
-    }
-
-    /**
-     * Replaces observers and uses the default failure categories.
-     *
-     * @deprecated Since 0.7.0, scheduled for removal in 0.8.0. Use {@link #builder(CommandBus)}.
-     *             Register each observer in order before building.
-     */
-    @Deprecated(since = "0.7.0", forRemoval = true)
-    public CommandGateway withObservers(CommandObserver... observers) {
-        return withObservers(List.of(observers), CommandFailureClassifier.DEFAULT);
     }
 
     /** Returns the effective key policy, including the default chosen for this store. */

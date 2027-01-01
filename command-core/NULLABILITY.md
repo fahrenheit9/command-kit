@@ -1,6 +1,6 @@
 # Nullability inventory for command-core
 
-This inventory describes the 0.7.0 development API, including protected extension
+This inventory describes the 0.8.0 development API, including protected extension
 points. It distinguishes supported inputs from incidental runtime behavior.
 The Java signatures do not carry nullability annotations. Kotlin callers should
 use nullable types for the optional values below, including ordinary business
@@ -33,7 +33,6 @@ chain supplies the result itself.
 | Declared command | Java result | [HTTP success](../docs/guide/http.md#commands-without-results) |
 | --- | --- | --- |
 | `Command<Void>` | `registerVoid` adapts a consumer to return null. | 204 with no body |
-| `Command<NoResult>` | `NoResult.INSTANCE` is a deprecated marker object. | 204 with no body |
 | Ordinary `Command<R>` | The handler can return a value or null. | 200 with the encoded value, including JSON `null` |
 
 `CommandGateway.execute` expects a submission and returns a
@@ -51,10 +50,9 @@ without invoking the handler again.
 | `CommandContext.withMetadata(metadata, action)` | Supply both arguments. The callback's return value passes through, including null. |
 | `CommandContext.authorizeOnce` | Supply an authorizer and command. The method relies on caller discipline and callback behavior. |
 | `ContextualCommandBus.metadataProvider()` | The default returns null. A root without a provider uses explicit metadata or creates defaults. |
-| [CommandGateway constructors](src/main/java/ovh/fahrenheit/commandkit/core/CommandGateway.java) | Explicit bus, authorizer, clock and policy are required. A null store is allowed only with disabled idempotency. A null resolver selects global scope. A null metadata provider falls back to the bus provider when available. |
+| [CommandGateway constructors](src/main/java/ovh/fahrenheit/commandkit/core/CommandGateway.java) | A bus is required. The one-argument constructor permits all commands. The two-argument constructor requires a non-null authorizer. |
 | `CommandGateway.Builder` | Omit optional settings. All setters reject null. A store enables optional idempotency by default and requires an explicit authorizer when enabled. A configured resolver requires a scoped store. |
 | `CommandBusBuilder`, dispatcher builder and `CommandPipeline` | Supply non-null types, handlers, validators, interceptors, providers and delegates. Lists and their entries must be non-null. Builders return non-null instances. |
-| Gateway `withObservers` overloads | Supply non-null lists or arrays, entries, classifier and extractor where applicable. |
 | `CommandFingerprinter` | Both input overloads require a value. The HMAC factory requires a key ID and key. Successful calls return non-null objects. |
 
 ## Extension callbacks

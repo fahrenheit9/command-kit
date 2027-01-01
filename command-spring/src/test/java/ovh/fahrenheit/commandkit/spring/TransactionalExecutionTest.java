@@ -21,6 +21,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import ovh.fahrenheit.commandkit.core.Command;
+import ovh.fahrenheit.commandkit.core.CommandAuthorizer;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandExecution;
 import ovh.fahrenheit.commandkit.core.CommandExecutionStore;
@@ -37,7 +38,6 @@ import ovh.fahrenheit.commandkit.store.testkit.ExecutionStoreContract;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -136,8 +136,14 @@ class TransactionalExecutionTest extends ExecutionStoreContract {
         // Arrange
         var events = new ArrayList<CommandObservation>();
         var calls = new AtomicInteger();
-        var gateway = gateway(bus).withObservers(List.of(events::add), CommandFailureClassifier.DEFAULT,
-                command -> Map.of("selection", Integer.toString(calls.incrementAndGet())));
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(newStore(() -> { }))
+                .clock(clock())
+                .observer(events::add)
+                .failureClassifier(CommandFailureClassifier.DEFAULT)
+                .auditExtractor(command -> Map.of("selection", Integer.toString(calls.incrementAndGet())))
+                .build();
 
         // Act
         var first = gateway.execute(submission("first"));
@@ -169,17 +175,22 @@ class TransactionalExecutionTest extends ExecutionStoreContract {
         // Arrange
         var returned = new ArrayList<CommandId>();
         var committed = new ArrayList<CommandId>();
-        var gateway = gateway(bus).withObservers(event -> {
-            if (event.stage() == Stage.RETURNED) {
-                returned.add(event.executionId());
-                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        committed.add(event.executionId());
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(newStore(() -> { }))
+                .clock(clock())
+                .observer(event -> {
+                    if (event.stage() == Stage.RETURNED) {
+                        returned.add(event.executionId());
+                        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                            @Override
+                            public void afterCommit() {
+                                committed.add(event.executionId());
+                            }
+                        });
                     }
-                });
-            }
-        });
+                })
+                .build();
 
         // Act
         new TransactionTemplate(manager).executeWithoutResult(status -> {

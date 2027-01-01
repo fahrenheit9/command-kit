@@ -93,6 +93,9 @@ See the [JDK-only example](examples/plain-java) and [plain Java guide](docs/guid
 
 ## Choose your integration
 
+Use the classpath. Packages named `.internal` are outside the supported Java API.
+See [API boundaries and module-path support](docs/adr/0019-java-api-boundaries.md).
+
 | Application | Maven artifact | How to start |
 | --- | --- | --- |
 | Spring Boot 4.2 | [command-spring-starter](command-spring-starter/README.md) | Inject `CommandBus` |

@@ -8,8 +8,8 @@ import java.util.Objects;
  *
  * <p>For {@code Command<Void>}, ignore the result. For other commands a null
  * result can be a valid business outcome. The HTTP adapter uses the declared
- * type to choose 204 for Void and the deprecated NoResult marker, or 200
- * for ordinary results, including JSON {@code null}.
+ * type to choose 204 for {@code Void} or 200 for ordinary results,
+ * including JSON {@code null}.
  *
  * @param <R> the result declared by the command
  * @param receipt non-null server execution metadata

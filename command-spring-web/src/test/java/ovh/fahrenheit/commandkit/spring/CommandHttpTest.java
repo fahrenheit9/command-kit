@@ -321,9 +321,13 @@ class CommandHttpTest {
     void invalidHostScopeFailsBeforeStoreAccess(boolean global) throws Exception {
         // Arrange
         var store = mock(ScopedCommandExecutionStore.class);
-        var scoped = new CommandGateway(CommandBus.builder().build(), CommandAuthorizer.PERMIT_ALL,
-                store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL,
-                () -> global ? IdempotencyScope.GLOBAL : null);
+        var scoped = CommandGateway.builder(CommandBus.builder().build())
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.OPTIONAL)
+                .scopeResolver(() -> global ? IdempotencyScope.GLOBAL : null)
+                .build();
         var types = new CommandTypeRegistry(Map.of(EXAMPLE_TYPE, Example.class));
         var controller = new CommandController(new CommandDecoder(new ObjectMapper(), types), scoped);
         var endpoint = MockMvcBuilders.standaloneSetup(controller)

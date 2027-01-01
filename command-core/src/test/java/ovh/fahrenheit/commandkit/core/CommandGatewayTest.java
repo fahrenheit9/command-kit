@@ -25,21 +25,22 @@ class CommandGatewayTest {
         var events = new ArrayList<String>();
         CommandObserver first = event -> events.add("first " + event.stage());
         CommandObserver second = event -> events.add("second " + event.stage());
-        var original = new CommandGateway(bus).withObservers(first, second);
+        var original = new CommandGateway(bus);
         var builder = CommandGateway.builder(bus).observer(first).observer(second);
         var gateway = builder.build();
         builder.observer(event -> events.add("late"));
 
         // Act
         var expected = original.execute(submission);
-        var order = new ArrayList<>(events);
-        events.clear();
         var actual = gateway.execute(submission);
 
         // Assert
         assertThat(gateway.idempotencyPolicy()).isEqualTo(original.idempotencyPolicy());
         assertThat(actual.result()).isEqualTo(expected.result());
-        assertThat(events).isNotEmpty().containsExactlyElementsOf(order);
+        assertThat(events).containsExactly(
+                "first SUBMITTED", "second SUBMITTED",
+                "first DISPATCHING", "second DISPATCHING",
+                "first RETURNED", "second RETURNED");
     }
 
     @Test
@@ -116,8 +117,11 @@ class CommandGatewayTest {
 
         var bus = CommandDispatcher.builder().register(ExampleCommand.class, ExampleCommand::content).build();
 
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                store, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
+                .build();
 
         // Act
         var execution = gateway.execute(new CommandSubmission<>(new ExampleCommand("Hello"), "Example", key,
@@ -152,7 +156,12 @@ class CommandGatewayTest {
             }
         };
 
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC(), policy, null);
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(policy)
+                .build();
         var command = new ExampleCommand("Hello");
         var unkeyed = new CommandSubmission<>(command, "Example");
         var keyed = new CommandSubmission<>(command, "Example", new IdempotencyKey(UUID.randomUUID()),

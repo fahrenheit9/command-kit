@@ -6,9 +6,8 @@ See the [nullability inventory](NULLABILITY.md) for constructor inputs, results 
 
 - `Command<R>`: typed business payload marker, with no transport or idempotency fields.
 - `CommandHandler`: runtime method metadata, with no Spring dependency.
-- `CommandBus` / `CommandDispatcher`: synchronous routing to one handler, returning the result type declared by the command.
+- `CommandBus` / `CommandBus.builder()`: synchronous routing to one handler, returning the result type declared by the command.
 - `Command<Void>` for commands without a result. Use `registerVoid` with a consumer.
-  `NoResult` is deprecated in 0.7.0 and scheduled for removal in 0.8.0.
 - `CommandGateway`: assigns a server `CommandId` and delegates durable replay handling to `CommandExecutionStore`.
 - `IdempotencyKey`: client retry identity, distinct from the server execution identity.
 - `CommandReceipt`: technical acceptance metadata, separate from the handler's business result.

@@ -39,7 +39,7 @@ The builder also accepts `.clock(clock)`, `.scopeResolver(resolver)` with a `Sco
 
 ## Migrate existing gateways
 
-Version 0.7.0 deprecates the four-, six- and seven-argument constructors and all three `withObservers` overloads for removal in 0.8.0. You can keep `new CommandGateway(bus)` and `new CommandGateway(bus, authorizer)`.
+Version 0.8.0 removes the four-, six- and seven-argument constructors and all three `withObservers` overloads deprecated in 0.7.0. Update and recompile affected callers. You can keep `new CommandGateway(bus)` and `new CommandGateway(bus, authorizer)`.
 
 Move the original settings onto one builder. Omit settings previously passed as `null`. For example, to keep a custom clock and classifier while observing keyed calls, use the following setup.
 

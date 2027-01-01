@@ -47,9 +47,13 @@ class InMemoryExecutionStoreTest {
 
             return new UserId(UUID.randomUUID());
         }).build();
-        gateway.set(new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                new InMemoryExecutionStore(), Clock.systemUTC(),
-                IdempotencyPolicy.REQUIRED, () -> IdempotencyScope.of("workspace")));
+        gateway.set(CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(new InMemoryExecutionStore())
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.REQUIRED)
+                .scopeResolver(() -> IdempotencyScope.of("workspace"))
+                .build());
 
         // Act & Assert
         assertThatThrownBy(() -> gateway.get().execute(submission))
@@ -78,8 +82,11 @@ class InMemoryExecutionStoreTest {
             return new UserId(UUID.randomUUID());
         }).build();
 
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                new InMemoryExecutionStore(), Clock.systemUTC());
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(new InMemoryExecutionStore())
+                .clock(Clock.systemUTC())
+                .build();
         var start = new CyclicBarrier(2);
 
         try (var pool = Executors.newFixedThreadPool(2)) {
@@ -114,10 +121,14 @@ class InMemoryExecutionStoreTest {
             calls.incrementAndGet();
             return new UserId(UUID.randomUUID());
         }).build();
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                new InMemoryExecutionStore(), Clock.systemUTC(),
-                IdempotencyPolicy.REQUIRED, () ->
-                        IdempotencyScope.of(CommandContext.currentMetadata().orElseThrow().attributes().get("tenant")));
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(new InMemoryExecutionStore())
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.REQUIRED)
+                .scopeResolver(() ->
+                        IdempotencyScope.of(CommandContext.currentMetadata().orElseThrow().attributes().get("tenant")))
+                .build();
         var start = new CyclicBarrier(4);
 
         try (var pool = Executors.newFixedThreadPool(4)) {
@@ -146,14 +157,22 @@ class InMemoryExecutionStoreTest {
         var bus = CommandBus.builder().register(CreateUserCommand.class,
                 command -> new UserId(UUID.randomUUID())).build();
         var store = new InMemoryExecutionStore();
-        var global = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC());
-        var scoped = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL,
-                () -> {
+        var global = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .build();
+        var scoped = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.OPTIONAL)
+                .scopeResolver(() -> {
                     var attributes = CommandContext.currentMetadata().orElseThrow().attributes();
 
                     return IdempotencyScope.of(attributes.get("tenant"), attributes.get("user"));
-                });
+                })
+                .build();
         var alice = new CommandMetadata(null, Map.of("tenant", "A", "user", "alice"));
         var bob = new CommandMetadata(null, Map.of("tenant", "A", "user", "bob"));
         var otherTenant = new CommandMetadata(null, Map.of("tenant", "B", "user", "alice"));
@@ -196,8 +215,11 @@ class InMemoryExecutionStoreTest {
             return new UserId(UUID.randomUUID());
         }).build();
 
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                new InMemoryExecutionStore(), Clock.systemUTC());
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(new InMemoryExecutionStore())
+                .clock(Clock.systemUTC())
+                .build();
 
         // Act & Assert
         assertThatThrownBy(() -> gateway.execute(submission)).isInstanceOf(IllegalStateException.class);

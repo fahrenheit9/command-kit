@@ -38,7 +38,6 @@ import ovh.fahrenheit.commandkit.core.CommandSubmission;
 import ovh.fahrenheit.commandkit.core.IdempotencyConflictException;
 import ovh.fahrenheit.commandkit.core.IdempotencyKey;
 import ovh.fahrenheit.commandkit.core.IdempotencyScope;
-import ovh.fahrenheit.commandkit.core.NoResult;
 import ovh.fahrenheit.commandkit.example.postgresql.PostgresDemo;
 import ovh.fahrenheit.commandkit.example.postgresql.PostgresExecutionStore;
 import ovh.fahrenheit.commandkit.example.postgresql.ResultFormat;
@@ -70,6 +69,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
+
+    private static final String NOTIFY_FORMAT = "notify";
+
+    private static final int NOTIFY_VERSION = 1;
 
     private static final String FIRST = "first";
 
@@ -258,20 +261,59 @@ class PostgresExecutionStoreIT extends ScopedExecutionStoreContract {
     }
 
     @Test
-    void replaysVoidNullAndNoResultAndRejectsConflictingRetries() {
+    void replaysVoidAndNullAndRejectsConflictingRetries() {
         // Arrange
         record Delete() implements Command<Void> {
         }
-        record Notify() implements Command<NoResult> {
-        }
         var formats = new PostgresExecutionStore(sql, manager, TEXT,
-                new ResultFormat<>(Delete.class, "delete", 1, ignored -> null, bytes -> null),
-                new ResultFormat<>(Notify.class, "notify", 1, ignored -> new byte[0], bytes -> NoResult.INSTANCE));
+                new ResultFormat<>(Delete.class, "delete", 1, ignored -> null, bytes -> null));
 
         // Act & Assert
         verifyReplayAndConflict(formats, new Delete(), null);
-        verifyReplayAndConflict(formats, new Notify(), NoResult.INSTANCE);
         verifyReplayAndConflict(formats, new Write("nullable"), null);
+    }
+
+    @Test
+    void replaysLegacyEmptyAcknowledgementAsVoidWithoutDispatch() {
+        // Arrange
+        enum LegacyAck {
+            INSTANCE
+        }
+        record LegacyNotify() implements Command<LegacyAck> {
+        }
+        record Notify() implements Command<Void> {
+        }
+
+        var legacy = new PostgresExecutionStore(sql, manager, TEXT,
+                new ResultFormat<>(LegacyNotify.class, NOTIFY_FORMAT, NOTIFY_VERSION,
+                        ignored -> new byte[0], bytes -> LegacyAck.INSTANCE));
+        var formats = new PostgresExecutionStore(sql, manager, TEXT,
+                new ResultFormat<>(Notify.class, NOTIFY_FORMAT, NOTIFY_VERSION, ignored -> null, bytes -> null));
+        var original = receipt();
+        var fingerprint = CommandFingerprinter.SHA256.fingerprint("{}");
+        var previous = new CommandSubmission<>(new LegacyNotify(), original.type(), key, fingerprint);
+        var request = new CommandSubmission<>(new Notify(), original.type(), key, fingerprint);
+        legacy.execute(previous, original, () -> LegacyAck.INSTANCE);
+
+        // Act
+        var migrated = jdbc.update("""
+                UPDATE command_kit_execution SET result_bytes = NULL
+                WHERE command_type = ? AND result_format = ? AND result_version = ?
+                  AND completed_at IS NOT NULL AND octet_length(result_bytes) = 0
+                """, original.type(), NOTIFY_FORMAT, NOTIFY_VERSION);
+
+        // Assert
+        assertThat(migrated).isOne();
+
+        // Act
+        var replay = formats.execute(request, receipt(), () -> {
+            throw new AssertionError("Unexpected second invocation");
+        });
+
+        // Assert
+        assertThat(replay.replayed()).isTrue();
+        assertThat(replay.receipt()).isEqualTo(original);
+        assertThat(replay.result()).isNull();
     }
 
     @Test

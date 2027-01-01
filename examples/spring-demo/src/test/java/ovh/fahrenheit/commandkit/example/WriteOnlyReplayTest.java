@@ -45,7 +45,11 @@ class WriteOnlyReplayTest {
             return "created";
         }).build();
         var store = new InMemoryExecutionStore();
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC());
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .build();
         var types = new CommandTypeRegistry(Map.of("register", Register.class));
         var secret = KeyGenerator.getInstance("HmacSHA256").generateKey();
         var decoder = new CommandDecoder(new JsonMapper(), types, CommandFingerprinter.hmacSha256("test", secret));

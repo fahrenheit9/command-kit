@@ -26,8 +26,11 @@ class RegistrationReplayTest {
         var users = new InMemoryUserRepository();
         var service = new UserApplicationService(users);
         var bus = CommandBus.builder().register(RegisterUserCommand.class, service::handle).build();
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                new InMemoryCommandExecutionStore(), Clock.systemUTC());
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(new InMemoryCommandExecutionStore())
+                .clock(Clock.systemUTC())
+                .build();
         var command = new RegisterUserCommand("Ada", "ada@example.org");
         var request = new CommandSubmission<>(command, "RegisterUser", new IdempotencyKey(UUID.randomUUID()),
                 CommandFingerprinter.SHA256.fingerprint("Ada|ada@example.org"));

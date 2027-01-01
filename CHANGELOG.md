@@ -2,6 +2,14 @@
 
 ## Unreleased — 0.8.0
 
+- Remove the four-, six- and seven-argument `CommandGateway` constructors and
+  all three `withObservers` overloads. [Move configuration to the builder](docs/guide/idempotency.md#migrate-existing-gateways).
+- Remove `NoResult`. [Migrate to `Command<Void>`](docs/guide/http.md#commands-without-results)
+  and convert stored acknowledgements before retiring the legacy codec.
+  Both removals break source and binary compatibility. Update callers and recompile.
+- Document the [supported Java API and classpath decision](docs/adr/0019-java-api-boundaries.md).
+  The API comparison now uses the seven published 0.7.1 libraries.
+
 ## 0.7.0
 
 - We plan to release 0.8.0 under the name **Writ**. Version 0.7.0 keeps

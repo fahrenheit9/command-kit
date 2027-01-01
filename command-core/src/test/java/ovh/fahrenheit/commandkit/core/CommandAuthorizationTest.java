@@ -19,7 +19,7 @@ class CommandAuthorizationTest {
         var bus = CommandBus.builder().build();
 
         // Act & Assert
-        assertThatThrownBy(() -> new CommandGateway(bus, null, null, Clock.systemUTC()))
+        assertThatThrownBy(() -> new CommandGateway(bus, null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessage("Command authorizer is required");
     }
@@ -42,12 +42,18 @@ class CommandAuthorizationTest {
 
             throw new SecurityException();
         };
-        var gateway = new CommandGateway(CommandBus.builder().build(), access, store, Clock.systemUTC(),
-                IdempotencyPolicy.REQUIRED, () -> {
+        var gateway = CommandGateway.builder(CommandBus.builder().build())
+                .authorizer(access)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.REQUIRED)
+                .scopeResolver(() -> {
                     events.add("scope");
 
                     return IdempotencyScope.of("workspace");
-                }, () -> Map.of("user", "Alice"));
+                })
+                .metadataProvider(() -> Map.of("user", "Alice"))
+                .build();
         var keyed = new CommandSubmission<>(new Read(), "read", new IdempotencyKey(UUID.randomUUID()),
                 CommandFingerprinter.SHA256.fingerprint("{}"));
         var unkeyed = new CommandSubmission<>(new Read(), "read");

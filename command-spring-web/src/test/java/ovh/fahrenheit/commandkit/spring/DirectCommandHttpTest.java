@@ -10,7 +10,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandBus;
 import ovh.fahrenheit.commandkit.core.CommandGateway;
-import ovh.fahrenheit.commandkit.core.NoResult;
 
 import java.util.Map;
 
@@ -131,7 +130,7 @@ class DirectCommandHttpTest {
     record Greeting(String message) {
     }
 
-    record Acknowledge() implements Command<NoResult> {
+    record Acknowledge() implements Command<Void> {
     }
 
     record RecordVisit() implements Command<Void> {
@@ -147,7 +146,7 @@ class DirectCommandHttpTest {
     private MockMvc mvc() {
         var bus = CommandBus.builder()
                 .register(Greet.class, command -> new Greeting("Hello " + command.name()))
-                .register(Acknowledge.class, command -> NoResult.INSTANCE)
+                .registerVoid(Acknowledge.class, command -> { })
                 .register(RecordVisit.class, command -> null)
                 .register(OptionalGreeting.class, command -> null)
                 .build();
