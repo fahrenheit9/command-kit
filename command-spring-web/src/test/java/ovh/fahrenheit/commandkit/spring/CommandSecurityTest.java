@@ -104,8 +104,11 @@ class CommandSecurityTest {
         context.withBean(Service.class).withUserConfiguration(PrimaryDecorator.class).run(application -> {
             var scanner = application.getBean(CommandHandlerScanner.class);
             var store = application.getBean(Store.class);
-            var gateway = new CommandGateway(application.getBean(CommandBus.class), scanner::authorize,
-                    store, Clock.systemUTC());
+            var gateway = CommandGateway.builder(application.getBean(CommandBus.class))
+                    .authorizer(scanner::authorize)
+                    .executionStore(store)
+                    .clock(Clock.systemUTC())
+                    .build();
             var submission = new CommandSubmission<>(new Read(ALLOWED_TENANT), READ_TYPE,
                     new IdempotencyKey(UUID.randomUUID()), CommandFingerprinter.SHA256.fingerprint(ALLOWED_TENANT));
             login(USERNAME, READER_ROLE);

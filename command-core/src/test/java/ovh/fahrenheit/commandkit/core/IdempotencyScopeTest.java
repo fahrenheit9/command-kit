@@ -25,7 +25,11 @@ class IdempotencyScopeTest {
     @Test
     void hostMetadataAloneDoesNotChangeTheGlobalDefault() {
         // Arrange
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC());
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .build();
         var metadata = new CommandMetadata(null, Map.of("workspace", "west"));
 
         // Act
@@ -39,10 +43,15 @@ class IdempotencyScopeTest {
     void resolverFailurePropagatesBeforeLookupAndClearsContext() {
         // Arrange
         var failure = new IllegalStateException("Workspace unavailable");
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL, () -> {
-            throw failure;
-        });
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.OPTIONAL)
+                .scopeResolver(() -> {
+                    throw failure;
+                })
+                .build();
 
         // Act & Assert
         assertThatThrownBy(() -> gateway.execute(keyed)).isSameAs(failure);
@@ -61,8 +70,13 @@ class IdempotencyScopeTest {
                 () -> IdempotencyScope.of("workspace", null));
 
         for (var resolver : resolvers) {
-            var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                    store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL, resolver);
+            var gateway = CommandGateway.builder(bus)
+                    .authorizer(CommandAuthorizer.PERMIT_ALL)
+                    .executionStore(store)
+                    .clock(Clock.systemUTC())
+                    .idempotencyPolicy(IdempotencyPolicy.OPTIONAL)
+                    .scopeResolver(resolver)
+                    .build();
 
             // Act & Assert
             assertThatThrownBy(() -> gateway.execute(keyed))
@@ -82,10 +96,20 @@ class IdempotencyScopeTest {
         IdempotencyScopeResolver unexpected = () -> {
             throw new AssertionError("Unexpected scope lookup");
         };
-        var optional = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                store, Clock.systemUTC(), IdempotencyPolicy.OPTIONAL, unexpected);
-        var disabled = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                store, Clock.systemUTC(), IdempotencyPolicy.DISABLED, unexpected);
+        var optional = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.OPTIONAL)
+                .scopeResolver(unexpected)
+                .build();
+        var disabled = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.DISABLED)
+                .scopeResolver(unexpected)
+                .build();
 
         // Act & Assert
         assertThat(optional.execute(new CommandSubmission<>(new Greet(), "greet")).result()).isEqualTo("hello");
@@ -100,13 +124,17 @@ class IdempotencyScopeTest {
         // Arrange
         var metadata = new CommandMetadata(null, Map.of("workspace", "ignored"));
         var calls = new ArrayList<CommandId>();
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                store, Clock.systemUTC(), IdempotencyPolicy.REQUIRED,
-                () -> {
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.REQUIRED)
+                .scopeResolver(() -> {
                     assertThat(store.scopes).isEmpty();
                     calls.add(CommandContext.current().orElseThrow().commandId());
                     return IdempotencyScope.of("workspace", "verified");
-                });
+                })
+                .build();
 
         // Act
         var result = CommandContext.withMetadata(metadata, () -> gateway.execute(keyed));

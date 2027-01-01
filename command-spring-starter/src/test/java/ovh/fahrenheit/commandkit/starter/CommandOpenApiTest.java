@@ -17,7 +17,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import ovh.fahrenheit.commandkit.core.Command;
 import ovh.fahrenheit.commandkit.core.CommandHandler;
-import ovh.fahrenheit.commandkit.core.NoResult;
 import ovh.fahrenheit.commandkit.spring.CommandTypeRegistry;
 import ovh.fahrenheit.commandkit.test.InMemoryCommandExecutionStore;
 import tools.jackson.databind.ObjectMapper;
@@ -93,7 +92,7 @@ class CommandOpenApiTest {
         replay(mvc, samples, "empty", 204, "");
         replay(mvc, samples, "clear", 204, "");
         replay(mvc, samples, "optional", 200, "null");
-        replay(mvc, samples, "broad", 200, "\"INSTANCE\"");
+        replay(mvc, samples, "broad", 200, "\"value\"");
         sample(mvc, samples, "add", "{}", UUID.randomUUID(), 400);
         assertThat(samples.get(samples.size() - 1).at("/body/errors/0/field").asString()).isEqualTo("first_name");
         sample(mvc, samples, "add.v3", "{}", UUID.randomUUID(), 400);
@@ -192,10 +191,10 @@ class CommandOpenApiTest {
     record Size(@JsonValue int value) {
     }
 
-    record Acknowledge() implements Command<NoResult> {
+    record Acknowledge() implements Command<Void> {
     }
 
-    record EmptyAck() implements Command<NoResult> {
+    record EmptyAck() implements Command<Void> {
     }
 
     record Clear() implements Command<Void> {
@@ -230,13 +229,11 @@ class CommandOpenApiTest {
         }
 
         @CommandHandler
-        public NoResult acknowledge(Acknowledge command) {
-            return NoResult.INSTANCE;
+        public void acknowledge(Acknowledge command) {
         }
 
         @CommandHandler
-        public NoResult empty(EmptyAck command) {
-            return null;
+        public void empty(EmptyAck command) {
         }
 
         @CommandHandler
@@ -250,7 +247,7 @@ class CommandOpenApiTest {
 
         @CommandHandler
         public Object broad(Broad command) {
-            return NoResult.INSTANCE;
+            return "value";
         }
 
         @CommandHandler

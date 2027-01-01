@@ -1,13 +1,13 @@
 {
-  "version": "0.6.0",
+  "version": "0.7.1",
   "modules": {
-    "command-core": "6c37331f3d5b09e41e0cff42595acf26e0cd1b64d1ca22d718419b2f5bad80f3",
-    "command-test": "a5f12123c0aa89890f385a2e2e8a541c31aca68116935a317802794ac816439b",
-    "command-store-testkit": "623bbca47bf93a89113a212624ef93b6ade0a954358a870ab7701ed16d274f05",
-    "command-spring": "9368716eafbca7b639405aacbc8af49e8d612a8f74022cabc9a5da180f28e538",
-    "command-spring-web": "57bd627a644f77c4890de88e924cdf51ec7a607d7d924a9032f4a440b7f1101c",
-    "command-spring-openapi": "0163c83b9c5e51e6a55162fbc951a4c2385395f56c6dfff6706024237b00bfcc",
-    "command-spring-starter": "be06e3f6302b4d3ab27b0695b4633b015cd46ca6c88c2eb5bb95ff0bab4f7148"
+    "command-core": "3569fbe0db52677981dc0fb6df2cab16ec2218b85af858b80e4c10a55d877d30",
+    "command-test": "84a9048fd140eaf30ec13ca8fc5b6be39908b97c3dc5036893472a1b73d2cec0",
+    "command-store-testkit": "638aed45c9f451626b87134239a330f8116367602c43abb66611a285a04780f9",
+    "command-spring": "e125f749591c7435d3d91f5e1bc0717535c2c312cfc7cec323a233c4053f9009",
+    "command-spring-web": "c4c2976c1f29f33edd151b492d4f9311e21a3de016441508e107ce5b2d6de10f",
+    "command-spring-openapi": "6e7ed11b95530ebce265e5554ce08260c8195d3a767bb11ea51140799c687d45",
+    "command-spring-starter": "beb0cfb6ed737e96c424e8fdcfb9c16720f033b34b7bc993814fa7f83684c09d"
   },
   "new": []
 }

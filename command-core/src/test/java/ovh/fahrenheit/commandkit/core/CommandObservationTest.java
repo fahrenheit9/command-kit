@@ -29,7 +29,10 @@ class CommandObservationTest {
     void failedObserverCannotChangeTheResultOrPreventLaterNotifications() {
         // Arrange
         var bus = CommandBus.builder().register(Greet.class, command -> "secret result").build();
-        var gateway = new CommandGateway(bus).withObservers(broken, events::add);
+        var gateway = CommandGateway.builder(bus)
+                .observer(broken)
+                .observer(events::add)
+                .build();
 
         // Act
         var execution = gateway.execute(request);
@@ -59,13 +62,16 @@ class CommandObservationTest {
 
             return "done";
         }).build();
-        var gateway = new CommandGateway(bus).withObservers(List.of(events::add),
-                CommandFailureClassifier.DEFAULT, command -> {
+        var gateway = CommandGateway.builder(bus)
+                .observer(events::add)
+                .failureClassifier(CommandFailureClassifier.DEFAULT)
+                .auditExtractor(command -> {
                     calls.incrementAndGet();
                     fields.put("initial", ((Greet) command).name().substring(0, 1));
 
                     return fields;
-                });
+                })
+                .build();
 
         // Act
         gateway.execute(request);
@@ -95,8 +101,11 @@ class CommandObservationTest {
 
         for (var extractor : extractors) {
             // Arrange
-            var gateway = new CommandGateway(bus).withObservers(List.of(events::add),
-                    CommandFailureClassifier.DEFAULT, extractor);
+            var gateway = CommandGateway.builder(bus)
+                    .observer(events::add)
+                    .failureClassifier(CommandFailureClassifier.DEFAULT)
+                    .auditExtractor(extractor)
+                    .build();
 
             // Act
             var result = gateway.execute(request);
@@ -111,13 +120,19 @@ class CommandObservationTest {
     void denialPrecedesLookupAndSurvivesBrokenExtensions() {
         // Arrange
         var denied = new IllegalStateException("private reason");
-        var gateway = new CommandGateway(CommandBus.builder().build(), command -> {
-            throw denied;
-        }).withObservers(List.of(broken, events::add), (cause, fallback) -> {
-            throw new IllegalArgumentException();
-        }, command -> {
-            throw new AssertionError("Denied commands must never reach the extractor");
-        });
+        var gateway = CommandGateway.builder(CommandBus.builder().build())
+                .authorizer(command -> {
+                    throw denied;
+                })
+                .observer(broken)
+                .observer(events::add)
+                .failureClassifier((cause, fallback) -> {
+                    throw new IllegalArgumentException();
+                })
+                .auditExtractor(command -> {
+                    throw new AssertionError("Denied commands must never reach the extractor");
+                })
+                .build();
 
         // Act & Assert
         assertThatThrownBy(() -> gateway.execute(request)).isSameAs(denied);
@@ -130,13 +145,17 @@ class CommandObservationTest {
     @Test
     void missingHandlerAndValidationHaveDistinctCategories() {
         // Arrange
-        var missing = new CommandGateway(CommandBus.builder().build()).withObservers(events::add);
+        var missing = CommandGateway.builder(CommandBus.builder().build())
+                .observer(events::add)
+                .build();
         var invalid = new CommandValidationException("Invalid input");
         var bus = CommandBus.builder().register(Greet.class, Greet::name)
                 .validator(Greet.class, command -> {
                     throw invalid;
                 }).build();
-        var validating = new CommandGateway(bus).withObservers(events::add);
+        var validating = CommandGateway.builder(bus)
+                .observer(events::add)
+                .build();
 
         // Act & Assert
         assertThatThrownBy(() -> missing.execute(request)).isInstanceOf(CommandHandlerNotFoundException.class);

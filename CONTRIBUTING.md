@@ -159,6 +159,10 @@ comparison with zero breaks indicates no detected incompatibility. Missing
 inputs, tool failures, removed libraries and new modules have distinct statuses.
 The tests compile a deliberately incompatible pair of JARs and simulate failures.
 
+Run `python3 scripts/check-internals.py` after Maven verification. Review any
+new dependency against [ADR 0019](docs/adr/0019-java-api-boundaries.md) before
+changing the allowlist.
+
 japicmp checks public and protected Java API outside internal packages. The
 reactor supplies the same third-party classpath on both sides. Examples stay
 outside the comparison. Review HTTP, serialization and runtime behavior separately.

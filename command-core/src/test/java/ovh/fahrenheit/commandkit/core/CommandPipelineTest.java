@@ -287,7 +287,11 @@ class CommandPipelineTest {
             }
         };
 
-        var gateway = new CommandGateway(pipeline, command -> events.add("authorize"), store, Clock.systemUTC());
+        var gateway = CommandGateway.builder(pipeline)
+                .authorizer(command -> events.add("authorize"))
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .build();
 
         // Act & Assert
         assertThat(gateway.execute(new CommandSubmission<>(new SampleCommand(), "Sample", key,

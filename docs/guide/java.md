@@ -1,5 +1,10 @@
 # Plain Java
 
+Use the classpath. The Spring adapters share packages and cannot be loaded
+together as JPMS modules. Use `CommandBus.builder()` for explicit registration.
+Types in `.internal` packages can change without notice, even when Java
+requires public visibility. See [ADR 0019](https://github.com/fahrenheit9/command-kit/blob/main/docs/adr/0019-java-api-boundaries.md).
+
 Use the `Greet` record from the [quick start](./quickstart#plain-java). In a main method, register one handler per concrete command class and build an immutable bus.
 
 ```java

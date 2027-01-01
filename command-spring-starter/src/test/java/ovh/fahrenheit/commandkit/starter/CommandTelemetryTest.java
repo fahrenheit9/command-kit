@@ -248,11 +248,15 @@ class CommandTelemetryTest {
     void nestedGatewayRestoresItsParentScope() {
         // Arrange
         var telemetry = new CommandTelemetry(observations);
-        var child = new CommandGateway(CommandBus.builder().interceptor(telemetry)
-                .register(Write.class, Write::value).build()).withObservers(telemetry);
-        var parent = new CommandGateway(CommandBus.builder().interceptor(telemetry)
+        var child = CommandGateway.builder(CommandBus.builder().interceptor(telemetry)
+                .register(Write.class, Write::value).build())
+                .observer(telemetry)
+                .build();
+        var parent = CommandGateway.builder(CommandBus.builder().interceptor(telemetry)
                 .register(Write.class, command -> child.execute(new CommandSubmission<>(command, "child")).result())
-                .build()).withObservers(telemetry);
+                .build())
+                .observer(telemetry)
+                .build();
 
         // Act
         parent.execute(new CommandSubmission<>(new Write("nested"), "parent"));

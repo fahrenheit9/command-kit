@@ -30,8 +30,11 @@ class PostgresDemoTest {
         var bus = new RecordingCommandBus();
         var id = new UserId(UUID.randomUUID());
         bus.when(CreateUserCommand.class).thenReturn(id);
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                new InMemoryCommandExecutionStore(), Clock.systemUTC());
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(new InMemoryCommandExecutionStore())
+                .clock(Clock.systemUTC())
+                .build();
         var key = new IdempotencyKey(UUID.randomUUID());
         var command = new CreateUserCommand("Ada");
         var first = new CommandSubmission<>(command, "CreateUser", key, fingerprints.fingerprint("Ada"));

@@ -79,7 +79,7 @@ CommandOpenApiController commandOpenApiController(
 - Successful responses include `Command-Id`, `Correlation-Id` and
   `Idempotency-Replayed`. The 200 response uses `anyOf` because results can
   overlap. Result schemas allow JSON null. A declared `Object` accepts any JSON value.
-  `Command<Void>` and the deprecated `Command<NoResult>` return 204 without content.
+  `Command<Void>` returns 204 without content.
   Only the outer retry key is transport metadata. See [migration examples](./http#migrating-to-0-7-0).
 - Each envelope carries `x-success-status` and, for 200, `x-result-schema`
   with a local JSON pointer. Follow the mapping to select a result for a

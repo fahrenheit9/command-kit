@@ -56,8 +56,11 @@ class VersionedCommandHttpTest {
                     calls.incrementAndGet();
                     return command.firstName().length();
                 }).build();
-        var gateway = new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL,
-                new InMemoryCommandExecutionStore(), Clock.systemUTC());
+        var gateway = CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(new InMemoryCommandExecutionStore())
+                .clock(Clock.systemUTC())
+                .build();
         var controller = new CommandController(new CommandDecoder(mapper, types), gateway);
 
         mvc = MockMvcBuilders.standaloneSetup(controller)

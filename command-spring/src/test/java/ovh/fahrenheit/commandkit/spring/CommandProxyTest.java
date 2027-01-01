@@ -207,8 +207,11 @@ class CommandProxyTest {
                 .withBean(TransactionalStore.class)
                 .run(context -> {
                     var store = context.getBean(ScopedCommandExecutionStore.class);
-                    var gateway = new CommandGateway(new InspectingBus(), CommandAuthorizer.PERMIT_ALL,
-                            store, Clock.systemUTC());
+                    var gateway = CommandGateway.builder(new InspectingBus())
+                            .authorizer(CommandAuthorizer.PERMIT_ALL)
+                            .executionStore(store)
+                            .clock(Clock.systemUTC())
+                            .build();
                     var key = new IdempotencyKey(UUID.randomUUID());
 
                     // Act

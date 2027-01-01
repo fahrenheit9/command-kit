@@ -147,8 +147,23 @@ encodes a replay-safe snapshot and decodes only the expected type. Never
 resolve Java classes from stored data. SQL NULL represents a null result
 (including Void) and bypasses both functions. An empty byte array is distinct
 and can represent a legacy `NoResult.INSTANCE`. When migrating to `Command<Void>`,
-keep old receipts readable as null or wait for their retention window to expire.
-See the [migration guide](../../docs/guide/http.md#migrating-to-0-7-0).
+convert those bytes to SQL NULL before retiring the old codec or wait for
+the retention window to expire. A decoder must return a non-null result
+for non-null bytes.
+
+For example, if only version 1 of the `notify` format for the `write` command
+used an empty acknowledgement, stop legacy writers, confirm the matching
+rows and run this update in a transaction before deploying the new handler.
+
+```sql
+UPDATE command_kit_execution SET result_bytes = NULL
+WHERE command_type = 'write' AND result_format = 'notify' AND result_version = 1
+  AND completed_at IS NOT NULL AND octet_length(result_bytes) = 0;
+```
+
+Adapt the predicate to the exact legacy format. Other formats can have valid
+empty payloads. Keep every receipt and verify a retry returns its original ID
+without dispatch. See the [migration guide](../../docs/guide/http.md#commands-without-results).
 
 A different command type or fingerprint conflicts. A format mismatch or
 decoder failure stops replay without running the handler. Keep old readers

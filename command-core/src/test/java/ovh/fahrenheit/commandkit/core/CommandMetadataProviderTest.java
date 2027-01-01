@@ -111,14 +111,19 @@ class CommandMetadataProviderTest {
                 return new CommandExecution<>(candidate, handler.get());
             }
         };
-        var gateway = new CommandGateway(CommandBus.builder().build(), CommandAuthorizer.PERMIT_ALL,
-                store, Clock.systemUTC(),
-                IdempotencyPolicy.REQUIRED, () -> {
+        var gateway = CommandGateway.builder(CommandBus.builder().build())
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.REQUIRED)
+                .scopeResolver(() -> {
                     events.add("scope");
                     return IdempotencyScope.of("workspace");
-                }, () -> {
+                })
+                .metadataProvider(() -> {
                     throw new IllegalStateException("Host unavailable");
-                });
+                })
+                .build();
         var submission = new CommandSubmission<>(new Inspect(), INSPECT_NAME, new IdempotencyKey(UUID.randomUUID()),
                 CommandFingerprinter.SHA256.fingerprint("{}"));
 

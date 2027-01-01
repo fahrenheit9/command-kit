@@ -27,8 +27,9 @@ decision can precede its implementation.
 | [0015](0015-audit-field-allowlist.md) | Keep command fields private by default in gateway observations | Gateway audit |
 | [0017](0017-command-http-contract.md) | Separate envelope metadata from business input and declare HTTP outcomes | MVC and OpenAPI alignment |
 | [0018](0018-jdk-only-core-nullability.md) | Keep command-core JDK-only when documenting nullability | Core API and extension contracts |
+| [0019](0019-java-api-boundaries.md) | Keep a classpath API and check internal dependencies | Java compatibility and JPMS |
 
-ADRs 0001 through 0015, 0017 and 0018 are accepted.
+ADRs 0001 through 0015, 0017, 0018 and 0019 are accepted.
 
 ## Proposed decisions
 

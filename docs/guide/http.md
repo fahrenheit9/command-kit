@@ -131,7 +131,7 @@ On replay, `Command-Id` identifies the original execution, `Idempotency-Replayed
 | Status | Meaning |
 | --- | --- |
 | 200 | The business result, including a null result for a regular result type. |
-| 204 | Empty body for `Command<Void>` or the deprecated `Command<NoResult>`. Success headers still apply. |
+| 204 | Empty body for `Command<Void>`. Success headers still apply. |
 | 400 | Unknown type, failed command validation, invalid data, unexpected payload field, invalid or repeated correlation ID, malformed or null key, or key policy violation. |
 | 401 | Authentication required by a handler rule or the principal scope resolver. |
 | 403 | The authenticated caller failed a handler rule. |
@@ -168,6 +168,31 @@ root application without moving other endpoints, set `commandkit.web.path=/api/c
 Keep the context out of the route when it already provides the prefix.
 Update security matchers, reverse proxies and generated clients when changing paths.
 
+## Migrating to 0.8.0
+
+### Commands without results
+
+Version 0.8.0 removes `NoResult`, deprecated in 0.7.0. Update and recompile
+callers. Replace `Command<NoResult>` with `Command<Void>`. In Spring, use a
+`void` handler and remove `return NoResult.INSTANCE`. With a Java bus, use
+`builder.registerVoid(DeleteUser.class, service::delete)`.
+
+Before removing an old codec, migrate its stored acknowledgements to the
+store's null representation or wait until the last legacy key expires.
+Keep the original receipts, scopes, fingerprints and command types intact.
+Deleting receipts can repeat writes. The [PostgreSQL example](https://github.com/fahrenheit9/command-kit/tree/main/examples/spring-postgresql#register-the-store)
+shows how to migrate an empty acknowledgement.
+
+The declared type determines the status on first execution and replay.
+
+- `Void` returns 204 with no body and the usual success headers.
+- Other types return 200. A null result sends the JSON literal `null`.
+- A non-null result incompatible with the declared raw type produces a generic
+  500. Check the handler and stored result decoder before retrying. The write may
+  already have committed.
+
+See [the OpenAPI contract](./openapi#reading-the-contract) and [Angular result types](./typescript).
+
 ## Migrating to 0.7.0
 
 Review the [new default command route](#deployment-paths) before upgrading.
@@ -191,27 +216,6 @@ An undeclared payload property still fails strict decoding. Jackson ignores and
 aliases follow the host mapping. Use canonical JSON names in generated clients.
 A keyed request fingerprints the submitted data before binding. Changing a
 business reference or switching aliases on a retry can therefore cause HTTP 409.
-
-### Commands without results
-
-Replace `Command<NoResult>` with `Command<Void>`. In Spring, use a `void` handler
-and remove `return NoResult.INSTANCE`. With a Java bus, use
-`builder.registerVoid(DeleteUser.class, service::delete)`. Migrate persisted
-acknowledgements to null when decoding old receipts, or keep the old contract
-until outstanding keys expire. Removing a stored result must never repeat the write.
-
-The declared type determines the status on first execution and replay.
-
-- `Void` and the deprecated `NoResult` return 204 without a body, including a null
-  `NoResult`. The latter used to return 200. Removal is scheduled for 0.8.0.
-- Other types return 200. A null result now sends the JSON literal `null` instead
-  of an empty body. For `Command<Object>`, even `NoResult.INSTANCE` is an ordinary
-  serialized value (by default `"INSTANCE"`). Prefer a specific result type.
-- A non-null result incompatible with the declared raw type produces a generic
-  500. Check the handler and stored result decoder before retrying. The write may
-  already have committed.
-
-See [the OpenAPI contract](./openapi#reading-the-contract) and [Angular result types](./typescript).
 
 ## Migrating from 0.5.x
 

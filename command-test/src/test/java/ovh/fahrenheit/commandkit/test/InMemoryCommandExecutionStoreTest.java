@@ -103,7 +103,12 @@ class InMemoryCommandExecutionStoreTest {
     ////////////////////
 
     private CommandGateway gateway(String tenant) {
-        return new CommandGateway(bus, CommandAuthorizer.PERMIT_ALL, store, Clock.systemUTC(),
-                IdempotencyPolicy.REQUIRED, () -> IdempotencyScope.of(tenant));
+        return CommandGateway.builder(bus)
+                .authorizer(CommandAuthorizer.PERMIT_ALL)
+                .executionStore(store)
+                .clock(Clock.systemUTC())
+                .idempotencyPolicy(IdempotencyPolicy.REQUIRED)
+                .scopeResolver(() -> IdempotencyScope.of(tenant))
+                .build();
     }
 }
