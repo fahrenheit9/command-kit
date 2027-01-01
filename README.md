@@ -42,19 +42,14 @@ No query bus or event sourcing is required.
 
 ### Stable release
 
-<!-- legacy-dependency -->
-The current release is Command Kit. For the Writ examples below use the
-[development snapshot](#development-snapshots) until Writ 0.8.0 is published.
-<!-- end-legacy-dependency -->
-
-Add the [Spring Boot starter](https://central.sonatype.com/artifact/ovh.fahrenheit.commandkit/command-spring-starter/0.7.1)
-to your Maven dependencies. For plain Java, use `command-core` instead.
+Add the [Spring Boot starter](https://central.sonatype.com/artifact/ovh.fahrenheit.writ/writ-spring-boot-starter/0.8.0)
+to your Maven dependencies. For plain Java, use `writ-core` instead.
 
 ```xml
 <dependency>
-    <groupId>ovh.fahrenheit.commandkit</groupId>
-    <artifactId>command-spring-starter</artifactId>
-    <version>0.7.1</version>
+    <groupId>ovh.fahrenheit.writ</groupId>
+    <artifactId>writ-spring-boot-starter</artifactId>
+    <version>0.8.0</version>
 </dependency>
 ```
 
@@ -191,7 +186,7 @@ Try [PostgreSQL](examples/spring-postgresql) for durable replay.
 
 ## Documentation and development
 
-Use the [release documentation](https://github.com/fahrenheit9/writ/tree/v0.7.1) for the stable API.
+Use the [release documentation](https://github.com/fahrenheit9/writ/tree/v0.8.0) for the stable API.
 The [development guide](https://fahrenheit9.github.io/writ/dev/) follows the snapshot.
 
 ### Development snapshots

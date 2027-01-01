@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 0.8.0
+## 0.8.0
 
 - Rename Command Kit to Writ. [Migrate dependencies, imports, configuration
   and telemetry](docs/guide/migration.md). Spring Web has its own Java package.
