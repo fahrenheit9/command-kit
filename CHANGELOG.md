@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased — 0.9.0
+
 ## 0.8.0
 
 - Rename Command Kit to Writ. [Migrate dependencies, imports, configuration

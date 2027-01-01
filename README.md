@@ -198,7 +198,7 @@ Use `mvn -U verify` to refresh a cached snapshot.
 <dependency>
     <groupId>ovh.fahrenheit.writ</groupId>
     <artifactId>writ-spring-boot-starter</artifactId>
-    <version>0.8.0-SNAPSHOT</version>
+    <version>0.9.0-SNAPSHOT</version>
 </dependency>
 ```
 
