@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased — 0.7.1
+## 0.7.1
+
+- docs: render the Mermaid CQRS diagram on the VitePress home page
 
 ## 0.7.0
 
